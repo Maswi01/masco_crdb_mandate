@@ -1,0 +1,119 @@
+import React from 'react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+
+export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
+  const { user } = useApp();
+  const itemClasses = (key) =>
+    `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
+      currentPage === key
+        ? 'bg-indigo-600 text-white'
+        : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+    }`;
+
+  const can = (perm) => user?.permissions?.includes(perm);
+
+  return (
+    <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
+      <div className="flex items-center gap-2 mb-8">
+        <Building2 className="w-8 h-8 text-indigo-600" />
+        <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
+      </div>
+      <nav className="space-y-1 flex-1" aria-label="Main navigation">
+        <button
+          id="nav_dashboard"
+          name="nav_dashboard"
+          type="button"
+          onClick={() => setCurrentPage('dashboard')}
+          className={itemClasses('dashboard')}
+        >
+          <Home className="w-4 h-4" /> Dashboard
+        </button>
+        <button
+          id="nav_customers"
+          name="nav_customers"
+          type="button"
+          onClick={() => setCurrentPage('customerList')}
+          className={itemClasses('customerList')}
+        >
+          <Users className="w-4 h-4" /> Customers
+        </button>
+        <button
+          id="nav_request_debit"
+          name="nav_request_debit"
+          type="button"
+          onClick={() => setCurrentPage('request')}
+          className={itemClasses('request')}
+        >
+          <CreditCard className="w-4 h-4" /> Request Debit
+        </button>
+        {can('liquidate') && (
+          <button
+            id="nav_liquidate"
+            name="nav_liquidate"
+            type="button"
+            onClick={() => setCurrentPage('liquidate')}
+            className={itemClasses('liquidate')}
+          >
+            <FileText className="w-4 h-4" /> Liquidate Mandate
+          </button>
+        )}
+        {can('view_reports') && (
+          <>
+            <button
+              id="nav_customer_reports"
+              name="nav_customer_reports"
+              type="button"
+              onClick={() => setCurrentPage('customerReports')}
+              className={itemClasses('customerReports')}
+            >
+              <FileText className="w-4 h-4" /> Customer Reports
+            </button>
+            <button
+              id="nav_office_reports"
+              name="nav_office_reports"
+              type="button"
+              onClick={() => setCurrentPage('reports')}
+              className={itemClasses('reports')}
+            >
+              <FileText className="w-4 h-4" /> Office Reports
+            </button>
+          </>
+        )}
+        <button
+          id="nav_users"
+          name="nav_users"
+          type="button"
+          onClick={() => setCurrentPage('users')}
+          className={itemClasses('users')}
+        >
+          <Users className="w-4 h-4" /> Users
+        </button>
+        <button
+          id="nav_branches"
+          name="nav_branches"
+          type="button"
+          onClick={() => setCurrentPage('branches')}
+          className={itemClasses('branches')}
+        >
+          <Building2 className="w-4 h-4" /> Branches
+        </button>
+        <button
+          id="nav_settings"
+          name="nav_settings"
+          type="button"
+          onClick={() => setCurrentPage('settings')}
+          className={itemClasses('settings')}
+        >
+          <Settings className="w-4 h-4" /> Settings
+        </button>
+      </nav>
+      <button
+        onClick={onLogout}
+        className="mt-4 flex items-center gap-2 text-sm text-red-600 hover:text-red-700"
+      >
+        <LogOut className="w-4 h-4" /> Logout
+      </button>
+    </div>
+  );
+}

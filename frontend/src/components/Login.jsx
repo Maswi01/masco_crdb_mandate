@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { Building2, AlertTriangle, Lock, Mail } from 'lucide-react';
+import Swal from 'sweetalert2';
+import { apiLogin } from '../api';
+
+export function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showReset, setShowReset] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    if (!email || !password) {
+      setError('Please fill in all fields');
+      setLoading(false);
+      return;
+    }
+    try {
+      const data = await apiLogin(email, password);
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Welcome',
+        text: 'Login successful',
+        timer: 1200,
+        showConfirmButton: false,
+      });
+
+      onLogin({
+        email: data.email,
+        name: `${data.first_name || data.firstName || ''} ${
+          data.last_name || data.lastName || ''
+        }`.trim() || data.email,
+        permissions: data.permissions || [],
+        token: data.token,
+      });
+    } catch (err) {
+      console.error(err);
+      setError('Invalid email or password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = (e) => {
+    e.preventDefault();
+
+    if (!resetEmail) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Email required',
+        text: 'Please enter your registered email to reset your password.',
+      });
+      return;
+    }
+
+    // Mock async reset
+    setTimeout(() => {
+      Swal.fire({
+        icon: 'success',
+        title: 'Reset link sent',
+        text: 'A password reset link has been sent to your email (mock).',
+      });
+      setResetEmail('');
+      setShowReset(false);
+    }, 900);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">CRDB Direct Debit</h1>
+          <p className="text-gray-600">
+            {showReset ? 'Reset your password' : 'Sign in to your account'}
+          </p>
+        </div>
+
+        {!showReset ? (
+          <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition"
+                placeholder="you@example.com"
+                disabled={loading}
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition"
+                placeholder="••••••••"
+                disabled={loading}
+              />
+            </div>
+          </div>
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              <span>{error}</span>
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+
+          <div className="mt-4 text-right text-sm">
+            <button
+              type="button"
+              onClick={() => setShowReset(true)}
+              className="text-indigo-600 hover:text-indigo-700 font-medium"
+            >
+              Forgot password?
+            </button>
+          </div>
+        </form>
+        ) : (
+          <form onSubmit={handleResetPassword} className="space-y-6">
+            <div>
+              <label htmlFor="resetEmail" className="block text-sm font-medium text-gray-700 mb-2">
+                Registered Email
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+                <input
+                  id="resetEmail"
+                  name="resetEmail"
+                  type="email"
+                  autoComplete="email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition"
+                  placeholder="you@example.com"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-sm">
+              <button
+                type="button"
+                onClick={() => setShowReset(false)}
+                className="text-gray-600 hover:text-gray-800"
+              >
+                Back to login
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-sm transition"
+            >
+              Send reset link
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

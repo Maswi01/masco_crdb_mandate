@@ -1,0 +1,377 @@
+import React, { useEffect, useState } from 'react';
+import { Search, User } from 'lucide-react';
+import Swal from 'sweetalert2';
+import { fetchCustomers, createMandate } from '../api';
+import { useApp } from '../context/AppContext';
+
+export function RequestDirectDebit() {
+  const { user } = useApp();
+  const [step, setStep] = useState('select');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [customers, setCustomers] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const data = await fetchCustomers();
+        if (!mounted) return;
+        setCustomers(data || []);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load customers for direct debit', err);
+      }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const [formData, setFormData] = useState({
+    totalAmount: '',
+    installmentAmount: '',
+    startDate: '',
+    endDate: '',
+    frequency: '1',
+    frequencyType: 'monthly',
+    billDetails: 'Loan repayment via CRDB Direct Debit',
+    accountNumber: '',
+    phoneNumber: '',
+  });
+
+  const filteredCustomers = customers.filter((customer) => {
+    const firstName = customer.firstName || customer.first_name;
+    const surname = customer.surname;
+    const check = customer.checkNumber || customer.check_number || '';
+
+    const fullName = `${firstName || ''} ${surname || ''}`.trim().toLowerCase();
+    const term = searchTerm.toLowerCase();
+
+    return fullName.includes(term) || check.toLowerCase().includes(term);
+  });
+
+  const handleCustomerSelect = (customer) => {
+    setSelectedCustomer(customer);
+    setFormData((prev) => ({
+      ...prev,
+      accountNumber: customer.accountNumber || customer.account_number || '',
+      phoneNumber: customer.phoneNumber || customer.phone_number || '',
+    }));
+    setStep('form');
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    // Format amount fields with thousand separators while keeping plain numeric value for backend
+    if (name === 'totalAmount' || name === 'installmentAmount') {
+      const numeric = value.replace(/[^0-9]/g, '');
+      setFormData({
+        ...formData,
+        [name]: numeric.replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+      });
+      return;
+    }
+
+    setFormData({ ...formData, [name]: value });
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedCustomer) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'No customer selected',
+        text: 'Please select a customer first.',
+      });
+      return;
+    }
+
+    const { totalAmount, installmentAmount, startDate, endDate, frequency, frequencyType } = formData;
+    if (!totalAmount || !installmentAmount || !startDate || !endDate || !frequency || !frequencyType) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Missing fields',
+        text: 'Please fill in all required fields.',
+      });
+      return;
+    }
+
+    try {
+      // Convert date from yyyy-MM-dd (HTML date input) to dd-MM-yyyy for CRDB
+      const formatDate = (iso) => {
+        if (!iso) return '';
+        const [yyyy, mm, dd] = iso.split('-');
+        if (!yyyy || !mm || !dd) return iso;
+        return `${dd}-${mm}-${yyyy}`;
+      };
+
+      const result = await createMandate({
+        customer_id: selectedCustomer.id,
+        total_amount: Number(totalAmount.replace(/,/g, '')),
+        installment_amount: Number(installmentAmount.replace(/,/g, '')),
+        start_date: formatDate(startDate),
+        end_date: formatDate(endDate),
+        frequency: Number(frequency),
+        frequency_type: frequencyType.toUpperCase(),
+        bill_details: formData.billDetails,
+        phone_number: formData.phoneNumber,
+        debit_account: formData.accountNumber,
+      });
+
+      const status = result?.status;
+      const backendMessage = result?.crdb_message || '';
+
+      if (status === 'SUCCESS') {
+        await Swal.fire({
+          icon: 'success',
+          title: 'Mandate registered',
+          text: backendMessage || 'Direct Debit mandate registered with CRDB.',
+        });
+      } else if (status === 'CRDB_FAILED') {
+        await Swal.fire({
+          icon: 'warning',
+          title: 'Mandate saved, CRDB failed',
+          text:
+            backendMessage ||
+            'Mandate was saved locally but CRDB could not be reached. Please contact the bank or try again later.',
+        });
+      } else {
+        await Swal.fire({
+          icon: 'info',
+          title: 'Mandate processed',
+          text: backendMessage || 'Mandate was processed; please check the mandates list for status.',
+        });
+      }
+      setStep('select');
+      setSelectedCustomer(null);
+      setFormData({
+        totalAmount: '',
+        installmentAmount: '',
+        startDate: '',
+        endDate: '',
+        frequency: '1',
+        frequencyType: 'monthly',
+        billDetails: 'Loan repayment via CRDB Direct Debit',
+        accountNumber: '',
+        phoneNumber: '',
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to create mandate', err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to create mandate. Please try again.',
+      });
+    }
+  };
+
+  if (step === 'select') {
+    return (
+      <div className="max-w-4xl">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
+          <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-gray-100">Select Customer</h1>
+          <div className="relative mb-6">
+            <Search className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+            <input
+              id="directdebit_search"
+              name="directdebit_search"
+              type="text"
+              placeholder="Search..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-3 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+          <div className="space-y-3 max-h-96 overflow-auto">
+            {filteredCustomers.map((customer) => (
+              <div
+                key={customer.id}
+                className="p-4 bg-teal-50 dark:bg-teal-900 rounded-lg border border-teal-200 cursor-pointer hover:shadow-md flex items-center justify-between"
+              >
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-gray-100">
+                    {(customer.firstName || customer.first_name) || ''} {customer.surname}
+                  </h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-200">
+                    Check: {customer.checkNumber || customer.check_number} | Branch: {customer.branchName || customer.branch_name}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleCustomerSelect(customer)}
+                  className="mt-2 px-4 py-2 bg-teal-600 text-white rounded hover:bg-teal-700"
+                >
+                  Select
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 space-y-6">
+        <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-100">Request Direct Debit</h1>
+        {selectedCustomer && (
+          <div className="p-4 rounded-lg bg-teal-50 dark:bg-teal-900 text-sm text-gray-800 dark:text-gray-100 flex items-center gap-4">
+            <User className="w-5 h-5 text-teal-700" />
+            <div>
+              <p className="font-semibold">
+                {(selectedCustomer.firstName || selectedCustomer.first_name) || ''} {selectedCustomer.surname}
+              </p>
+              <p>
+                Check Number: {selectedCustomer.checkNumber || selectedCustomer.check_number}
+              </p>
+              <p>
+                Branch: {selectedCustomer.branchName || selectedCustomer.branch_name}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="accountNumber" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Account Number
+            </label>
+            <input
+              id="accountNumber"
+              name="accountNumber"
+              value={formData.accountNumber}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+              readOnly
+            />
+          </div>
+          <div>
+            <label htmlFor="phoneNumber" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Phone Number
+            </label>
+            <input
+              id="phoneNumber"
+              name="phoneNumber"
+              value={formData.phoneNumber}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+              readOnly
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="totalAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Total Amount *
+            </label>
+            <input
+              id="totalAmount"
+              name="totalAmount"
+              value={formData.totalAmount}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+          <div>
+            <label htmlFor="installmentAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Installment Amount *
+            </label>
+            <input
+              id="installmentAmount"
+              name="installmentAmount"
+              value={formData.installmentAmount}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+          <div>
+            <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Start Date *
+            </label>
+            <input
+              id="startDate"
+              type="date"
+              name="startDate"
+              value={formData.startDate}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+          <div>
+            <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              End Date *
+            </label>
+            <input
+              id="endDate"
+              type="date"
+              name="endDate"
+              value={formData.endDate}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="frequency" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Frequency *
+            </label>
+            <select
+              id="frequency"
+              name="frequency"
+              value={formData.frequency}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            >
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="frequencyType" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Frequency Type
+            </label>
+            <select
+              id="frequencyType"
+              name="frequencyType"
+              value={formData.frequencyType}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            >
+              <option value="monthly">Monthly</option>
+              <option value="weekly">Weekly</option>
+              <option value="daily">Daily</option>
+            </select>
+          </div>
+          <div className="md:col-span-3">
+            <label htmlFor="billDetails" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Bill Details
+            </label>
+            <input
+              id="billDetails"
+              name="billDetails"
+              value={formData.billDetails}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-4">
+          <button onClick={() => setStep('select')} className="bg-gray-500 text-white py-3 px-6 rounded-lg">
+            Back
+          </button>
+          <button onClick={handleSubmit} className="bg-teal-600 text-white py-3 px-6 rounded-lg">
+            Submit
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

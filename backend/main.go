@@ -1,0 +1,74 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"chogo_crdb_backend/handlers"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+func main() {
+	cfg := LoadConfig()
+
+	db, err := OpenDB(cfg)
+	if err != nil {
+
+		log.Fatalf("failed to open DB: %v", err)
+	}
+	defer db.Close()
+
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(corsMiddleware)
+
+	authHandler := &handlers.AuthHandler{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
+	customersHandler := &handlers.CustomersHandler{DB: db}
+	mandatesHandler := &handlers.MandatesHandler{DB: db}
+	paymentsHandler := &handlers.PaymentsHandler{DB: db}
+	usersHandler := &handlers.UsersHandler{DB: db}
+	settingsHandler := &handlers.SettingsHandler{DB: db}
+
+	r.Post("/api/auth/login", authHandler.Login)
+	r.Get("/api/customers", customersHandler.ListCustomers)
+	r.Get("/api/branches", customersHandler.ListBranches)
+	r.Post("/api/customers", customersHandler.CreateCustomer)
+	r.Post("/api/branches", customersHandler.CreateBranch)
+	r.Get("/api/mandates", mandatesHandler.ListMandates)
+	r.Post("/api/mandates", mandatesHandler.CreateMandate)
+	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
+	r.Get("/api/payments", paymentsHandler.ListPayments)
+
+	// Users management endpoints
+	r.Get("/api/users", usersHandler.ListUsers)
+	r.Post("/api/users", usersHandler.CreateUser)
+	r.Patch("/api/users/{id}/status", usersHandler.UpdateUserStatus)
+	r.Post("/api/users/{id}/reset-password", usersHandler.ResetUserPassword)
+
+	// Settings for CRDB integration (PartnerId, HASHING_SALT, SIMBANKING_EP, etc.)
+	r.Get("/api/settings", settingsHandler.ListSettings)
+	r.Post("/api/settings", settingsHandler.UpdateSettings)
+
+	log.Println("Backend listening on :8080")
+	if err := http.ListenAndServe(":8080", r); err != nil {
+		log.Fatalf("server error: %v", err)
+	}
+}
