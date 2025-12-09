@@ -122,19 +122,14 @@ export function RequestDirectDebit() {
       const status = result?.status;
       const backendMessage = result?.crdb_message || '';
 
+      // Backend now only returns SUCCESS on real CRDB success.
+      // Any network/CRDB failure comes back as a non-2xx HTTP status
+      // and will be handled in the catch block below.
       if (status === 'SUCCESS') {
         await Swal.fire({
           icon: 'success',
           title: 'Mandate registered',
           text: backendMessage || 'Direct Debit mandate registered with CRDB.',
-        });
-      } else if (status === 'CRDB_FAILED') {
-        await Swal.fire({
-          icon: 'warning',
-          title: 'Mandate saved, CRDB failed',
-          text:
-            backendMessage ||
-            'Mandate was saved locally but CRDB could not be reached. Please contact the bank or try again later.',
         });
       } else {
         await Swal.fire({
@@ -159,10 +154,35 @@ export function RequestDirectDebit() {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Failed to create mandate', err);
+
+      // handleResponse() throws Error(text). Try to parse CRDB error payload
+      // so we can show a clear reason to the user.
+      let title = 'Error';
+      let text = 'Failed to create mandate. Please try again.';
+
+      if (typeof err?.message === 'string') {
+        try {
+          const parsed = JSON.parse(err.message);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.error === 'CRDB mandate creation failed') {
+              title = 'CRDB rejected mandate';
+              text = parsed.crdb_message || 'Mandate was not accepted by CRDB.';
+            } else if (parsed.error) {
+              text = parsed.error;
+            }
+          }
+        } catch (e) {
+          // not JSON, fall back to raw message (e.g. network/502)
+          if (err.message) {
+            text = err.message;
+          }
+        }
+      }
+
       Swal.fire({
         icon: 'error',
-        title: 'Error',
-        text: 'Failed to create mandate. Please try again.',
+        title,
+        text,
       });
     }
   };

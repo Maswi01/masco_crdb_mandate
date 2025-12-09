@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,13 @@ import (
 
 type MandatesHandler struct {
 	DB *sql.DB
+
+	// liquidationPending tracks mandates that already have a liquidation
+	// request in-flight. This is kept in-memory so that repeated requests
+	// from the UI can be detected and a friendly "already sent, wait for
+	// approval" message can be returned without changing the DB schema.
+	liquidationPending map[int]time.Time
+	liquidationMu      sync.Mutex
 }
 
 // crdbConfig holds runtime configuration for CRDB/SIMBANKING integration.
@@ -79,13 +87,15 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 		SELECT m.id, m.customer_id,
 		       CONCAT(c.first_name, ' ', COALESCE(c.middle_name, ''), ' ', c.surname) AS customer_name,
 		       c.check_number,
+		       b.branch_name,
 		       m.total_amount, m.installment_amount,
 		       m.start_date, m.end_date,
 		       m.frequency, m.frequency_type,
 		       m.status,
 		       m.created_at
 		FROM mandates m
-		JOIN customers c ON m.customer_id = c.id;
+		JOIN customers c ON m.customer_id = c.id
+		JOIN branches b ON c.branch_id = b.id;
 	`
 
 	rows, err := h.DB.Query(q)
@@ -103,6 +113,7 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.CustomerID,
 			&m.CustomerName,
 			&m.CheckNumber,
+			&m.BranchName,
 			&m.TotalAmount,
 			&m.InstallmentAmount,
 			&m.StartDate,
@@ -115,6 +126,27 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "failed to scan row", http.StatusInternalServerError)
 			return
 		}
+
+		// Derive a "Fully Paid" view for the main app based on
+		// successful payments, in case the callback-based status
+		// update failed for any reason. This affects only what the
+		// frontend sees; the underlying DB status remains the source
+		// of truth for constraints (e.g. max 2 active mandates).
+		var totalPaid float64
+		const sumQ = `
+			SELECT COALESCE(SUM(amount), 0)
+			FROM payments
+			WHERE mandate_id = ?
+			  AND status = 'Successful';
+		`
+		if err := h.DB.QueryRow(sumQ, m.ID).Scan(&totalPaid); err == nil {
+			if totalPaid >= m.TotalAmount && m.Status != "Cancelled" {
+				m.Status = "Fully Paid"
+			}
+		} else {
+			log.Printf("ListMandates: failed to sum payments for mandate %d: %v", m.ID, err)
+		}
+
 		mandates = append(mandates, m)
 	}
 
@@ -135,6 +167,37 @@ type CreateMandateRequest struct {
 	DebitAccount      string  `json:"debit_account"`
 }
 
+// CRDB callback payloads
+type CrdbCallbackPayload struct {
+	CallbackType string          `json:"callbackType"`
+	RequestId    string          `json:"requestId"`
+	Status       string          `json:"status"`
+	Data         json.RawMessage `json:"data"`
+}
+
+type CrdbRequestStatusData struct {
+	Reference int    `json:"reference"`
+	Status    string `json:"status"`
+}
+
+type CrdbPaymentSuccessData struct {
+	Reference           int     `json:"reference"`
+	PhoneNumber         string  `json:"phoneNumber"`
+	AccountNumber       string  `json:"accountNumber"`
+	Amount              float64 `json:"amount"`
+	TransferResponse    string  `json:"transferResponse"`
+	TransactionRef      string  `json:"transactionReference"`
+	CollectionDate      string  `json:"collectionDate"`
+	TransactionDateTime string  `json:"transactionDateTime"`
+}
+
+type CrdbPaymentFailureData struct {
+	Reference        int    `json:"reference"`
+	TransferResponse string `json:"transferResponse"`
+	CollectionDate   string `json:"collectionDate"`
+	Remarks          string `json:"remarks,omitempty"`
+}
+
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
 	var req CreateMandateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -149,6 +212,26 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Enforce a maximum of 2 active mandates per customer.
+	// Active = mandates still in "Waiting Approval" or "Active" status.
+	const activeCountQ = `
+			SELECT COUNT(*)
+			FROM mandates
+			WHERE customer_id = ?
+			  AND status IN ('Waiting Approval', 'Active');
+		`
+	var activeCount int
+	if err := h.DB.QueryRow(activeCountQ, req.CustomerID).Scan(&activeCount); err != nil {
+		log.Printf("CreateMandate: failed to count active mandates: %v", err)
+		http.Error(w, "failed to validate mandate limit", http.StatusInternalServerError)
+		return
+	}
+	if activeCount >= 2 {
+		log.Printf("CreateMandate: customer %d already has %d active mandates", req.CustomerID, activeCount)
+		http.Error(w, "customer already has maximum number of active mandates", http.StatusBadRequest)
+		return
+	}
+
 	// Generate RequestId for CRDB
 	requestID := uuid.New().String()
 	cfg := loadCRDBConfig()
@@ -158,45 +241,15 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	// so we use a fixed system user id = 1 to satisfy the FK on created_by.
 	const systemUserID = 1
 
-	// Persist mandate first with pending status
+	// We only persist mandates that were successfully accepted by CRDB.
+	// For all CRDB/network failures, no mandate row is created.
 	const insertQ = `
 		INSERT INTO mandates (
 			customer_id, total_amount, installment_amount,
 			start_date, end_date, frequency, frequency_type,
 			status, bill_details, created_by, created_at, request_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_CRDB', ?, ?, ?, ?);
+		) VALUES (?, ?, ?, ?, ?, ?, ?, 'Waiting Approval', ?, ?, ?, ?);
 	`
-
-	now := time.Now()
-
-	// Dates in the request come as DD-MM-YYYY (for CRDB); convert to ISO for MySQL DATE
-	dbStartDate := convertDDMMYYYYToISO(req.StartDate)
-	dbEndDate := convertDDMMYYYYToISO(req.EndDate)
-
-	res, err := h.DB.Exec(insertQ,
-		req.CustomerID,
-		req.TotalAmount,
-		req.InstallmentAmount,
-		dbStartDate,
-		dbEndDate,
-		req.Frequency,
-		req.FrequencyType,
-		req.BillDetails,
-		systemUserID,
-		now,
-		requestID,
-	)
-	if err != nil {
-		log.Printf("CreateMandate: DB insert failed: %v", err)
-		http.Error(w, "failed to create mandate", http.StatusInternalServerError)
-		return
-	}
-
-	id, err := res.LastInsertId()
-	if err != nil {
-		http.Error(w, "failed to read inserted id", http.StatusInternalServerError)
-		return
-	}
 
 	// Build CRDB/SIMBANKING payload to match the working curl (PascalCase fields)
 	type simbankingRequest struct {
@@ -259,30 +312,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		// CRDB network failure – log it, mark mandate as failed on CRDB side,
-		// but keep the local mandate so that operations can follow up.
+		// CRDB network failure – do not persist the mandate; bubble error to caller.
 		log.Printf("CreateMandate: CRDB call failed: %v", err)
-
-		const updateQ = `
-			UPDATE mandates
-			SET status = 'CRDB_FAILED'
-			WHERE id = ?;
-		`
-		if _, dbErr := h.DB.Exec(updateQ, id); dbErr != nil {
-			log.Printf("CreateMandate: failed to update mandate status after CRDB failure: %v", dbErr)
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"id":           id,
-			"status":       "CRDB_FAILED",
-			"created_at":   now,
-			"customer_id":  req.CustomerID,
-			"request_id":   requestID,
-			"crdb_message": "Mandate saved locally but CRDB could not be reached",
-			"crdb_ref":     nil,
-		})
+		http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -303,25 +335,53 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 	log.Printf("CreateMandate: CRDB response status=%d payload=%+v", resp.StatusCode, crdbResp)
 
-	var status string
-	if resp.StatusCode == http.StatusOK && crdbResp.StatusCode == 200 && crdbResp.Data != nil {
-		status = "SUCCESS"
-	} else {
-		status = "CRDB_FAILED"
+	// Only treat as success when CRDB explicitly accepts the mandate.
+	if !(resp.StatusCode == http.StatusOK && crdbResp.StatusCode == 200 && crdbResp.Data != nil) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error":        "CRDB mandate creation failed",
+			"crdb_code":    crdbResp.StatusCode,
+			"crdb_message": crdbResp.Message,
+		})
+		return
 	}
 
-	const updateQ = `
-		UPDATE mandates
-		SET status = ?
-		WHERE id = ?;
-	`
-	_, _ = h.DB.Exec(updateQ, status, id)
+	// CRDB accepted the mandate – now persist it locally as Waiting Approval.
+	now := time.Now()
+	dbStartDate := convertDDMMYYYYToISO(req.StartDate)
+	dbEndDate := convertDDMMYYYYToISO(req.EndDate)
+
+	res, err := h.DB.Exec(insertQ,
+		req.CustomerID,
+		req.TotalAmount,
+		req.InstallmentAmount,
+		dbStartDate,
+		dbEndDate,
+		req.Frequency,
+		req.FrequencyType,
+		req.BillDetails,
+		systemUserID,
+		now,
+		requestID,
+	)
+	if err != nil {
+		log.Printf("CreateMandate: DB insert failed after CRDB success: %v", err)
+		http.Error(w, "failed to persist mandate after CRDB success", http.StatusInternalServerError)
+		return
+	}
+
+	id, err := res.LastInsertId()
+	if err != nil {
+		http.Error(w, "failed to read inserted id", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"id":           id,
-		"status":       status,
+		"status":       "SUCCESS",
 		"created_at":   now,
 		"customer_id":  req.CustomerID,
 		"request_id":   requestID,
@@ -353,20 +413,378 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	const q = `
-		UPDATE mandates
-		SET status = 'Cancelled'
+	// Only mandates that are currently Active can be liquidated.
+	var currentStatus string
+	const selectQ = `
+		SELECT status
+		FROM mandates
 		WHERE id = ?;
 	`
-
-	if _, err := h.DB.Exec(q, req.MandateID); err != nil {
-		http.Error(w, "failed to liquidate mandate", http.StatusInternalServerError)
+	if err := h.DB.QueryRow(selectQ, req.MandateID).Scan(&currentStatus); err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "mandate not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed to load mandate", http.StatusInternalServerError)
 		return
 	}
+	if currentStatus != "Active" {
+		http.Error(w, "only active mandates can be liquidated", http.StatusBadRequest)
+		return
+	}
+
+	// Guard against duplicate liquidation requests while the mandate is
+	// still Active. We keep a lightweight in-memory flag per mandate ID.
+	h.liquidationMu.Lock()
+	if h.liquidationPending == nil {
+		h.liquidationPending = make(map[int]time.Time)
+	}
+	if _, exists := h.liquidationPending[req.MandateID]; exists {
+		h.liquidationMu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":      false,
+			"message": "liquidation request already sent; wait for bank/customer approval",
+		})
+		return
+	}
+	h.liquidationPending[req.MandateID] = time.Now()
+	h.liquidationMu.Unlock()
+
+	// We no longer change the local status here. Liquidation is a
+	// customer-approval flow handled via CRDB REQUEST_STATUS callbacks:
+	//   - Mandate stays Active until a CANCELLED callback arrives.
+	//   - The simulator mini-system can send that callback for testing.
+	//
+	// When CRDB-side liquidation is fully wired, this handler will
+	// initiate a zero-amount request to CRDB using the existing
+	// request_id, and the final status change will still come from
+	// CrdbCallback.
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok":      true,
-		"message": "mandate liquidated",
+		"message": "liquidation request accepted; waiting for bank/customer approval",
 	})
+}
+
+// CrdbCallback handles incoming callbacks from CRDB (or the simulator frontend)
+// using the documented payload formats for REQUEST_STATUS and PAYMENT_STATUS.
+func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
+	var payload CrdbCallbackPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		log.Printf("CrdbCallback: invalid payload: %v", err)
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	// Default JSON response; individual branches enrich this so any
+	// simulator/frontend calling this endpoint can show a clear message.
+	respBody := map[string]any{
+		"ok":            true,
+		"message":       "callback processed",
+		"callback_type": payload.CallbackType,
+		"request_id":    payload.RequestId,
+	}
+
+	switch payload.CallbackType {
+	case "REQUEST_STATUS":
+		var data CrdbRequestStatusData
+		if err := json.Unmarshal(payload.Data, &data); err != nil {
+			log.Printf("CrdbCallback: failed to decode REQUEST_STATUS data: %v", err)
+			http.Error(w, "invalid data", http.StatusBadRequest)
+			return
+		}
+
+		// Determine current mandate status to distinguish between
+		// creation approval/rejection and liquidation approval/rejection.
+		var (
+			mandateID     int
+			currentStatus string
+		)
+		const selectQ = `
+			SELECT id, status
+			FROM mandates
+			WHERE request_id = ?;
+		`
+		if err := h.DB.QueryRow(selectQ, payload.RequestId).Scan(&mandateID, &currentStatus); err != nil {
+			if err == sql.ErrNoRows {
+				log.Printf("CrdbCallback: no mandate found for request_id=%s", payload.RequestId)
+				respBody["ok"] = false
+				respBody["message"] = "no matching mandate for callback"
+				goto writeResponse
+			}
+			log.Printf("CrdbCallback: failed to load mandate status: %v", err)
+			http.Error(w, "failed to load mandate", http.StatusInternalServerError)
+			return
+		}
+
+		// Check whether there is a liquidation request in-flight for this
+		// mandate. We only want to treat CANCELLED on an Active mandate as a
+		// liquidation confirmation when the main app has initiated
+		// liquidation via LiquidateMandate.
+		pendingLiquidation := false
+		h.liquidationMu.Lock()
+		if h.liquidationPending != nil {
+			_, pendingLiquidation = h.liquidationPending[mandateID]
+		}
+		h.liquidationMu.Unlock()
+
+		var newStatus string
+		switch data.Status {
+		case "APPROVED":
+			// Creation: APPROVED while Waiting Approval -> Active.
+			// Liquidation: HTTP success just means request reached the customer;
+			// final cancellation comes as a CANCELLED callback, not APPROVED.
+			if currentStatus == "Waiting Approval" {
+				newStatus = "Active"
+			} else {
+				newStatus = currentStatus
+			}
+		case "REJECTED":
+			// Creation: REJECTED while Waiting Approval -> Rejected.
+			// Liquidation: REJECTED while Active -> stays Active.
+			switch currentStatus {
+			case "Waiting Approval":
+				newStatus = "Rejected"
+			case "Active":
+				newStatus = "Active"
+			default:
+				newStatus = currentStatus
+			}
+		case "CANCELLED":
+			// Customer approved liquidation or CRDB forced cancellation.
+			// If the mandate is already Fully Paid, do not allow it to be
+			// cancelled; keep it Fully Paid.
+			switch currentStatus {
+			case "Fully Paid":
+				newStatus = currentStatus
+			case "Active":
+				// Treat CANCELLED on an Active mandate as a liquidation
+				// confirmation only when a liquidation request was started
+				// from the main app (recorded in liquidationPending). This
+				// prevents the mini app from cancelling an active mandate out
+				// of the blue.
+				if pendingLiquidation {
+					newStatus = "Cancelled"
+				} else {
+					newStatus = currentStatus
+					respBody["ok"] = false
+					respBody["message"] = "ignoring cancellation callback; no liquidation request in progress for this mandate"
+				}
+			default:
+				// For Waiting Approval or other non-active states, allow the
+				// bank to directly cancel the mandate.
+				newStatus = "Cancelled"
+			}
+		default:
+			newStatus = currentStatus
+		}
+
+		const updateStatusQ = `
+			UPDATE mandates
+			SET status = ?
+			WHERE request_id = ?;
+		`
+		if _, err := h.DB.Exec(updateStatusQ, newStatus, payload.RequestId); err != nil {
+			log.Printf("CrdbCallback: failed to update mandate status: %v", err)
+			http.Error(w, "failed to update mandate", http.StatusInternalServerError)
+			return
+		}
+
+		// If this callback corresponds to a liquidation flow, clear any
+		// in-memory pending flag so the user can retry (for REJECTED) or
+		// so we don't keep stale entries (for CANCELLED).
+		if data.Status == "REJECTED" || data.Status == "CANCELLED" {
+			h.liquidationMu.Lock()
+			if h.liquidationPending != nil {
+				delete(h.liquidationPending, mandateID)
+			}
+			h.liquidationMu.Unlock()
+		}
+
+		respBody["mandate_id"] = mandateID
+		respBody["previous_status"] = currentStatus
+		respBody["mandate_status"] = newStatus
+		respBody["callback_status"] = data.Status
+		respBody["message"] = fmt.Sprintf("mandate status updated from %s to %s via callback", currentStatus, newStatus)
+
+	case "PAYMENT_STATUS":
+		log.Printf("CrdbCallback: PAYMENT_STATUS callback status=%s raw=%s", payload.Status, string(payload.Data))
+
+		// Resolve mandate and total_amount using request_id
+		var mandateID int
+		var totalAmount float64
+		const mandateQ = `
+			SELECT id, total_amount
+			FROM mandates
+			WHERE request_id = ?;
+		`
+		if err := h.DB.QueryRow(mandateQ, payload.RequestId).Scan(&mandateID, &totalAmount); err != nil {
+			if err == sql.ErrNoRows {
+				log.Printf("CrdbCallback: no mandate found for payment callback request_id=%s", payload.RequestId)
+				respBody["ok"] = false
+				respBody["message"] = "no matching mandate for payment callback"
+				respBody["mandate_id"] = nil
+				goto writeResponse
+			}
+			log.Printf("CrdbCallback: failed to load mandate for payment callback: %v", err)
+			http.Error(w, "failed to load mandate for payment callback", http.StatusInternalServerError)
+			return
+		}
+
+		switch payload.Status {
+		case "SUCCESS":
+			var dataSuccess CrdbPaymentSuccessData
+			if err := json.Unmarshal(payload.Data, &dataSuccess); err != nil {
+				log.Printf("CrdbCallback: failed to decode PAYMENT_STATUS success data: %v", err)
+				break
+			}
+
+			// Parse collection date if possible, otherwise fall back to now
+			paymentTime := time.Now()
+			if dataSuccess.CollectionDate != "" {
+				if t, err := time.Parse("2006-01-02", dataSuccess.CollectionDate); err == nil {
+					paymentTime = t
+				}
+			}
+
+			const insertPaymentQ = `
+				INSERT INTO payments (
+					mandate_id, amount, payment_date, status, processed_by, transaction_reference, created_at
+				) VALUES (?, ?, ?, 'Successful', NULL, ?, NOW());
+			`
+			if _, err := h.DB.Exec(insertPaymentQ, mandateID, dataSuccess.Amount, paymentTime, dataSuccess.TransactionRef); err != nil {
+				log.Printf("CrdbCallback: failed to insert successful payment: %v", err)
+				http.Error(w, "failed to insert payment", http.StatusInternalServerError)
+				return
+			}
+
+			// Recompute total successful paid amount and mark mandate Fully Paid when reached
+			var totalPaid float64
+			const sumQ = `
+				SELECT COALESCE(SUM(amount), 0)
+				FROM payments
+				WHERE mandate_id = ?
+				  AND status = 'Successful';
+			`
+			if err := h.DB.QueryRow(sumQ, mandateID).Scan(&totalPaid); err != nil {
+				log.Printf("CrdbCallback: failed to sum payments: %v", err)
+				http.Error(w, "failed to sum payments", http.StatusInternalServerError)
+				return
+			}
+
+			if totalPaid >= totalAmount {
+				const markPaidQ = `
+					UPDATE mandates
+					SET status = 'Fully Paid'
+					WHERE id = ?
+					  AND status <> 'Cancelled';
+				`
+				if _, err := h.DB.Exec(markPaidQ, mandateID); err != nil {
+					log.Printf("CrdbCallback: failed to mark mandate fully paid: %v", err)
+				}
+			}
+
+			// Reload (or derive) current status so the response reflects
+			// whether the mandate has just transitioned to Fully Paid.
+			mandateStatus := ""
+			if totalPaid >= totalAmount {
+				// Even if the DB update fails for some reason, expose the
+				// logically computed status in the callback response so
+				// clients (including the mini app) can move the mandate out
+				// of Active.
+				mandateStatus = "Fully Paid"
+			} else {
+				const statusQ = `
+					SELECT status
+					FROM mandates
+					WHERE id = ?;
+				`
+				if err := h.DB.QueryRow(statusQ, mandateID).Scan(&mandateStatus); err != nil {
+					log.Printf("CrdbCallback: failed to reload mandate status after payment: %v", err)
+					mandateStatus = ""
+				}
+			}
+
+			remaining := totalAmount - totalPaid
+			if remaining < 0 {
+				remaining = 0
+			}
+
+			respBody["mandate_id"] = mandateID
+			respBody["payment_status"] = "Successful"
+			respBody["amount"] = dataSuccess.Amount
+			respBody["total_paid"] = totalPaid
+			respBody["total_amount"] = totalAmount
+			if mandateStatus != "" {
+				respBody["mandate_status"] = mandateStatus
+			}
+			respBody["remaining_balance"] = remaining
+			respBody["message"] = "payment recorded successfully via callback"
+
+		case "failed":
+			var dataFail CrdbPaymentFailureData
+			if err := json.Unmarshal(payload.Data, &dataFail); err != nil {
+				log.Printf("CrdbCallback: failed to decode PAYMENT_STATUS failure data: %v", err)
+				break
+			}
+
+			paymentTime := time.Now()
+			if dataFail.CollectionDate != "" {
+				if t, err := time.Parse("2006-01-02", dataFail.CollectionDate); err == nil {
+					paymentTime = t
+				}
+			}
+
+			const insertFailedPaymentQ = `
+				INSERT INTO payments (
+					mandate_id, amount, payment_date, status, processed_by, transaction_reference, created_at
+				) VALUES (?, 0, ?, 'Failed', NULL, NULL, NOW());
+			`
+			if _, err := h.DB.Exec(insertFailedPaymentQ, mandateID, paymentTime); err != nil {
+				log.Printf("CrdbCallback: failed to insert failed payment: %v", err)
+			}
+
+			respBody["mandate_id"] = mandateID
+			respBody["payment_status"] = "Failed"
+			respBody["message"] = "payment callback received with status Failed"
+
+		case "insufficient_amount":
+			var dataIns CrdbPaymentFailureData
+			if err := json.Unmarshal(payload.Data, &dataIns); err != nil {
+				log.Printf("CrdbCallback: failed to decode PAYMENT_STATUS insufficient data: %v", err)
+				break
+			}
+
+			paymentTime := time.Now()
+			if dataIns.CollectionDate != "" {
+				if t, err := time.Parse("2006-01-02", dataIns.CollectionDate); err == nil {
+					paymentTime = t
+				}
+			}
+
+			const insertInsufficientPaymentQ = `
+				INSERT INTO payments (
+					mandate_id, amount, payment_date, status, processed_by, transaction_reference, created_at
+				) VALUES (?, 0, ?, 'Insufficient Amount', NULL, NULL, NOW());
+			`
+			if _, err := h.DB.Exec(insertInsufficientPaymentQ, mandateID, paymentTime); err != nil {
+				log.Printf("CrdbCallback: failed to insert insufficient-amount payment: %v", err)
+			}
+
+			respBody["mandate_id"] = mandateID
+			respBody["payment_status"] = "Insufficient Amount"
+			respBody["message"] = "payment callback received with status Insufficient Amount"
+		}
+	default:
+		log.Printf("CrdbCallback: unknown callbackType=%s", payload.CallbackType)
+		http.Error(w, "unknown callback type", http.StatusBadRequest)
+		return
+	}
+
+writeResponse:
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(respBody)
 }

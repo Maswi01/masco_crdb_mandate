@@ -27,35 +27,22 @@ export function Dashboard() {
     };
   }, []);
 
-  const mandateStats = useMemo(() => {
-    const paidTotals = new Map();
-    payments.forEach((p) => {
-      if (p.status !== 'Successful') return;
-      const key = p.mandateId || p.mandate_id; // depending on backend shape
-      const prev = paidTotals.get(key) || 0;
-      paidTotals.set(key, prev + Number(p.amount || 0));
-    });
-
-    return {
+  const mandateStats = useMemo(
+    () => ({
       active: mandates.filter((m) => m.status === 'Active').length,
       waiting: mandates.filter((m) => m.status === 'Waiting Approval').length,
       rejected: mandates.filter((m) => m.status === 'Rejected').length,
       cancelled: mandates.filter((m) => m.status === 'Cancelled').length,
-      fullyPaid: mandates.filter((m) => {
-        const key = m.id;
-        const paid = paidTotals.get(key) || 0;
-        const total = Number(m.totalAmount || 0);
-        return total > 0 && paid >= total;
-      }).length,
-    };
-  }, [mandates, payments]);
+      fullyPaid: mandates.filter((m) => m.status === 'Fully Paid').length,
+    }),
+    [mandates]
+  );
 
   const paymentStats = useMemo(
     () => ({
       successful: payments.filter((p) => p.status === 'Successful').length,
       insufficient: payments.filter((p) => p.status === 'Insufficient Amount').length,
       failed: payments.filter((p) => p.status === 'Failed').length,
-      defaulters: payments.filter((p) => p.status === 'Defaulter').length,
     }),
     [payments]
   );
@@ -151,7 +138,6 @@ export function Dashboard() {
               { label: 'Successful', count: paymentStats.successful, icon: CheckCircle, color: 'text-green-500' },
               { label: 'Insufficient Amount', count: paymentStats.insufficient, icon: Clock, color: 'text-yellow-500' },
               { label: 'Failed', count: paymentStats.failed, icon: XCircle, color: 'text-red-500' },
-              { label: 'Defaulters', count: paymentStats.defaulters, icon: AlertCircle, color: 'text-orange-500' },
             ].map((item) => {
               const Icon = item.icon;
               return (

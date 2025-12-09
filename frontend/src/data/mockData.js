@@ -18,7 +18,7 @@ export const mockPayments = [
   { id: 3, mandate: mockMandates[1], amount: '25000', date: '2024-11-01', status: 'Insufficient Amount', processedBy: 'System Auto' },
   { id: 4, mandate: mockMandates[2], amount: '37500', date: '2024-11-15', status: 'Failed', processedBy: 'System Auto' },
   { id: 5, mandate: mockMandates[0], amount: '50000', date: '2024-09-01', status: 'Successful', processedBy: 'System Auto' },
-  { id: 6, mandate: mockMandates[2], amount: '37500', date: '2024-11-08', status: 'Defaulter', processedBy: 'System Auto' },
+  { id: 6, mandate: mockMandates[2], amount: '37500', date: '2024-11-08', status: 'Failed', processedBy: 'System Auto' },
 ];
 
 // Derive a convenience map of mandateId -> total successful payments, useful for status like "Fully Paid"

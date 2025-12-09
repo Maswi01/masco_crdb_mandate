@@ -115,8 +115,8 @@ export function LiquidateMandate() {
 
       Swal.fire({
         icon: 'success',
-        title: 'Mandate liquidated',
-        text: 'The liquidation request has been submitted.',
+			title: 'Liquidation request sent',
+			text: 'Liquidation request accepted; wait for bank/customer approval.',
       });
       setSelectedId(null);
       setStep('select');
@@ -132,10 +132,20 @@ export function LiquidateMandate() {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Failed to liquidate mandate', err);
+
+      // handleResponse() throws Error(text); backend returns readable
+      // messages for validation errors (e.g. only active mandates allowed).
+      let title = 'Error';
+      let text = 'Failed to submit liquidation request. Please try again.';
+
+      if (typeof err?.message === 'string' && err.message.trim()) {
+        text = err.message;
+      }
+
       Swal.fire({
         icon: 'error',
-        title: 'Error',
-        text: 'Failed to submit liquidation request. Please try again.',
+        title,
+        text,
       });
     } finally {
       setLoading(false);

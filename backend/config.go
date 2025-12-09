@@ -16,9 +16,9 @@ type Config struct {
 
 func LoadConfig() Config {
 	return Config{
-		DBUser:       getEnv("DB_USER", "root"),
-		DBPassword:   getEnv("DB_PASSWORD", "Shark1702"),
-		DBHost:       getEnv("DB_HOST", "127.0.0.1"),
+		DBUser:       getEnv("DB_USER", "maswi"),
+		DBPassword:   getEnv("DB_PASSWORD", "Maswi6464"),
+		DBHost:       getEnv("DB_HOST", "db.chogocredit.co.tz"),
 		DBPort:       getEnv("DB_PORT", "3306"),
 		DBName:       getEnv("DB_NAME", "chogo_crdb"),
 		JWTSecret:    getEnv("JWT_SECRET", "super-secret-change-me"),

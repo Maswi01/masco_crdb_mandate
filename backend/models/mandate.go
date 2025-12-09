@@ -7,6 +7,7 @@ type Mandate struct {
 	CustomerID        int       `json:"customer_id"`
 	CustomerName      string    `json:"customer_name"`
 	CheckNumber       string    `json:"check_number"`
+	BranchName        string    `json:"branch_name"`
 	TotalAmount       float64   `json:"total_amount"`
 	InstallmentAmount float64   `json:"installment_amount"`
 	StartDate         time.Time `json:"start_date"`

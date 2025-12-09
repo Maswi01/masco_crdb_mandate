@@ -5,30 +5,41 @@ export function Reports() {
   const [activeTab, setActiveTab] = useState('mandates');
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
+  const [branchFilter, setBranchFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
+  const loadReportsData = async () => {
+    try {
+      const [m, p] = await Promise.all([fetchMandates(), fetchPayments()]);
+      setMandates(m || []);
+      setPayments(p || []);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to load reports data', err);
+    }
+  };
 
   useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      try {
-        const [m, p] = await Promise.all([fetchMandates(), fetchPayments()]);
-        if (!mounted) return;
-        setMandates(m || []);
-        setPayments(p || []);
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to load reports data', err);
-      }
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    loadReportsData();
   }, []);
+
+  // All branches appearing in mandates or payments, for filtering
+  const branchOptions = useMemo(() => {
+    const names = new Set();
+    mandates.forEach((m) => {
+      const b = m.branchName || m.branch_name || m.branch;
+      if (b) names.add(b);
+    });
+    payments.forEach((p) => {
+      const b = p.branchName || p.branch_name || p.branch;
+      if (b) names.add(b);
+    });
+    return Array.from(names).sort();
+  }, [mandates, payments]);
 
   const isMandateFullyPaid = (mandate) => {
     const total = Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
@@ -41,17 +52,10 @@ export function Reports() {
 
   const withinRange = (dateStr) => {
     if (!fromDate && !toDate) return true;
-    const d = new Date(dateStr);
-    if (fromDate) {
-      const f = new Date(fromDate);
-      if (d < f) return false;
-    }
-    if (toDate) {
-      const t = new Date(toDate);
-      // include the whole end day
-      t.setHours(23, 59, 59, 999);
-      if (d > t) return false;
-    }
+    const d = (dateStr || '').slice(0, 10);
+    if (!d) return false;
+    if (fromDate && d < fromDate) return false;
+    if (toDate && d > toDate) return false;
     return true;
   };
 
@@ -62,16 +66,143 @@ export function Reports() {
         : mandateFilter === 'Fully Paid'
         ? mandates.filter((m) => isMandateFullyPaid(m))
         : mandates.filter((m) => m.status === mandateFilter);
-  return base.filter((m) => withinRange(m.created_at || m.createdAt));
-  }, [mandates, mandateFilter, fromDate, toDate, payments]);
+    const term = searchTerm.toLowerCase();
+    return base.filter((m) => {
+      const dateField = m.start_date || m.startDate || m.created_at || m.createdAt;
+      if (!withinRange(dateField)) return false;
+      if (branchFilter !== 'all') {
+        const b = (m.branchName || m.branch_name || m.branch || '').toString();
+        if (b !== branchFilter) return false;
+      }
+      if (!term) return true;
+      const name = (m.customer_name || m.customerName || '').toLowerCase();
+      const check = (m.check_number || m.checkNumber || '').toLowerCase();
+      const branch = (m.branchName || m.branch_name || m.branch || '').toLowerCase();
+      return name.includes(term) || check.includes(term) || branch.includes(term);
+    });
+  }, [mandates, mandateFilter, fromDate, toDate, payments, branchFilter, searchTerm]);
 
   const filteredPayments = useMemo(() => {
     const base =
       paymentFilter === 'all'
         ? payments
         : payments.filter((p) => p.status === paymentFilter);
-  return base.filter((p) => withinRange(p.payment_date || p.date));
-  }, [payments, paymentFilter, fromDate, toDate]);
+    const term = searchTerm.toLowerCase();
+    return base.filter((p) => {
+      if (!withinRange(p.payment_date || p.date)) return false;
+      if (branchFilter !== 'all') {
+        const b = (p.branchName || p.branch_name || p.branch || '').toString();
+        if (b !== branchFilter) return false;
+      }
+      if (!term) return true;
+      const name = (p.customer_name || p.customerName || '').toLowerCase();
+      const check = (p.check_number || p.checkNumber || '').toLowerCase();
+      const branch = (p.branchName || p.branch_name || p.branch || '').toLowerCase();
+      return name.includes(term) || check.includes(term) || branch.includes(term);
+    });
+  }, [payments, paymentFilter, fromDate, toDate, branchFilter, searchTerm]);
+
+  const totalMandateInstallment = useMemo(
+    () =>
+      filteredMandates.reduce(
+        (sum, m) => sum + Number(m.installmentAmount ?? m.installment_amount ?? 0),
+        0
+      ),
+    [filteredMandates]
+  );
+
+  const totalMandateTotal = useMemo(
+    () =>
+      filteredMandates.reduce(
+        (sum, m) => sum + Number(m.totalAmount ?? m.total_amount ?? 0),
+        0
+      ),
+    [filteredMandates]
+  );
+
+  // Expected collection (up to this month) based on schedule only:
+  // sum of one installment for each active mandate in the current filters.
+  // This does NOT decrease when payments are made; it represents the target.
+  const expectedMonthlyCollection = useMemo(
+    () =>
+      filteredMandates
+        .filter((m) => m.status === 'Active')
+        .reduce(
+          (sum, m) => sum + Number(m.installmentAmount ?? m.installment_amount ?? 0),
+          0
+        ),
+    [filteredMandates]
+  );
+
+  // Collected this month: successful payments within the current calendar month
+  const collectedThisMonth = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const monthStart = new Date(year, month, 1);
+    const nextMonthStart = new Date(year, month + 1, 1);
+
+    return filteredPayments.reduce((sum, p) => {
+      if (p.status !== 'Successful') return sum;
+      const dStr = (p.payment_date || p.date || '').slice(0, 10);
+      if (!dStr) return sum;
+      const d = new Date(dStr);
+      if (Number.isNaN(d.getTime())) return sum;
+      if (d >= monthStart && d < nextMonthStart) {
+        return sum + Number(p.amount ?? 0);
+      }
+      return sum;
+    }, 0);
+  }, [filteredPayments]);
+
+  // Per-mandate payment summary for Office Reports (total, paid, remaining)
+  const mandatePaymentSummary = useMemo(() => {
+    const paidByMandate = {};
+    payments.forEach((p) => {
+      if (p.status !== 'Successful') return;
+      const mid = Number(p.mandate_id ?? p.mandateId);
+      if (!mid) return;
+      const amount = Number(p.amount ?? 0);
+      if (!amount) return;
+      paidByMandate[mid] = (paidByMandate[mid] || 0) + amount;
+    });
+
+    const summary = {};
+    mandates.forEach((m) => {
+      const total = Number(m.totalAmount ?? m.total_amount ?? 0);
+      const paid = paidByMandate[m.id] || 0;
+      const remaining = Math.max(total - paid, 0);
+      summary[m.id] = { total, paid, remaining };
+    });
+    return summary;
+  }, [mandates, payments]);
+
+  const totalMandatePaid = useMemo(
+    () =>
+      filteredMandates.reduce((sum, m) => {
+        const summary = mandatePaymentSummary[m.id];
+        const paid = summary ? summary.paid : 0;
+        return sum + Number(paid);
+      }, 0),
+    [filteredMandates, mandatePaymentSummary]
+  );
+
+  const totalMandateRemaining = useMemo(
+    () =>
+      filteredMandates.reduce((sum, m) => {
+        const summary = mandatePaymentSummary[m.id];
+        const remaining = summary
+          ? summary.remaining
+          : Number(m.totalAmount ?? m.total_amount ?? 0);
+        return sum + Number(remaining);
+      }, 0),
+    [filteredMandates, mandatePaymentSummary]
+  );
+
+  const totalPaymentAmount = useMemo(
+    () => filteredPayments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0),
+    [filteredPayments]
+  );
 
   const getStatusClass = (status) => {
     const classes = {
@@ -83,16 +214,59 @@ export function Reports() {
       Successful: 'bg-green-100 text-green-700',
       'Insufficient Amount': 'bg-yellow-100 text-yellow-700',
       Failed: 'bg-red-100 text-red-700',
-      Defaulter: 'bg-orange-100 text-orange-700',
     };
     return classes[status] || 'bg-gray-100 text-gray-700';
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Office Reports</h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">View back-office mandate and payment performance.</p>
+    <div className="space-y-6 print-office-reports">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Office Reports</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">View back-office mandate and payment performance.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadReportsData}
+            className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Print
+          </button>
+        </div>
+      </div>
+
+      {/* High-level expected vs collected summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            Expected Collection (Up To This Month)
+          </p>
+          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
+            TZS {expectedMonthlyCollection.toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Collected This Month</p>
+          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
+            TZS {collectedThisMonth.toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            Expected vs Collected (This Month)
+          </p>
+          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
+            TZS {(expectedMonthlyCollection - collectedThisMonth).toLocaleString()}
+          </p>
+        </div>
       </div>
 
       {/* Date range selector */}
@@ -129,6 +303,45 @@ export function Reports() {
             className="px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
           />
         </div>
+        <div>
+          <label
+            htmlFor="reports_branch_filter"
+            className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1"
+          >
+            Branch
+          </label>
+          <select
+            id="reports_branch_filter"
+            name="reports_branch_filter"
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+          >
+            <option value="all">All branches</option>
+            {branchOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex-1 min-w-[160px]">
+          <label
+            htmlFor="reports_search"
+            className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1"
+          >
+            Search (customer, check, branch)
+          </label>
+          <input
+            id="reports_search"
+            name="reports_search"
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+            placeholder="Type to filter mandates and payments"
+          />
+        </div>
         {(fromDate || toDate) && (
           <button
             type="button"
@@ -161,25 +374,28 @@ export function Reports() {
 
       {activeTab === 'mandates' && (
         <>
-          <div className="flex flex-wrap gap-3">
-            {['all', 'Active', 'Waiting Approval', 'Rejected', 'Cancelled', 'Fully Paid'].map((f) => (
-              <button
-                key={f}
-                onClick={() => setMandateFilter(f === 'all' ? 'all' : f)}
-                className={`px-4 py-2 rounded-lg ${
-                  mandateFilter === (f === 'all' ? 'all' : f)
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-gray-200 dark:bg-gray-700'
-                }`}
-              >
-                {f === 'all' ? 'All Mandates' : f}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <select
+              value={mandateFilter}
+              onChange={(e) => setMandateFilter(e.target.value)}
+              className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
+            >
+              <option value="all">All Mandates</option>
+              <option value="Active">Active</option>
+              <option value="Waiting Approval">Waiting Approval</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Cancelled">Cancelled</option>
+              <option value="Fully Paid">Fully Paid</option>
+            </select>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
             <table className="w-full min-w-[900px]">
               <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    S/N
+                  </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Customer
                   </th>
@@ -187,7 +403,19 @@ export function Reports() {
                     Check Number
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Amount
+                    Branch
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Installment
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Total Amount
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Paid Amount
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Balance
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Frequency
@@ -195,20 +423,38 @@ export function Reports() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Created By
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {filteredMandates.map((mandate) => (
+                {filteredMandates.map((mandate, index) => (
                   <tr key={mandate.id}>
+                    <td className="px-6 py-4 text-sm">{index + 1}</td>
                     <td className="px-6 py-4 text-sm">
                       {mandate.customer_name || mandate.customerName || 'Customer'}
                     </td>
                     <td className="px-6 py-4 text-sm">{mandate.check_number || mandate.checkNumber || ''}</td>
                     <td className="px-6 py-4 text-sm">
+                      {mandate.branchName || mandate.branch_name || mandate.branch || ''}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
                       TZS {Number(mandate.installmentAmount ?? mandate.installment_amount ?? 0).toLocaleString()}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      TZS {Number(mandate.totalAmount ?? mandate.total_amount ?? 0).toLocaleString()}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {(() => {
+                        const summary = mandatePaymentSummary[mandate.id];
+                        const paid = summary ? summary.paid : 0;
+                        return `TZS ${Number(paid).toLocaleString()}`;
+                      })()}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {(() => {
+                        const summary = mandatePaymentSummary[mandate.id];
+                        const remaining = summary ? summary.remaining : Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
+                        return `TZS ${Number(remaining).toLocaleString()}`;
+                      })()}
                     </td>
                     <td className="px-6 py-4 text-sm">
                       {mandate.frequency}{' '}
@@ -223,9 +469,29 @@ export function Reports() {
                         {mandate.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm">{mandate.createdBy}</td>
                   </tr>
                 ))}
+                {filteredMandates.length > 0 && (
+                  <tr className="bg-gray-50 dark:bg-gray-900">
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      Total mandates: {filteredMandates.length}
+                    </td>
+                    <td className="px-6 py-3" colSpan={3} />
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {totalMandateInstallment.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {totalMandateTotal.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {totalMandatePaid.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {totalMandateRemaining.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3" colSpan={2} />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -234,27 +500,34 @@ export function Reports() {
 
       {activeTab === 'payments' && (
         <>
-          <div className="flex flex-wrap gap-3">
-            {['all', 'Successful', 'Insufficient Amount', 'Failed', 'Defaulter'].map((f) => (
-              <button
-                key={f}
-                onClick={() => setPaymentFilter(f === 'all' ? 'all' : f)}
-                className={`px-4 py-2 rounded-lg ${
-                  paymentFilter === (f === 'all' ? 'all' : f)
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-gray-200 dark:bg-gray-700'
-                }`}
-              >
-                {f === 'all' ? 'All Payments' : f}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <select
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
+            >
+              <option value="all">All Payments</option>
+              <option value="Successful">Successful</option>
+              <option value="Insufficient Amount">Insufficient Amount</option>
+              <option value="Failed">Failed</option>
+            </select>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
             <table className="w-full min-w-[900px]">
               <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    S/N
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Customer
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Check Number
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Branch
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Amount
@@ -265,16 +538,20 @@ export function Reports() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Processed By
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {filteredPayments.map((payment) => (
+                {filteredPayments.map((payment, index) => (
                   <tr key={payment.id}>
+                    <td className="px-6 py-4 text-sm">{index + 1}</td>
                     <td className="px-6 py-4 text-sm">
                       {payment.customer_name || payment.customerName || 'Customer'}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {payment.check_number || payment.checkNumber || ''}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {payment.branchName || payment.branch_name || payment.branch || ''}
                     </td>
                     <td className="px-6 py-4 text-sm">TZS {Number(payment.amount ?? 0).toLocaleString()}</td>
                     <td className="px-6 py-4 text-sm">{(payment.date || payment.payment_date || '').slice(0, 10)}</td>
@@ -287,9 +564,20 @@ export function Reports() {
                         {payment.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm">{payment.processedBy || payment.processed_by}</td>
                   </tr>
                 ))}
+                {filteredPayments.length > 0 && (
+                  <tr className="bg-gray-50 dark:bg-gray-900">
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      Total payments: {filteredPayments.length}
+                    </td>
+                    <td className="px-6 py-3" colSpan={3} />
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {totalPaymentAmount.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3" colSpan={2} />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
