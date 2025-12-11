@@ -17,15 +17,12 @@ export async function apiLogin(email, password) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
-    // Mark as local/private network access for upcoming Chrome restrictions
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
 
 export async function fetchCustomers() {
   const res = await fetch(`${API_BASE_URL}/api/customers`, {
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -35,14 +32,12 @@ export async function createCustomer(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
 
 export async function fetchBranches() {
   const res = await fetch(`${API_BASE_URL}/api/branches`, {
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -52,21 +47,18 @@ export async function createBranch(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
 
 export async function fetchMandates() {
   const res = await fetch(`${API_BASE_URL}/api/mandates`, {
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
 
 export async function fetchPayments() {
   const res = await fetch(`${API_BASE_URL}/api/payments`, {
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -76,7 +68,6 @@ export async function createMandate(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -86,7 +77,6 @@ export async function liquidateMandate(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -94,7 +84,6 @@ export async function liquidateMandate(payload) {
 // Users management APIs
 export async function fetchUsers() {
   const res = await fetch(`${API_BASE_URL}/api/users`, {
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -104,7 +93,6 @@ export async function createUser(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -114,7 +102,6 @@ export async function updateUserStatus(id, status) {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
@@ -122,7 +109,6 @@ export async function updateUserStatus(id, status) {
 export async function resetUserPassword(id) {
   const res = await fetch(`${API_BASE_URL}/api/users/${id}/reset-password`, {
     method: 'POST',
-    targetAddressSpace: 'private',
   });
   return handleResponse(res);
 }
