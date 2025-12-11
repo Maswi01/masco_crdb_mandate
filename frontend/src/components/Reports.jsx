@@ -171,7 +171,15 @@ export function Reports() {
     mandates.forEach((m) => {
       const total = Number(m.totalAmount ?? m.total_amount ?? 0);
       const paid = paidByMandate[m.id] || 0;
-      const remaining = Math.max(total - paid, 0);
+
+      // Business rule: cancelled or rejected mandates should not
+      // show any outstanding balance in reports, even if they
+      // were not fully paid before cancellation/rejection.
+      let remaining = 0;
+      if (m.status !== 'Cancelled' && m.status !== 'Rejected') {
+        remaining = Math.max(total - paid, 0);
+      }
+
       summary[m.id] = { total, paid, remaining };
     });
     return summary;

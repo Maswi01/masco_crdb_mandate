@@ -213,12 +213,21 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Enforce a maximum of 2 active mandates per customer.
-	// Active = mandates still in "Waiting Approval" or "Active" status.
+	// Active for limit purposes = mandates still in "Waiting Approval" or "Active"
+	// status *and* not yet Fully Paid by successful payments. This ensures mandates
+	// that are logically fully paid (even if their status failed to persist) no
+	// longer block new mandates for the same customer.
 	const activeCountQ = `
 			SELECT COUNT(*)
-			FROM mandates
-			WHERE customer_id = ?
-			  AND status IN ('Waiting Approval', 'Active');
+			FROM mandates m
+			WHERE m.customer_id = ?
+			  AND m.status IN ('Waiting Approval', 'Active')
+			  AND (
+			    SELECT COALESCE(SUM(p.amount), 0)
+			    FROM payments p
+			    WHERE p.mandate_id = m.id
+			      AND p.status = 'Successful'
+			  ) < m.total_amount;
 		`
 	var activeCount int
 	if err := h.DB.QueryRow(activeCountQ, req.CustomerID).Scan(&activeCount); err != nil {
@@ -555,10 +564,10 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 			}
 		case "CANCELLED":
 			// Customer approved liquidation or CRDB forced cancellation.
-			// If the mandate is already Fully Paid, do not allow it to be
-			// cancelled; keep it Fully Paid.
+			// If the mandate is already completed/fully paid, do not allow it to be
+			// cancelled; keep it Completed.
 			switch currentStatus {
-			case "Fully Paid":
+			case "Completed", "Fully Paid":
 				newStatus = currentStatus
 			case "Active":
 				// Treat CANCELLED on an Active mandate as a liquidation
@@ -650,18 +659,58 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 
+			// Before recording, protect against overpayment so that the
+			// cumulative successful payments never exceed the mandate's
+			// total_amount.
+			var alreadyPaid float64
+			const currentSumQ = `
+				SELECT COALESCE(SUM(amount), 0)
+				FROM payments
+				WHERE mandate_id = ?
+				  AND status = 'Successful';
+			`
+			if err := h.DB.QueryRow(currentSumQ, mandateID).Scan(&alreadyPaid); err != nil {
+				log.Printf("CrdbCallback: failed to sum existing payments before insert: %v", err)
+				http.Error(w, "failed to validate payment", http.StatusInternalServerError)
+				return
+			}
+
+			if alreadyPaid >= totalAmount {
+				// Mandate is already fully paid from a business perspective;
+				// do not record additional successful amount.
+				log.Printf("CrdbCallback: ignoring overpayment callback for mandate_id=%d: alreadyPaid=%.2f total=%.2f", mandateID, alreadyPaid, totalAmount)
+				respBody["mandate_id"] = mandateID
+				respBody["payment_status"] = "Ignored"
+				respBody["message"] = "payment ignored because mandate is already fully paid"
+				goto writeResponse
+			}
+
+			remaining := totalAmount - alreadyPaid
+			if remaining < 0 {
+				remaining = 0
+			}
+
+			// Cap the recorded amount at the remaining balance to avoid
+			// ever exceeding total_amount in our ledger, even if CRDB
+			// sends a slightly higher amount.
+			recordedAmount := dataSuccess.Amount
+			if recordedAmount > remaining {
+				recordedAmount = remaining
+			}
+
 			const insertPaymentQ = `
 				INSERT INTO payments (
 					mandate_id, amount, payment_date, status, processed_by, transaction_reference, created_at
 				) VALUES (?, ?, ?, 'Successful', NULL, ?, NOW());
 			`
-			if _, err := h.DB.Exec(insertPaymentQ, mandateID, dataSuccess.Amount, paymentTime, dataSuccess.TransactionRef); err != nil {
+			if _, err := h.DB.Exec(insertPaymentQ, mandateID, recordedAmount, paymentTime, dataSuccess.TransactionRef); err != nil {
 				log.Printf("CrdbCallback: failed to insert successful payment: %v", err)
 				http.Error(w, "failed to insert payment", http.StatusInternalServerError)
 				return
 			}
 
-			// Recompute total successful paid amount and mark mandate Fully Paid when reached
+			// Recompute total successful paid amount (including this payment)
+			// and mark mandate Completed in DB when reached.
 			var totalPaid float64
 			const sumQ = `
 				SELECT COALESCE(SUM(amount), 0)
@@ -676,14 +725,16 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 			}
 
 			if totalPaid >= totalAmount {
+				// Persist a terminal "Completed" state in the DB. The
+				// presentation layer may still expose this as "Fully Paid".
 				const markPaidQ = `
 					UPDATE mandates
-					SET status = 'Fully Paid'
+					SET status = 'Completed'
 					WHERE id = ?
 					  AND status <> 'Cancelled';
 				`
 				if _, err := h.DB.Exec(markPaidQ, mandateID); err != nil {
-					log.Printf("CrdbCallback: failed to mark mandate fully paid: %v", err)
+					log.Printf("CrdbCallback: failed to mark mandate completed: %v", err)
 				}
 			}
 
@@ -708,7 +759,7 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 
-			remaining := totalAmount - totalPaid
+			remaining = totalAmount - totalPaid
 			if remaining < 0 {
 				remaining = 0
 			}

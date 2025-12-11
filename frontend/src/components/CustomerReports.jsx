@@ -57,10 +57,9 @@ export function CustomerReports() {
       });
 
       const totalMandates = customerMandates.length;
-      // "Active" for summary purposes = Active + Waiting Approval,
-      // same semantics used for mandate limits in the backend.
+      // Active mandates count only records with status strictly "Active".
       const activeMandates = customerMandates.filter(
-        (m) => m.status === 'Active' || m.status === 'Waiting Approval'
+        (m) => m.status === 'Active'
       ).length;
       const totalPaid = customerPayments
         .filter((p) => p.status === 'Successful')
@@ -135,7 +134,14 @@ export function CustomerReports() {
     mandatesForCustomer.forEach((m) => {
       const total = Number(m.totalAmount ?? m.total_amount ?? 0);
       const paid = paidByMandate[m.id] || 0;
-      const remaining = Math.max(total - paid, 0);
+
+      // Cancelled or rejected mandates should not report an
+      // outstanding balance in customer reports.
+      let remaining = 0;
+      if (m.status !== 'Cancelled' && m.status !== 'Rejected') {
+        remaining = Math.max(total - paid, 0);
+      }
+
       balances[m.id] = { total, paid, remaining };
     });
 
@@ -429,7 +435,6 @@ export function CustomerReports() {
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Amount</th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Date</th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Status</th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Processed By</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -447,12 +452,11 @@ export function CustomerReports() {
                           {p.status}
                         </span>
                       </td>
-                      <td className="px-4 py-2">{p.processedBy || p.processed_by}</td>
                     </tr>
                   ))}
                   {visiblePaymentsForCustomer.length === 0 && (
                     <tr>
-                      <td className="px-4 py-4 text-center text-xs text-gray-500 dark:text-gray-400" colSpan={5}>
+                      <td className="px-4 py-4 text-center text-xs text-gray-500 dark:text-gray-400" colSpan={4}>
                         No payments for this customer.
                       </td>
                     </tr>

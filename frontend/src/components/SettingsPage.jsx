@@ -60,6 +60,8 @@ export function SettingsPage() {
         setSettingsLoading(true);
         const res = await fetch('http://localhost:8080/api/settings', {
           credentials: 'include',
+          // Mark as private-network request for Chrome local network access rules
+          targetAddressSpace: 'private',
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -98,6 +100,7 @@ export function SettingsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        targetAddressSpace: 'private',
         body: JSON.stringify([
           { key: 'CRDB_PARTNER_ID', value: partnerId },
           { key: 'CRDB_HASHING_SALT', value: hashingSalt },
