@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Menu } from 'lucide-react';
 import { AppContext } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { Login } from './components/Login';
@@ -20,6 +21,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [currentPage, setCurrentPage] = useState('dashboard');
   const [theme, setTheme] = useState('light');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
   const handleLogin = (userData) => { setUser(userData); setIsAuthenticated(true); };
@@ -31,23 +33,39 @@ export default function App() {
     <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-          <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} onLogout={handleLogout} />
+          <Sidebar
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            onLogout={handleLogout}
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+          />
           <div className="flex-1 overflow-auto flex flex-col">
             {/* Top bar with quick user/profile shortcut */}
-            <div className="h-14 flex items-center justify-end px-4 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur sticky top-0 z-10">
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage('settings')}
-                  className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-100 hover:text-indigo-600"
-                >
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-semibold mr-1">
-                    {user.name?.[0] || 'U'}
-                  </span>
-                  <span className="hidden sm:inline">View profile / Settings</span>
-                </button>
-              )}
-            </div>
+        <div className="h-14 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur sticky top-0 z-10">
+          <button
+            type="button"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-100 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <span className="sr-only">Open menu</span>
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex-1 flex justify-end">
+            {user && (
+              <button
+                type="button"
+                onClick={() => setCurrentPage('settings')}
+                className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-100 hover:text-indigo-600"
+              >
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-semibold mr-1">
+                  {user.name?.[0] || 'U'}
+                </span>
+                <span className="hidden sm:inline">View profile / Settings</span>
+              </button>
+            )}
+          </div>
+        </div>
             <div className="p-6 lg:p-8 flex-1 overflow-auto">
               {currentPage === 'dashboard' && <Dashboard />}
               {currentPage === 'customerList' && <CustomerList />}

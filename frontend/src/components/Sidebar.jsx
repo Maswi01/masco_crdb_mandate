@@ -2,7 +2,7 @@ import React from 'react';
 import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
-export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
+export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
   const { user } = useApp();
   const itemClasses = (key) =>
     `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
@@ -22,13 +22,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
   };
 
   return (
-    <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
-      <div className="flex items-center gap-2 mb-8">
-        <Building2 className="w-8 h-8 text-indigo-600" />
-        <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
-      </div>
-      <nav className="space-y-1 flex-1" aria-label="Main navigation">
-        <button
+    <>
+      {/* Desktop sidebar */}
+      <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
+        <div className="flex items-center gap-2 mb-8">
+          <Building2 className="w-8 h-8 text-indigo-600" />
+          <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
+        </div>
+        <nav className="space-y-1 flex-1" aria-label="Main navigation">
+					<button
           id="nav_dashboard"
           name="nav_dashboard"
           type="button"
@@ -37,7 +39,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
         >
           <Home className="w-4 h-4" /> Dashboard
         </button>
-        <button
+  				<button
           id="nav_customers"
           name="nav_customers"
           type="button"
@@ -46,7 +48,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
         >
           <Users className="w-4 h-4" /> Customers
         </button>
-        <button
+  				<button
           id="nav_request_debit"
           name="nav_request_debit"
           type="button"
@@ -66,7 +68,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
             <FileText className="w-4 h-4" /> Liquidate Mandate
           </button>
         )}
-        {can('view_reports') && (
+  			{can('view_reports') && (
           <>
             <button
               id="nav_customer_reports"
@@ -88,7 +90,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
             </button>
           </>
         )}
-        <button
+  				<button
           id="nav_users"
           name="nav_users"
           type="button"
@@ -97,7 +99,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
         >
           <Users className="w-4 h-4" /> Users
         </button>
-        <button
+  				<button
           id="nav_branches"
           name="nav_branches"
           type="button"
@@ -106,7 +108,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
         >
           <Building2 className="w-4 h-4" /> Branches
         </button>
-        <button
+  				<button
           id="nav_settings"
           name="nav_settings"
           type="button"
@@ -122,6 +124,162 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
       >
         <LogOut className="w-4 h-4" /> Logout
       </button>
-    </div>
+      </div>
+
+      {/* Mobile sidebar overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 flex md:hidden"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="fixed inset-0 bg-black/40"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <div className="relative z-50 w-64 max-w-full h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-8">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-8 h-8 text-indigo-600" />
+                <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
+              </div>
+              <button
+                type="button"
+                className="text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                onClick={() => setSidebarOpen(false)}
+              >
+                <span className="sr-only">Close menu</span>
+                &times;
+              </button>
+            </div>
+            <nav className="space-y-1 flex-1" aria-label="Main navigation">
+              <button
+                id="nav_dashboard_mobile"
+                name="nav_dashboard_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('dashboard');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('dashboard')}
+              >
+                <Home className="w-4 h-4" /> Dashboard
+              </button>
+              <button
+                id="nav_customers_mobile"
+                name="nav_customers_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('customerList');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('customerList')}
+              >
+                <Users className="w-4 h-4" /> Customers
+              </button>
+              <button
+                id="nav_request_debit_mobile"
+                name="nav_request_debit_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('request');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('request')}
+              >
+                <CreditCard className="w-4 h-4" /> Request Debit
+              </button>
+              {can('liquidate') && (
+                <button
+                  id="nav_liquidate_mobile"
+                  name="nav_liquidate_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('liquidate');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('liquidate')}
+                >
+                  <FileText className="w-4 h-4" /> Liquidate Mandate
+                </button>
+              )}
+              {can('view_reports') && (
+                <>
+                  <button
+                    id="nav_customer_reports_mobile"
+                    name="nav_customer_reports_mobile"
+                    type="button"
+                    onClick={() => {
+                      setCurrentPage('customerReports');
+                      setSidebarOpen(false);
+                    }}
+                    className={itemClasses('customerReports')}
+                  >
+                    <FileText className="w-4 h-4" /> Customer Reports
+                  </button>
+                  <button
+                    id="nav_office_reports_mobile"
+                    name="nav_office_reports_mobile"
+                    type="button"
+                    onClick={() => {
+                      setCurrentPage('reports');
+                      setSidebarOpen(false);
+                    }}
+                    className={itemClasses('reports')}
+                  >
+                    <FileText className="w-4 h-4" /> Office Reports
+                  </button>
+                </>
+              )}
+              <button
+                id="nav_users_mobile"
+                name="nav_users_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('users');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('users')}
+              >
+                <Users className="w-4 h-4" /> Users
+              </button>
+              <button
+                id="nav_branches_mobile"
+                name="nav_branches_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('branches');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('branches')}
+              >
+                <Building2 className="w-4 h-4" /> Branches
+              </button>
+              <button
+                id="nav_settings_mobile"
+                name="nav_settings_mobile"
+                type="button"
+                onClick={() => {
+                  setCurrentPage('settings');
+                  setSidebarOpen(false);
+                }}
+                className={itemClasses('settings')}
+              >
+                <Settings className="w-4 h-4" /> Settings
+              </button>
+            </nav>
+            <button
+              onClick={() => {
+                setSidebarOpen(false);
+                onLogout();
+              }}
+              className="mt-4 flex items-center gap-2 text-sm text-red-600 hover:text-red-700"
+            >
+              <LogOut className="w-4 h-4" /> Logout
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
