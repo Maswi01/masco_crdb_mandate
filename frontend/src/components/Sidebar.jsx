@@ -11,7 +11,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout }) {
         : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
     }`;
 
-  const can = (perm) => user?.permissions?.includes(perm);
+  const can = (perm) => {
+    // If no permissions are defined, default to showing everything
+    // so the app remains usable in dev or when roles are not yet
+    // configured. Otherwise, enforce permission-based visibility.
+    if (!user || !Array.isArray(user.permissions) || user.permissions.length === 0) {
+      return true;
+    }
+    return user.permissions.includes(perm);
+  };
 
   return (
     <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
