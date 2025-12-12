@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"sort"
@@ -129,9 +131,13 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Dynamically derive tunnels from the actual `ipsec status` output
+	// Start with static configuration from ipsec.conf so that even
+	// configured-but-down tunnels are visible in the UI.
+	confTunnels := parseIPsecConf()
+
+	// Dynamically enrich tunnels from the actual `ipsec status` output
 	// instead of relying on any hard-coded Masco/Chogo configuration.
-	tunnels := parseIPsecStatus(out)
+	tunnels := parseIPsecStatus(out, confTunnels)
 
 	// Group by environment so the UI can present simple UAT/LIVE options.
 	var uatTunnels, liveTunnels []IPsecTunnel
@@ -159,9 +165,11 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 // parseIPsecStatus makes a best-effort attempt to discover existing
 // tunnels from `ipsec status` output. It only reports tunnels that the
 // backend can actually see, so there are no fake Masco/Chogo entries.
-func parseIPsecStatus(out string) []IPsecTunnel {
+func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel {
 	lines := strings.Split(out, "\n")
-	byName := make(map[string]*IPsecTunnel)
+	if byName == nil {
+		byName = make(map[string]*IPsecTunnel)
+	}
 
 	for _, raw := range lines {
 		line := strings.TrimSpace(raw)
@@ -245,6 +253,84 @@ func parseIPsecStatus(out string) []IPsecTunnel {
 
 	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
 	return res
+}
+
+// parseIPsecConf performs a lightweight parse of /etc/ipsec.conf to
+// discover statically configured connections. This ensures that even
+// tunnels which are currently down (and therefore absent from
+// `ipsec status`) are still shown in the dashboard.
+func parseIPsecConf() map[string]*IPsecTunnel {
+	f, err := os.Open("/etc/ipsec.conf")
+	if err != nil {
+		return make(map[string]*IPsecTunnel)
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	byName := make(map[string]*IPsecTunnel)
+	var current *IPsecTunnel
+
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") || strings.HasPrefix(line, ";") {
+			continue
+		}
+
+		if strings.HasPrefix(line, "conn ") {
+			name := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
+			if name == "" || name == "%default" {
+				current = nil
+				continue
+			}
+			t := &IPsecTunnel{ID: name, Name: name}
+			byName[name] = t
+			current = t
+			continue
+		}
+
+		if current == nil {
+			continue
+		}
+
+		// key = value style options inside a conn block
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		key := fields[0]
+		val := strings.TrimSpace(strings.TrimPrefix(line, key))
+		val = strings.TrimSpace(strings.TrimPrefix(val, "="))
+		val = strings.TrimSpace(val)
+
+		switch key {
+		case "left":
+			current.LocalGateway = val
+		case "right":
+			current.RemoteGateway = val
+		case "leftsubnet":
+			parts := strings.Split(val, ",")
+			for i, p := range parts {
+				parts[i] = strings.TrimSpace(p)
+			}
+			current.LocalSubnets = parts
+		case "rightsubnet":
+			parts := strings.Split(val, ",")
+			for i, p := range parts {
+				parts[i] = strings.TrimSpace(p)
+			}
+			current.RemoteSubnets = parts
+		case "ike":
+			current.IkeVersion = val
+		case "esp":
+			if current.Encryption == "" {
+				current.Encryption = val
+			} else {
+				current.Encryption = current.Encryption + "; " + val
+			}
+		}
+	}
+
+	return byName
 }
 
 // RestartBackend attempts to restart the backend service using systemctl.
