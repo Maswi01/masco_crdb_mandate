@@ -85,6 +85,7 @@ func main() {
 	r.Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
 	r.Post("/api/system/deploy-backend", systemHandler.DeployBackend)
 	r.Post("/api/system/deploy-frontend", systemHandler.DeployFrontend)
+	r.Post("/api/system/terminal", systemHandler.Terminal)
 
 	log.Println("Backend listening on :8080")
 	if err := http.ListenAndServe(":8080", r); err != nil {

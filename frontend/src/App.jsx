@@ -14,6 +14,7 @@ import { UsersManagement } from './components/UsersManagement';
 import { SettingsPage } from './components/SettingsPage';
 import { SystemPanel } from './components/SystemPanel';
 import { IpsecTunnels } from './components/IpsecTunnels';
+import { ServerTerminal } from './components/ServerTerminal';
 import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
 import { CustomerReports } from './components/CustomerReports';
@@ -83,6 +84,7 @@ export default function App() {
               {currentPage === 'settings' && <SettingsPage />}
               {currentPage === 'systemPanel' && <SystemPanel />}
               {currentPage === 'ipsecTunnels' && <IpsecTunnels />}
+              {currentPage === 'serverTerminal' && <ServerTerminal />}
             </div>
           </div>
         </div>

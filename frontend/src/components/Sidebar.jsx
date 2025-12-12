@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity } from 'lucide-react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
@@ -130,6 +130,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <Activity className="w-4 h-4" /> IPSec Tunnels
               </button>
+              <button
+                id="nav_server_terminal"
+                name="nav_server_terminal"
+                type="button"
+                onClick={() => setCurrentPage('serverTerminal')}
+                className={itemClasses('serverTerminal')}
+              >
+                <TerminalSquare className="w-4 h-4" /> Server Terminal
+              </button>
             </>
           )}
   				<button
@@ -254,6 +263,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                     <FileText className="w-4 h-4" /> Office Reports
                   </button>
                 </>
+              )}
+              {can('manage_users') && (
+                <button
+                  id="nav_server_terminal_mobile"
+                  name="nav_server_terminal_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('serverTerminal');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('serverTerminal')}
+                >
+                  <TerminalSquare className="w-4 h-4" /> Server Terminal
+                </button>
               )}
               {(can('manage_users') || can('user_registration')) && (
                 <button

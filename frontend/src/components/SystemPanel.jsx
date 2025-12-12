@@ -26,6 +26,8 @@ export function SystemPanel() {
   const [crdbError, setCrdbError] = useState('');
   const [crdbLoading, setCrdbLoading] = useState(false);
 
+  const [opsLogs, setOpsLogs] = useState([]);
+
   const canManageDeveloperSettings = !!user?.permissions?.includes('manage_users');
 
   // Load current CRDB settings from backend
@@ -167,19 +169,39 @@ export function SystemPanel() {
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Backend restart triggered',
-        text: res.output || 'Restart command issued.',
+        text: 'Restart command issued. See System Command Output for details.',
       });
       // Refresh status after restart
       const data = await fetchSystemStatus();
       setSystemStatus(data);
       const svc = await fetchServiceStatus();
       setServiceStatus(svc);
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Backend restart',
+          ok: res.ok,
+          output: res.output || '',
+          error: res.error || '',
+        },
+      ]);
     } catch (err) {
       Swal.fire({
         icon: 'error',
         title: 'Backend restart failed',
         text: err.message || 'Unable to restart backend.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Backend restart',
+          ok: false,
+          output: '',
+          error: err.message || 'Unable to restart backend.',
+        },
+      ]);
     }
   };
 
@@ -189,16 +211,36 @@ export function SystemPanel() {
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'IPsec restart triggered',
-        text: res.output || 'Restart command issued.',
+        text: 'Restart command issued. See System Command Output for details.',
       });
       const ipsec = await fetchIpsecStatus();
       setIpsecStatus(ipsec);
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'IPsec restart',
+          ok: res.ok,
+          output: res.output || '',
+          error: res.error || '',
+        },
+      ]);
     } catch (err) {
       Swal.fire({
         icon: 'error',
         title: 'IPsec restart failed',
         text: err.message || 'Unable to restart IPsec.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'IPsec restart',
+          ok: false,
+          output: '',
+          error: err.message || 'Unable to restart IPsec.',
+        },
+      ]);
     }
   };
 
@@ -208,14 +250,34 @@ export function SystemPanel() {
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Backend deploy triggered',
-        text: res.output || 'Deploy command issued.',
+        text: 'Deploy command issued. See System Command Output for details.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Backend deploy',
+          ok: res.ok,
+          output: res.output || '',
+          error: res.error || '',
+        },
+      ]);
     } catch (err) {
       Swal.fire({
         icon: 'error',
         title: 'Deploy failed',
         text: err.message || 'Unable to deploy backend.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Backend deploy',
+          ok: false,
+          output: '',
+          error: err.message || 'Unable to deploy backend.',
+        },
+      ]);
     }
   };
 
@@ -225,14 +287,34 @@ export function SystemPanel() {
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Frontend deploy triggered',
-        text: res.output || 'Deploy command issued.',
+        text: 'Deploy command issued. See System Command Output for details.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Frontend deploy',
+          ok: res.ok,
+          output: res.output || '',
+          error: res.error || '',
+        },
+      ]);
     } catch (err) {
       Swal.fire({
         icon: 'error',
         title: 'Deploy failed',
         text: err.message || 'Unable to deploy frontend.',
       });
+      setOpsLogs((prev) => [
+        ...prev,
+        {
+          time: new Date().toISOString(),
+          action: 'Frontend deploy',
+          ok: false,
+          output: '',
+          error: err.message || 'Unable to deploy frontend.',
+        },
+      ]);
     }
   };
 
@@ -319,6 +401,48 @@ export function SystemPanel() {
             </p>
           </div>
         </div>
+      </section>
+
+      {/* System command outputs (restart/deploy logs) */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Server className="w-4 h-4 text-indigo-600" />
+          System Command Output
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          Live output from backend/IPsec restarts and deploy commands triggered in this panel.
+        </p>
+        {opsLogs.length === 0 && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">No commands run in this session yet.</p>
+        )}
+        {opsLogs.length > 0 && (
+          <div className="space-y-2 max-h-64 overflow-auto text-xs">
+            {[...opsLogs].reverse().map((entry, idx) => (
+              <article
+                key={idx}
+                className="border border-gray-200 dark:border-gray-700 rounded-lg p-2 bg-gray-50 dark:bg-gray-900 space-y-1"
+              >
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-semibold text-gray-800 dark:text-gray-100">
+                    {entry.action}
+                  </span>
+                  <span className="text-[10px] text-gray-500 dark:text-gray-400">{entry.time}</span>
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-300">
+                  Status:{' '}
+                  <span className={entry.ok ? 'text-green-600' : 'text-red-500'}>
+                    {entry.ok ? 'OK' : 'Error'}
+                  </span>
+                </div>
+                {(entry.output || entry.error) && (
+                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-gray-700 rounded-md p-2">
+                    {entry.output || entry.error}
+                  </pre>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Backend service / terminal status */}

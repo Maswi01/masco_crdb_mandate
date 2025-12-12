@@ -488,6 +488,37 @@ func (h *SystemHandler) DeployFrontend(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
+// Terminal executes an arbitrary shell command on the backend host and
+// returns its combined stdout/stderr. This is exposed to the admin UI as
+// a lightweight alternative to SSH and should only be accessible to
+// trusted operators.
+func (h *SystemHandler) Terminal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Command string `json:"command"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+	cmd := strings.TrimSpace(req.Command)
+	if cmd == "" {
+		http.Error(w, "command is required", http.StatusBadRequest)
+		return
+	}
+
+	out, err := runCommand("bash", "-lc", cmd)
+	resp := CommandStatusResponse{Output: out}
+	if err != nil {
+		resp.OK = false
+		resp.Error = err.Error()
+	} else {
+		resp.OK = true
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
 // runCommand is a small helper that executes a command and returns its
 // combined standard output and standard error as a string.
 func runCommand(name string, args ...string) (string, error) {
