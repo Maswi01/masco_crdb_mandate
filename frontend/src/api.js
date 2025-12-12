@@ -1,4 +1,7 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+// Base URL for backend API.
+// In production, prefer setting VITE_API_BASE_URL to your real backend URL.
+// Fallback is same-origin (""), so requests go to /api/... via nginx.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 async function handleResponse(response) {
   if (!response.ok) {
@@ -179,5 +182,15 @@ export async function deployFrontend() {
   const res = await fetch(`${API_BASE_URL}/api/system/deploy-frontend`, {
     method: 'POST',
   });
+  return handleResponse(res);
+}
+
+export async function fetchIpsecTunnels() {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnels`, {});
+  return handleResponse(res);
+}
+
+export async function fetchCrdbCalls() {
+  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
   return handleResponse(res);
 }

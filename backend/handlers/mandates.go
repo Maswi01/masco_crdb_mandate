@@ -27,6 +27,24 @@ type MandatesHandler struct {
 	liquidationMu      sync.Mutex
 }
 
+// crdbCallLog holds a recent outbound CRDB direct-debit request in a
+// form that can be surfaced to the admin UI (including a ready-to-run
+// curl example).
+type crdbCallLog struct {
+	Time        time.Time `json:"time"`
+	URL         string    `json:"url"`
+	Checksum    string    `json:"checksum"`
+	RequestBody string    `json:"request_body"`
+	Curl        string    `json:"curl"`
+}
+
+var (
+	crdbCallLogs   []crdbCallLog
+	crdbCallLogsMu sync.Mutex
+)
+
+const maxCrdbCallLogs = 50
+
 // crdbConfig holds runtime configuration for CRDB/SIMBANKING integration.
 type crdbConfig struct {
 	PartnerID    string
@@ -64,6 +82,20 @@ func generateChecksum(requestID, debitAccount, partnerID, hashingSalt string) st
 
 	sum := sha256.Sum256([]byte(payload))
 	return fmt.Sprintf("%x", sum[:])
+}
+
+// appendCrdbCallLog safely appends a CRDB call log entry to an
+// in-memory ring buffer, keeping only the most recent maxCrdbCallLogs
+// entries. This is intended for short-term troubleshooting via the UI
+// and is not a replacement for centralized logging.
+func appendCrdbCallLog(entry crdbCallLog) {
+	crdbCallLogsMu.Lock()
+	defer crdbCallLogsMu.Unlock()
+
+	crdbCallLogs = append(crdbCallLogs, entry)
+	if len(crdbCallLogs) > maxCrdbCallLogs {
+		crdbCallLogs = crdbCallLogs[len(crdbCallLogs)-maxCrdbCallLogs:]
+	}
 }
 
 // convertDDMMYYYYToISO converts a date from "DD-MM-YYYY" to "YYYY-MM-DD".
@@ -297,9 +329,20 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Use full endpoint from configuration (pre-bbank mandate URL)
 	url := cfg.SimbankingEP
-	// Log a curl example for troubleshooting with CRDB team
-	log.Printf("CreateMandate: CURL example: curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'checksum: %s' -H 'channel: thirdparty' -d '%s'",
-		url, checksum, string(buf))
+	// Build a curl example for troubleshooting with CRDB team and surface it
+	// via the admin UI as well as standard logs.
+	curlExample := fmt.Sprintf(
+		"curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'Channel: IB' -H 'RequestId: %s' -d '%s'",
+		url, requestID, string(buf),
+	)
+	log.Printf("CreateMandate: CURL example: %s", curlExample)
+	appendCrdbCallLog(crdbCallLog{
+		Time:        time.Now(),
+		URL:         url,
+		Checksum:    checksum,
+		RequestBody: string(buf),
+		Curl:        curlExample,
+	})
 
 	httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
@@ -405,9 +448,14 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 }
 
 type LiquidateMandateRequest struct {
-	MandateID   int    `json:"mandate_id"`
-	Reason      string `json:"reason"`
-	RequestedBy string `json:"requested_by"`
+	MandateID   int       `json:"mandate_id"`
+	Time        time.Time `json:"time"`
+	URL         string    `json:"url"`
+	Checksum    string    `json:"checksum"`
+	RequestBody string    `json:"request_body"`
+	Curl        string    `json:"curl"`
+	Reason      string    `json:"reason"`
+	RequestedBy string    `json:"requested_by"`
 }
 
 func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Request) {
@@ -418,6 +466,9 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	if req.MandateID == 0 {
+		// RecentCrdbCalls returns a small window of recent outbound CRDB
+		// direct-debit calls (as curl examples) for display in the admin UI.
+		// Newest entries are returned first.
 		http.Error(w, "mandate_id is required", http.StatusBadRequest)
 		return
 	}

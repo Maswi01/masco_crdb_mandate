@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server } from 'lucide-react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
@@ -111,15 +111,26 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <Building2 className="w-4 h-4" /> Branches
         </button>
           {can('manage_users') && (
-            <button
-              id="nav_system_panel"
-              name="nav_system_panel"
-              type="button"
-              onClick={() => setCurrentPage('systemPanel')}
-              className={itemClasses('systemPanel')}
-            >
-              <Server className="w-4 h-4" /> System Panel
-            </button>
+            <>
+              <button
+                id="nav_system_panel"
+                name="nav_system_panel"
+                type="button"
+                onClick={() => setCurrentPage('systemPanel')}
+                className={itemClasses('systemPanel')}
+              >
+                <Server className="w-4 h-4" /> System Status
+              </button>
+              <button
+                id="nav_ipsec_tunnels"
+                name="nav_ipsec_tunnels"
+                type="button"
+                onClick={() => setCurrentPage('ipsecTunnels')}
+                className={itemClasses('ipsecTunnels')}
+              >
+                <Activity className="w-4 h-4" /> IPSec Tunnels
+              </button>
+            </>
           )}
   				<button
           id="nav_settings"
@@ -271,18 +282,32 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 <Building2 className="w-4 h-4" /> Branches
               </button>
         {can('manage_users') && (
-          <button
-            id="nav_system_panel_mobile"
-            name="nav_system_panel_mobile"
-            type="button"
-            onClick={() => {
-              setCurrentPage('systemPanel');
-              setSidebarOpen(false);
-            }}
-            className={itemClasses('systemPanel')}
-          >
-            <Server className="w-4 h-4" /> System Panel
-          </button>
+          <>
+            <button
+              id="nav_system_panel_mobile"
+              name="nav_system_panel_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('systemPanel');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('systemPanel')}
+            >
+              <Server className="w-4 h-4" /> System Status
+            </button>
+            <button
+              id="nav_ipsec_tunnels_mobile"
+              name="nav_ipsec_tunnels_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('ipsecTunnels');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('ipsecTunnels')}
+            >
+              <Activity className="w-4 h-4" /> IPSec Tunnels
+            </button>
+          </>
         )}
               <button
                 id="nav_settings_mobile"

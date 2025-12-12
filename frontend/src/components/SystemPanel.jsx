@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, SlidersHorizontal } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend } from '../api';
+import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
 
 export function SystemPanel() {
   const { user } = useApp();
@@ -25,6 +25,10 @@ export function SystemPanel() {
   const [serviceError, setServiceError] = useState('');
   const [ipsecStatus, setIpsecStatus] = useState(null);
   const [ipsecError, setIpsecError] = useState('');
+
+  const [crdbCalls, setCrdbCalls] = useState([]);
+  const [crdbError, setCrdbError] = useState('');
+  const [crdbLoading, setCrdbLoading] = useState(false);
 
   const canManageDeveloperSettings = !!user?.permissions?.includes('manage_users');
 
@@ -82,9 +86,11 @@ export function SystemPanel() {
 
     const loadDetailStatus = async () => {
       try {
-        const [svc, ipsec] = await Promise.all([
+        setCrdbLoading(true);
+        const [svc, ipsec, crdb] = await Promise.all([
           fetchServiceStatus().catch((err) => ({ error: err.message })),
           fetchIpsecStatus().catch((err) => ({ error: err.message })),
+          fetchCrdbCalls().catch((err) => ({ error: err.message })),
         ]);
 
         if (svc && !svc.error) {
@@ -100,8 +106,17 @@ export function SystemPanel() {
         } else if (ipsec && ipsec.error) {
           setIpsecError(ipsec.error);
         }
+
+        if (Array.isArray(crdb) && !crdb.error) {
+          setCrdbCalls(crdb);
+          setCrdbError('');
+        } else if (crdb && crdb.error) {
+          setCrdbError(crdb.error);
+        }
       } catch {
         // Already handled per-call above
+      } finally {
+        setCrdbLoading(false);
       }
     };
 
@@ -246,7 +261,7 @@ export function SystemPanel() {
     <div className="space-y-8 max-w-5xl">
       <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
         <Server className="w-7 h-7 text-indigo-600" />
-        Backend Control Center
+        System Status
       </h1>
 
       {/* High-level system status backed by /api/system/status */}
@@ -283,10 +298,10 @@ export function SystemPanel() {
             </div>
           )}
         </div>
-      </section>
+          </section>
 
-      {/* CRDB config summary */}
-      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+          {/* CRDB config summary */}
+          <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
         <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
           <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
           CRDB Integration Summary
@@ -358,31 +373,49 @@ export function SystemPanel() {
         )}
       </section>
 
-      {/* IPsec tunnels status */}
+      {/* Recent CRDB direct debit requests (curl examples) */}
       <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
         <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <Activity className="w-4 h-4 text-indigo-600" />
-          IPsec Tunnels Status
+          <Server className="w-4 h-4 text-indigo-600" />
+          Recent CRDB Direct Debit Requests
         </h2>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          Raw output from <code className="font-mono">ipsec status</code> on the backend host.
+          Most recent outbound requests to the CRDB Simbanking mandate API, rendered as ready-to-run
+          <code className="font-mono ml-1">curl</code> commands.
         </p>
-        <div className="mt-1">
-          <button
-            type="button"
-            onClick={handleRestartIpsec}
-            className="px-3 py-1.5 rounded-md bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
-          >
-            Restart IPsec
-          </button>
-        </div>
-        {ipsecError && (
-          <p className="text-xs text-red-500">{ipsecError}</p>
+        {crdbLoading && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">Loading recent CRDB calls...</p>
         )}
-        {ipsecStatus && (
-          <pre className="text-xs whitespace-pre-wrap bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-64 overflow-auto">
-            {ipsecStatus.output || ipsecStatus.Output}
-          </pre>
+        {crdbError && (
+          <p className="text-xs text-red-500">{crdbError}</p>
+        )}
+        {!crdbError && crdbCalls.length === 0 && !crdbLoading && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">No CRDB calls recorded in this backend instance yet.</p>
+        )}
+        {crdbCalls.length > 0 && (
+          <div className="space-y-3 max-h-64 overflow-auto text-xs">
+            {crdbCalls.map((entry, idx) => (
+              <article
+                key={idx}
+                className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900 space-y-1"
+              >
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-semibold text-gray-800 dark:text-gray-100 truncate max-w-xs">
+                    {entry.url}
+                  </span>
+                  <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                    {entry.time}
+                  </span>
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-300">
+                  <span className="font-semibold">Checksum:</span> {entry.checksum}
+                </div>
+                <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
+                  {entry.curl}
+                </pre>
+              </article>
+            ))}
+          </div>
         )}
       </section>
 
@@ -519,7 +552,7 @@ export function SystemPanel() {
             </button>
           </form>
         )}
-      </section>
+        </section>
     </div>
   );
 }

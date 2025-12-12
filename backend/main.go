@@ -62,6 +62,7 @@ func main() {
 	r.Post("/api/mandates", mandatesHandler.CreateMandate)
 	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
 	r.Post("/api/crdb/callback", mandatesHandler.CrdbCallback)
+	r.Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
 	r.Get("/api/payments", paymentsHandler.ListPayments)
 
 	// Users management endpoints
@@ -79,6 +80,7 @@ func main() {
 	r.Get("/api/system/status", systemHandler.Status)
 	r.Get("/api/system/service-status", systemHandler.ServiceStatus)
 	r.Get("/api/system/ipsec-status", systemHandler.IPsecStatus)
+	r.Get("/api/system/ipsec-tunnels", systemHandler.IPsecTunnels)
 	r.Post("/api/system/backend-restart", systemHandler.RestartBackend)
 	r.Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
 	r.Post("/api/system/deploy-backend", systemHandler.DeployBackend)
