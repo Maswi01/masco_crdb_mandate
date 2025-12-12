@@ -245,13 +245,13 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 	res := make([]IPsecTunnel, 0, len(byName))
 	for _, t := range byName {
 		if t.Phase1Status == "" {
-			t.Phase1Status = "UNKNOWN"
+			t.Phase1Status = "DOWN"
 		}
 		if t.Phase2Status == "" {
-			t.Phase2Status = "UNKNOWN"
+			t.Phase2Status = "DOWN"
 		}
 		if t.Health == "" {
-			t.Health = "yellow"
+			t.Health = "red"
 		}
 		res = append(res, *t)
 	}
@@ -403,22 +403,21 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 		}
 
 		for _, t := range tunnels {
-			if t.LocalID == "" && t.RemoteID == "" {
-				continue
-			}
-			// Rough match: if both IDs appear anywhere in the token list,
-			// assume this PSK belongs to the tunnel.
-			foundLocal := false
-			foundRemote := false
+			// Also allow matching by connection name in case the secrets
+			// file is keyed by conn name instead of IDs.
+			match := false
 			for _, id := range ids {
 				if t.LocalID != "" && strings.Contains(id, t.LocalID) {
-					foundLocal = true
+					match = true
 				}
 				if t.RemoteID != "" && strings.Contains(id, t.RemoteID) {
-					foundRemote = true
+					match = true
+				}
+				if t.Name != "" && strings.Contains(id, t.Name) {
+					match = true
 				}
 			}
-			if foundLocal && foundRemote {
+			if match {
 				t.PskPresent = true
 			}
 		}

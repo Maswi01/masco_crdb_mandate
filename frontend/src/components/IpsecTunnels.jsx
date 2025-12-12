@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Server, Plus } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { API_BASE_URL, fetchIpsecStatus, fetchIpsecTunnels } from '../api';
+import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec } from '../api';
 
 function healthClasses(health) {
   if (health === 'green') return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
@@ -331,13 +332,52 @@ export function IpsecTunnels() {
 
                   <div className="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700 mt-1">
                     <div className="space-x-2 text-[11px]">
-                      <button className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await restartIpsec();
+                            Swal.fire({
+                              icon: res.ok ? 'success' : 'warning',
+                              title: 'IPsec restart triggered',
+                              text: res.output || 'Restart command issued on backend.',
+                            });
+                          } catch (err) {
+                            Swal.fire({
+                              icon: 'error',
+                              title: 'IPsec restart failed',
+                              text: err.message || 'Unable to restart IPsec.',
+                            });
+                          }
+                        }}
+                        className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      >
                         Restart
                       </button>
-                      <button className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Swal.fire({
+                            icon: 'info',
+                            title: 'Tunnel logs',
+                            text: 'Per-tunnel logs are not wired yet. Use server logs (e.g. journalctl for strongSwan) for now.',
+                          });
+                        }}
+                        className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      >
                         View Logs
                       </button>
-                      <button className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Swal.fire({
+                            icon: 'info',
+                            title: 'Edit tunnel config',
+                            text: 'Editing a tunnel currently requires updating ipsec.conf on the server. UI editing will be added later.',
+                          });
+                        }}
+                        className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      >
                         Edit
                       </button>
                     </div>
