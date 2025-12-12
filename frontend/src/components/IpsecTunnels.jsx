@@ -603,7 +603,7 @@ export function IpsecTunnels() {
                             remoteSubnets: remoteSubnetsStr,
                             localId: tunnel.localId || tunnel.local_id || '',
                             remoteId: tunnel.remoteId || tunnel.remote_id || '',
-                            psk: '',
+                            psk: tunnel.psk || '',
                             restartAfterSave: false,
                           });
                         }}

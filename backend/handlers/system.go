@@ -57,6 +57,7 @@ type IPsecTunnel struct {
 	Uptime        string   `json:"uptime"`
 	Health        string   `json:"health"`
 	PskPresent    bool     `json:"psk_present"`
+	PSK           string   `json:"psk,omitempty"`
 }
 
 // IPsecTunnelGroup groups tunnels by business service (e.g. Masco UAT).
@@ -441,7 +442,8 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 
 		// A typical line looks like:
 		//  leftid rightid : PSK "secret"
-		// We only care about the ID tokens before the colon.
+		// Extract ID tokens before the colon and the PSK value between
+		// quotes (if present).
 		beforeColon := line
 		if c := strings.Index(line, ":"); c >= 0 {
 			beforeColon = line[:c]
@@ -449,6 +451,13 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 		ids := strings.Fields(beforeColon)
 		if len(ids) < 1 {
 			continue
+		}
+
+		pskValue := ""
+		firstQuote := strings.Index(line, "\"")
+		lastQuote := strings.LastIndex(line, "\"")
+		if firstQuote >= 0 && lastQuote > firstQuote {
+			pskValue = line[firstQuote+1 : lastQuote]
 		}
 
 		for _, t := range tunnels {
@@ -468,6 +477,9 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 			}
 			if match {
 				t.PskPresent = true
+				if pskValue != "" {
+					t.PSK = pskValue
+				}
 			}
 		}
 	}
