@@ -45,6 +45,24 @@ var (
 
 const maxCrdbCallLogs = 50
 
+// RecentCrdbCalls returns a small window of recent outbound CRDB
+// direct-debit calls (as curl examples) for display in the admin UI.
+// Newest entries are returned first.
+func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
+	crdbCallLogsMu.Lock()
+	logsCopy := make([]crdbCallLog, len(crdbCallLogs))
+	copy(logsCopy, crdbCallLogs)
+	crdbCallLogsMu.Unlock()
+
+	// reverse so newest entries come first
+	for i, j := 0, len(logsCopy)-1; i < j; i, j = i+1, j-1 {
+		logsCopy[i], logsCopy[j] = logsCopy[j], logsCopy[i]
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(logsCopy)
+}
+
 // crdbConfig holds runtime configuration for CRDB/SIMBANKING integration.
 type crdbConfig struct {
 	PartnerID    string
@@ -466,9 +484,6 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	if req.MandateID == 0 {
-		// RecentCrdbCalls returns a small window of recent outbound CRDB
-		// direct-debit calls (as curl examples) for display in the admin UI.
-		// Newest entries are returned first.
 		http.Error(w, "mandate_id is required", http.StatusBadRequest)
 		return
 	}
