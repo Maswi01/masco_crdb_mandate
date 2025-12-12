@@ -128,7 +128,7 @@ export function IpsecTunnels() {
                     ? {
                         ...g,
                         tunnels: [
-                          ...g.tunnels,
+                          ...(g.tunnels || []),
                           {
                             id: `${Date.now()}`,
                             name: newTunnel.name,
@@ -248,17 +248,17 @@ export function IpsecTunnels() {
               <h2 className="font-semibold text-gray-900 dark:text-gray-100">{group.name}</h2>
             </div>
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              {group.tunnels.length} tunnel{group.tunnels.length === 1 ? '' : 's'}
+              {(group.tunnels?.length ?? 0)} tunnel{(group.tunnels?.length ?? 0) === 1 ? '' : 's'}
             </span>
           </div>
 
-          {group.tunnels.length === 0 ? (
+          {!group.tunnels || group.tunnels.length === 0 ? (
             <p className="text-xs text-gray-500 dark:text-gray-400">
               No tunnels defined for this service yet.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {group.tunnels.map((tunnel) => (
+              {(group.tunnels || []).map((tunnel) => (
                 <article
                   key={tunnel.id}
                   className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-900 space-y-3"
