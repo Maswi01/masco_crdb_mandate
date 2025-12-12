@@ -208,6 +208,12 @@ export async function fetchIpsecTunnels() {
   return handleResponse(res);
 }
 
+export async function fetchIpsecTunnelLogs(name) {
+  const params = new URLSearchParams({ name });
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnel-logs?${params.toString()}`, {});
+  return handleResponse(res);
+}
+
 export async function fetchCrdbCalls() {
   const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
   return handleResponse(res);

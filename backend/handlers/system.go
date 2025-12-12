@@ -182,6 +182,44 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(groups)
 }
 
+// IPsecTunnelLogs returns recent journalctl log lines that mention a
+// specific tunnel name. This gives a quick per-tunnel view without
+// having to SSH and run journalctl manually.
+func (h *SystemHandler) IPsecTunnelLogs(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if name == "" {
+		http.Error(w, "name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Get a recent slice of logs from the system journal and then
+	// filter them in-process for lines that mention the tunnel name.
+	raw, err := runCommand("journalctl", "--no-pager", "-n", "500")
+	resp := CommandStatusResponse{}
+	if err != nil {
+		resp.OK = false
+		resp.Error = err.Error()
+		resp.Output = raw
+	} else {
+		lines := strings.Split(raw, "\n")
+		var filtered []string
+		for _, line := range lines {
+			if strings.Contains(line, name) {
+				filtered = append(filtered, line)
+			}
+		}
+		resp.OK = true
+		if len(filtered) > 0 {
+			resp.Output = strings.Join(filtered, "\n")
+		} else {
+			resp.Output = "No log lines found for tunnel " + name
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
 // UpdateIPsecTunnel applies configuration changes for a single IPsec
 // connection into /etc/ipsec.conf and, if a non-empty PSK is provided,
 // into /etc/ipsec.secrets. It does not restart IPsec automatically;

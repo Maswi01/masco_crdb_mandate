@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, Plus } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel } from '../api';
+import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel, fetchIpsecTunnelLogs } from '../api';
 
 function healthClasses(health) {
   if (health === 'green') return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
@@ -576,12 +576,23 @@ export function IpsecTunnels() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          Swal.fire({
-                            icon: 'info',
-                            title: 'Tunnel logs',
-                            text: 'Per-tunnel logs are not wired yet. Use server logs (e.g. journalctl for strongSwan) for now.',
-                          });
+                        onClick={async () => {
+                          try {
+                            const res = await fetchIpsecTunnelLogs(tunnel.name);
+                            const output = res.output || res.Output || '';
+                            Swal.fire({
+                              icon: res.ok ? 'info' : 'warning',
+                              title: `Logs for ${tunnel.name}`,
+                              text: output || 'No log lines found for this tunnel.',
+                              width: 800,
+                            });
+                          } catch (err) {
+                            Swal.fire({
+                              icon: 'error',
+                              title: 'Failed to load logs',
+                              text: err.message || 'Unable to fetch tunnel logs from backend.',
+                            });
+                          }
                         }}
                         className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
@@ -606,6 +617,11 @@ export function IpsecTunnels() {
                             psk: tunnel.psk || '',
                             restartAfterSave: false,
                           });
+                          try {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          } catch (e) {
+                            // ignore if window is not available
+                          }
                         }}
                         className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
                       >

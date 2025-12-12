@@ -81,6 +81,7 @@ func main() {
 	r.Get("/api/system/service-status", systemHandler.ServiceStatus)
 	r.Get("/api/system/ipsec-status", systemHandler.IPsecStatus)
 	r.Get("/api/system/ipsec-tunnels", systemHandler.IPsecTunnels)
+	r.Get("/api/system/ipsec-tunnel-logs", systemHandler.IPsecTunnelLogs)
 	r.Post("/api/system/ipsec-tunnel/update", systemHandler.UpdateIPsecTunnel)
 	r.Post("/api/system/backend-restart", systemHandler.RestartBackend)
 	r.Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
