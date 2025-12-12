@@ -27,6 +27,10 @@ type UpdateUserStatusRequest struct {
 	Status string `json:"status"`
 }
 
+type UpdateUserPermissionsRequest struct {
+	Permissions []string `json:"permissions"`
+}
+
 // ListUsers returns all non-deleted users with basic info and permissions.
 func (h *UsersHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	const q = `
@@ -218,6 +222,58 @@ func (h *UsersHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request) 
 	const q = `UPDATE users SET status = ? WHERE id = ?;`
 	if _, err := h.DB.Exec(q, req.Status, userID); err != nil {
 		http.Error(w, "failed to update status", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+// UpdateUserPermissions replaces a user's permissions with the provided list of permission codes.
+func (h *UsersHandler) UpdateUserPermissions(w http.ResponseWriter, r *http.Request) {
+	userID := chi.URLParam(r, "id")
+	if userID == "" {
+		http.Error(w, "missing user id", http.StatusBadRequest)
+		return
+	}
+
+	var req UpdateUserPermissionsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	tx, err := h.DB.Begin()
+	if err != nil {
+		http.Error(w, "failed to begin tx", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+
+	// Clear existing permissions
+	const deletePerms = `DELETE FROM user_permissions WHERE user_id = ?;`
+	if _, err := tx.Exec(deletePerms, userID); err != nil {
+		http.Error(w, "failed to clear permissions", http.StatusInternalServerError)
+		return
+	}
+
+	// Re-insert based on provided permission codes
+	const qPermID = `SELECT id FROM permissions WHERE permission_code = ? LIMIT 1;`
+	const insertUserPerm = `INSERT INTO user_permissions (user_id, permission_id) VALUES (?, ?);`
+	for _, code := range req.Permissions {
+		var permID int
+		if err := tx.QueryRow(qPermID, code).Scan(&permID); err != nil {
+			// Unknown permission code; skip it silently
+			continue
+		}
+		if _, err := tx.Exec(insertUserPerm, userID, permID); err != nil {
+			// If one insert fails, skip and continue with others
+			continue
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "failed to commit tx", http.StatusInternalServerError)
 		return
 	}
 

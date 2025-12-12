@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchMandates, fetchPayments } from '../api';
+import { useApp } from '../context/AppContext';
 
 export function Reports() {
+  const { user } = useApp();
   const [activeTab, setActiveTab] = useState('mandates');
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
@@ -27,6 +29,9 @@ export function Reports() {
     loadReportsData();
   }, []);
 
+  const userBranchName = (user?.branchName || user?.branch_name || '').toString();
+  const canViewAllBranches = !!(user?.permissions || []).includes('manage_users');
+
   // All branches appearing in mandates or payments, for filtering
   const branchOptions = useMemo(() => {
     const names = new Set();
@@ -38,8 +43,12 @@ export function Reports() {
       const b = p.branchName || p.branch_name || p.branch;
       if (b) names.add(b);
     });
-    return Array.from(names).sort();
-  }, [mandates, payments]);
+    const all = Array.from(names).sort();
+    if (!canViewAllBranches && userBranchName) {
+      return all.filter((b) => b === userBranchName);
+    }
+    return all;
+  }, [mandates, payments, canViewAllBranches, userBranchName]);
 
   const isMandateFullyPaid = (mandate) => {
     const total = Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
@@ -70,9 +79,10 @@ export function Reports() {
     return base.filter((m) => {
       const dateField = m.start_date || m.startDate || m.created_at || m.createdAt;
       if (!withinRange(dateField)) return false;
-      if (branchFilter !== 'all') {
+      const effectiveBranch = canViewAllBranches ? branchFilter : userBranchName || 'all';
+      if (effectiveBranch !== 'all') {
         const b = (m.branchName || m.branch_name || m.branch || '').toString();
-        if (b !== branchFilter) return false;
+        if (b !== effectiveBranch) return false;
       }
       if (!term) return true;
       const name = (m.customer_name || m.customerName || '').toLowerCase();
@@ -90,9 +100,10 @@ export function Reports() {
     const term = searchTerm.toLowerCase();
     return base.filter((p) => {
       if (!withinRange(p.payment_date || p.date)) return false;
-      if (branchFilter !== 'all') {
+      const effectiveBranch = canViewAllBranches ? branchFilter : userBranchName || 'all';
+      if (effectiveBranch !== 'all') {
         const b = (p.branchName || p.branch_name || p.branch || '').toString();
-        if (b !== branchFilter) return false;
+        if (b !== effectiveBranch) return false;
       }
       if (!term) return true;
       const name = (p.customer_name || p.customerName || '').toLowerCase();
@@ -318,20 +329,26 @@ export function Reports() {
           >
             Branch
           </label>
-          <select
-            id="reports_branch_filter"
-            name="reports_branch_filter"
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
-          >
-            <option value="all">All branches</option>
-            {branchOptions.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
+          {canViewAllBranches ? (
+            <select
+              id="reports_branch_filter"
+              name="reports_branch_filter"
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+              className="px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+            >
+              <option value="all">All branches</option>
+              {branchOptions.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600 bg-gray-50">
+              {userBranchName || 'Branch-restricted user'}
+            </div>
+          )}
         </div>
         <div className="flex-1 min-w-[160px]">
           <label

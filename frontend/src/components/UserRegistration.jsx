@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserPlus, Mail, Building2, CheckSquare } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createUser } from '../api';
+import { createUser, fetchBranches } from '../api';
 
 const ALL_PERMISSIONS = [
-  { key: 'create_customer', label: 'Create Customer' },
-  { key: 'request_direct_debit', label: 'Request Direct Debit' },
+  { key: 'user_registration', label: 'User Registration' },
+  { key: 'request_debit', label: 'Request Direct Debit' },
   { key: 'liquidate', label: 'Liquidate Mandate' },
   { key: 'view_reports', label: 'View Reports' },
-  { key: 'user_registration', label: 'User Registration' },
+  { key: 'approve_mandates', label: 'Approve / Reject Mandates' },
+  { key: 'manage_users', label: 'Manage Users & Permissions' },
 ];
 
 export function UserRegistration() {
@@ -16,8 +17,22 @@ export function UserRegistration() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [branchId, setBranchId] = useState('');
-  const [permissions, setPermissions] = useState(['create_customer']);
+  const [branches, setBranches] = useState([]);
+  const [permissions, setPermissions] = useState(['request_debit']);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const loadBranches = async () => {
+      try {
+        const data = await fetchBranches();
+        setBranches(data || []);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load branches for user registration', err);
+      }
+    };
+    loadBranches();
+  }, []);
 
   const togglePermission = (key) => {
     setPermissions((prev) =>
@@ -75,7 +90,7 @@ export function UserRegistration() {
         setLastName('');
         setEmail('');
         setBranchId('');
-        setPermissions(['create_customer']);
+        setPermissions(['request_debit']);
       })
       .catch((err) => {
         Swal.fire({
@@ -159,17 +174,21 @@ export function UserRegistration() {
             </label>
             <div className="relative">
               <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-              <input
+              <select
                 id="branch_id"
                 name="branch_id"
-                type="number"
-                autoComplete="off"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 border rounded-lg dark:bg-gray-700"
-                placeholder="Branch ID"
                 required
-              />
+              >
+                <option value="">Select branch</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.branch_name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>

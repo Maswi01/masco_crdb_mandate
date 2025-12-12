@@ -29,11 +29,19 @@ export function LiquidateMandate() {
       mounted = false;
     };
   }, []);
+  const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+  const canViewAllBranches = user?.permissions?.includes('manage_users');
 
   const filteredMandates = useMemo(() => {
     const term = search.toLowerCase();
 
-    return (mandates || [])
+    const base = (mandates || []).filter((m) => {
+      if (!userBranchName || canViewAllBranches) return true;
+      const branch = m.branchName || m.branch_name || m.branch;
+      return branch === userBranchName;
+    });
+
+    return base
       // only active mandates can be liquidated
       .filter((m) => m.status === 'Active')
       .map((m) => {
@@ -68,7 +76,7 @@ export function LiquidateMandate() {
         const check = m.checkNumber?.toLowerCase() || '';
         return name.includes(term) || id.includes(term) || check.includes(term);
       });
-  }, [search, mandates]);
+  }, [search, mandates, userBranchName, canViewAllBranches]);
 
   const selectedMandate = filteredMandates.find((m) => m.id === selectedId) || null;
 

@@ -2,12 +2,25 @@ import React, { useEffect, useState } from 'react';
 import { Users, Mail, Building2, Lock, Unlock, RefreshCw, UserPlus } from 'lucide-react';
 import { UserRegistration } from './UserRegistration';
 import Swal from 'sweetalert2';
-import { fetchUsers, updateUserStatus, resetUserPassword } from '../api';
+import { fetchUsers, updateUserStatus, resetUserPassword, updateUserPermissions } from '../api';
+import { useApp } from '../context/AppContext';
 
 export function UsersManagement() {
+  const { user } = useApp();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editingPermissions, setEditingPermissions] = useState([]);
+
+  const ALL_PERMISSIONS = [
+    { key: 'user_registration', label: 'User Registration' },
+    { key: 'request_debit', label: 'Request Direct Debit' },
+    { key: 'liquidate', label: 'Liquidate Mandate' },
+    { key: 'view_reports', label: 'View Reports' },
+    { key: 'approve_mandates', label: 'Approve / Reject Mandates' },
+    { key: 'manage_users', label: 'Manage Users & Permissions' },
+  ];
 
   useEffect(() => {
     const load = async () => {
@@ -25,6 +38,9 @@ export function UsersManagement() {
     };
     load();
   }, []);
+
+  const canManageUsers = Array.isArray(user?.permissions)
+    && user.permissions.some((p) => p === 'manage_users' || p === 'user_registration');
 
   const toggleStatus = async (user) => {
     const newStatus = user.status === 'Active' ? 'Blocked' : 'Active';
@@ -87,6 +103,17 @@ export function UsersManagement() {
       return 'bg-red-100 text-red-700';
     return 'bg-gray-100 text-gray-700';
   };
+
+  if (!canManageUsers) {
+    return (
+      <div className="p-6 bg-white dark:bg-gray-800 rounded-lg shadow">
+        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">Users Management</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          You do not have permission to view or manage users.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -215,6 +242,16 @@ export function UsersManagement() {
                     >
                       <RefreshCw className="w-3 h-3" /> Reset
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingUser(user);
+                        setEditingPermissions(user.permissions || []);
+                      }}
+                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600"
+                    >
+                      Edit perms
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -222,6 +259,83 @@ export function UsersManagement() {
           </tbody>
         </table>
       </div>
+
+      {editingUser && (
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Edit Permissions</h2>
+              <p className="text-xs text-gray-600 dark:text-gray-300">
+                {editingUser.firstName || editingUser.first_name} {editingUser.lastName || editingUser.last_name} ({editingUser.email})
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+            {ALL_PERMISSIONS.map((perm) => (
+              <label
+                key={perm.key}
+                className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={editingPermissions.includes(perm.key)}
+                  onChange={() => {
+                    setEditingPermissions((prev) =>
+                      prev.includes(perm.key)
+                        ? prev.filter((p) => p !== perm.key)
+                        : [...prev, perm.key]
+                    );
+                  }}
+                  className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                {perm.label}
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 mt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingUser(null);
+                setEditingPermissions([]);
+              }}
+              className="px-3 py-1 rounded-lg border text-xs dark:border-gray-600"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await updateUserPermissions(editingUser.id, editingPermissions);
+                  setUsers((prev) =>
+                    prev.map((u) =>
+                      u.id === editingUser.id ? { ...u, permissions: [...editingPermissions] } : u
+                    )
+                  );
+                  Swal.fire({
+                    icon: 'success',
+                    title: 'Permissions updated',
+                    timer: 1500,
+                    showConfirmButton: false,
+                  });
+                  setEditingUser(null);
+                  setEditingPermissions([]);
+                } catch (err) {
+                  Swal.fire({
+                    icon: 'error',
+                    title: 'Failed to update permissions',
+                    text: err.message,
+                  });
+                }
+              }}
+              className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -112,3 +112,72 @@ export async function resetUserPassword(id) {
   });
   return handleResponse(res);
 }
+
+export async function updateUserPermissions(id, permissions) {
+  const res = await fetch(`${API_BASE_URL}/api/users/${id}/permissions`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ permissions }),
+  });
+  return handleResponse(res);
+}
+
+export async function changePassword(currentPassword, newPassword, token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+  return handleResponse(res);
+}
+
+export async function fetchSystemStatus() {
+  const res = await fetch(`${API_BASE_URL}/api/system/status`, {});
+  return handleResponse(res);
+}
+
+export async function fetchServiceStatus() {
+  const res = await fetch(`${API_BASE_URL}/api/system/service-status`, {});
+  return handleResponse(res);
+}
+
+export async function fetchIpsecStatus() {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-status`, {});
+  return handleResponse(res);
+}
+
+export async function restartBackend() {
+  const res = await fetch(`${API_BASE_URL}/api/system/backend-restart`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}
+
+export async function restartIpsec() {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-restart`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}
+
+export async function deployBackend() {
+  const res = await fetch(`${API_BASE_URL}/api/system/deploy-backend`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}
+
+export async function deployFrontend() {
+  const res = await fetch(`${API_BASE_URL}/api/system/deploy-frontend`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}

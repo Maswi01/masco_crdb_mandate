@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart2, Users, Search } from 'lucide-react';
 import { fetchCustomers, fetchMandates, fetchPayments } from '../api';
+import { useApp } from '../context/AppContext';
 
 export function CustomerReports() {
+  const { user } = useApp();
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedMandateId, setSelectedMandateId] = useState(null);
   const [search, setSearch] = useState('');
@@ -30,6 +32,9 @@ export function CustomerReports() {
     loadCustomerReportsData();
   }, []);
 
+  const userBranchName = (user?.branchName || user?.branch_name || '').toString();
+  const canViewAllBranches = !!(user?.permissions || []).includes('manage_users');
+
   // When switching customers, hide any previously selected mandate payments
   useEffect(() => {
     setSelectedMandateId(null);
@@ -37,7 +42,14 @@ export function CustomerReports() {
 
   const customersWithStats = useMemo(() => {
     const term = search.toLowerCase();
-    return customers.map((c) => {
+    const base = customers
+      .filter((c) => {
+        if (canViewAllBranches || !userBranchName) return true;
+        const b = (c.branchName || c.branch_name || '').toString();
+        return b === userBranchName;
+      });
+
+    return base.map((c) => {
       const id = Number(c.id);
       const customerMandates = mandates.filter(
         (m) => m.customer_id === id || m.customerId === id

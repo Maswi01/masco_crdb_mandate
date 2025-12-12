@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, User } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { fetchCustomers, createMandate } from '../api';
@@ -40,7 +40,20 @@ export function RequestDirectDebit() {
     phoneNumber: '',
   });
 
-  const filteredCustomers = customers.filter((customer) => {
+  const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+  const canViewAllBranches = user?.permissions?.includes('manage_users');
+
+  const visibleCustomers = useMemo(() => {
+    if (!customers) return [];
+    if (!userBranchName || canViewAllBranches) return customers;
+
+    return customers.filter((customer) => {
+      const branch = customer.branchName || customer.branch_name || customer.branch;
+      return branch === userBranchName;
+    });
+  }, [customers, userBranchName, canViewAllBranches]);
+
+  const filteredCustomers = visibleCustomers.filter((customer) => {
     const firstName = customer.firstName || customer.first_name;
     const surname = customer.surname;
     const check = customer.checkNumber || customer.check_number || '';

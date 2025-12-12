@@ -12,6 +12,7 @@ import { Reports } from './components/Reports';
 import { LiquidateMandate } from './components/LiquidateMandate';
 import { UsersManagement } from './components/UsersManagement';
 import { SettingsPage } from './components/SettingsPage';
+import { SystemPanel } from './components/SystemPanel';
 import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
 import { CustomerReports } from './components/CustomerReports';
@@ -79,6 +80,7 @@ export default function App() {
               {currentPage === 'users' && <UsersManagement />}
               {currentPage === 'userRegistration' && <UserRegistration />}
               {currentPage === 'settings' && <SettingsPage />}
+              {currentPage === 'systemPanel' && <SystemPanel />}
             </div>
           </div>
         </div>

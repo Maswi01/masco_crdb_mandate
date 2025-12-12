@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { fetchMandates, fetchPayments } from '../api';
 
 export function Dashboard() {
-  useApp(); // currently theme not used visually but keeps hook in place
+  const { user } = useApp(); // currently theme not used visually but keeps hook in place
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
 
@@ -27,32 +27,55 @@ export function Dashboard() {
     };
   }, []);
 
+  const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+  const canViewAllBranches = user?.permissions?.includes('manage_users');
+
+  const visibleMandates = useMemo(() => {
+    if (!mandates) return [];
+    if (!userBranchName || canViewAllBranches) return mandates;
+
+    return mandates.filter((m) => {
+      const branch = m.branchName || m.branch_name || m.branch;
+      return branch === userBranchName;
+    });
+  }, [mandates, userBranchName, canViewAllBranches]);
+
+  const visiblePayments = useMemo(() => {
+    if (!payments) return [];
+    if (!userBranchName || canViewAllBranches) return payments;
+
+    return payments.filter((p) => {
+      const branch = p.branchName || p.branch_name || p.branch;
+      return branch === userBranchName;
+    });
+  }, [payments, userBranchName, canViewAllBranches]);
+
   const mandateStats = useMemo(
     () => ({
-      active: mandates.filter((m) => m.status === 'Active').length,
-      waiting: mandates.filter((m) => m.status === 'Waiting Approval').length,
-      rejected: mandates.filter((m) => m.status === 'Rejected').length,
-      cancelled: mandates.filter((m) => m.status === 'Cancelled').length,
-      fullyPaid: mandates.filter((m) => m.status === 'Fully Paid').length,
+      active: visibleMandates.filter((m) => m.status === 'Active').length,
+      waiting: visibleMandates.filter((m) => m.status === 'Waiting Approval').length,
+      rejected: visibleMandates.filter((m) => m.status === 'Rejected').length,
+      cancelled: visibleMandates.filter((m) => m.status === 'Cancelled').length,
+      fullyPaid: visibleMandates.filter((m) => m.status === 'Fully Paid').length,
     }),
-    [mandates]
+    [visibleMandates]
   );
 
   const paymentStats = useMemo(
     () => ({
-      successful: payments.filter((p) => p.status === 'Successful').length,
-      insufficient: payments.filter((p) => p.status === 'Insufficient Amount').length,
-      failed: payments.filter((p) => p.status === 'Failed').length,
+      successful: visiblePayments.filter((p) => p.status === 'Successful').length,
+      insufficient: visiblePayments.filter((p) => p.status === 'Insufficient Amount').length,
+      failed: visiblePayments.filter((p) => p.status === 'Failed').length,
     }),
-    [payments]
+    [visiblePayments]
   );
 
   const totalCollected = useMemo(
     () =>
-      payments
+      visiblePayments
         .filter((p) => p.status === 'Successful')
         .reduce((sum, p) => sum + Number(p.amount || 0), 0),
-    [payments]
+    [visiblePayments]
   );
 
   return (
@@ -67,7 +90,7 @@ export function Dashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Total Mandates</p>
-              <p className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-1">{mandates.length}</p>
+              <p className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-1">{visibleMandates.length}</p>
             </div>
             <FileText className="w-10 h-10 text-indigo-600" />
           </div>
@@ -85,7 +108,7 @@ export function Dashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600 dark:text-gray-400">Total Payments</p>
-		      <p className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-1">{payments.length}</p>
+        <p className="text-2xl font-bold text-gray-800 dark:text-gray-100 mt-1">{visiblePayments.length}</p>
             </div>
             <DollarSign className="w-10 h-10 text-blue-600" />
           </div>
@@ -158,7 +181,7 @@ export function Dashboard() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Recent Mandates</h2>
           <div className="space-y-3">
-            {mandates.slice(0, 5).map((mandate) => (
+            {visibleMandates.slice(0, 5).map((mandate) => (
               <div
                 key={mandate.id}
                 className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
@@ -192,7 +215,7 @@ export function Dashboard() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Recent Payments</h2>
           <div className="space-y-3">
-            {payments.slice(0, 5).map((payment) => (
+            {visiblePayments.slice(0, 5).map((payment) => (
               <div
                 key={payment.id}
                 className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"

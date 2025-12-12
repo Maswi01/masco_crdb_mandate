@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut } from 'lucide-react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
@@ -30,7 +30,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
         </div>
         <nav className="space-y-1 flex-1" aria-label="Main navigation">
-					<button
+          <button
           id="nav_dashboard"
           name="nav_dashboard"
           type="button"
@@ -39,7 +39,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Home className="w-4 h-4" /> Dashboard
         </button>
-  				<button
+          <button
           id="nav_customers"
           name="nav_customers"
           type="button"
@@ -48,7 +48,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Users className="w-4 h-4" /> Customers
         </button>
-  				<button
+          <button
           id="nav_request_debit"
           name="nav_request_debit"
           type="button"
@@ -68,7 +68,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             <FileText className="w-4 h-4" /> Liquidate Mandate
           </button>
         )}
-  			{can('view_reports') && (
+        {can('view_reports') && (
           <>
             <button
               id="nav_customer_reports"
@@ -90,7 +90,8 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             </button>
           </>
         )}
-  				<button
+      {(can('manage_users') || can('user_registration')) && (
+				<button
           id="nav_users"
           name="nav_users"
           type="button"
@@ -99,6 +100,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Users className="w-4 h-4" /> Users
         </button>
+			)}
   				<button
           id="nav_branches"
           name="nav_branches"
@@ -108,6 +110,17 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Building2 className="w-4 h-4" /> Branches
         </button>
+          {can('manage_users') && (
+            <button
+              id="nav_system_panel"
+              name="nav_system_panel"
+              type="button"
+              onClick={() => setCurrentPage('systemPanel')}
+              className={itemClasses('systemPanel')}
+            >
+              <Server className="w-4 h-4" /> System Panel
+            </button>
+          )}
   				<button
           id="nav_settings"
           name="nav_settings"
@@ -231,18 +244,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   </button>
                 </>
               )}
-              <button
-                id="nav_users_mobile"
-                name="nav_users_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('users');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('users')}
-              >
-                <Users className="w-4 h-4" /> Users
-              </button>
+              {(can('manage_users') || can('user_registration')) && (
+                <button
+                  id="nav_users_mobile"
+                  name="nav_users_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('users');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('users')}
+                >
+                  <Users className="w-4 h-4" /> Users
+                </button>
+              )}
               <button
                 id="nav_branches_mobile"
                 name="nav_branches_mobile"
@@ -255,6 +270,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <Building2 className="w-4 h-4" /> Branches
               </button>
+        {can('manage_users') && (
+          <button
+            id="nav_system_panel_mobile"
+            name="nav_system_panel_mobile"
+            type="button"
+            onClick={() => {
+              setCurrentPage('systemPanel');
+              setSidebarOpen(false);
+            }}
+            className={itemClasses('systemPanel')}
+          >
+            <Server className="w-4 h-4" /> System Panel
+          </button>
+        )}
               <button
                 id="nav_settings_mobile"
                 name="nav_settings_mobile"

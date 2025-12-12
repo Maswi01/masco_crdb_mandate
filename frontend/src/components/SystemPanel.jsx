@@ -1,0 +1,525 @@
+import React, { useEffect, useState } from 'react';
+import { Activity, Server, SlidersHorizontal } from 'lucide-react';
+import Swal from 'sweetalert2';
+import { useApp } from '../context/AppContext';
+import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend } from '../api';
+
+export function SystemPanel() {
+  const { user } = useApp();
+
+  const [partnerId, setPartnerId] = useState('');
+  const [hashingSalt, setHashingSalt] = useState('');
+  const [simbankingEp, setSimbankingEp] = useState('');
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [showDeveloper, setShowDeveloper] = useState(false);
+
+  const [ipsecRemote, setIpsecRemote] = useState('');
+  const [ipsecLocalId, setIpsecLocalId] = useState('');
+  const [ipsecPsk, setIpsecPsk] = useState('');
+
+  const [systemStatus, setSystemStatus] = useState(null);
+  const [systemLoading, setSystemLoading] = useState(false);
+  const [systemError, setSystemError] = useState('');
+
+  const [serviceStatus, setServiceStatus] = useState(null);
+  const [serviceError, setServiceError] = useState('');
+  const [ipsecStatus, setIpsecStatus] = useState(null);
+  const [ipsecError, setIpsecError] = useState('');
+
+  const canManageDeveloperSettings = !!user?.permissions?.includes('manage_users');
+
+  // Load current CRDB settings from backend
+  useEffect(() => {
+    if (!canManageDeveloperSettings) return;
+
+    const fetchSettings = async () => {
+      try {
+        setSettingsLoading(true);
+        const res = await fetch(`${API_BASE_URL}/api/settings`, {});
+        if (!res.ok) return;
+        const data = await res.json();
+        const map = {};
+        data.forEach((s) => {
+          map[s.key] = s.value;
+        });
+        setPartnerId(map.CRDB_PARTNER_ID || '');
+        setHashingSalt(map.CRDB_HASHING_SALT || '');
+        setSimbankingEp(map.SIMBANKING_EP || '');
+        setIpsecRemote(map.IPSEC_REMOTE_GATEWAY || '');
+        setIpsecLocalId(map.IPSEC_LOCAL_ID || '');
+        setIpsecPsk(map.IPSEC_PSK || '');
+      } catch (err) {
+        // Silent for now; user can still edit manually
+      } finally {
+        setSettingsLoading(false);
+      }
+    };
+
+    fetchSettings();
+  }, [canManageDeveloperSettings]);
+
+  useEffect(() => {
+    if (!canManageDeveloperSettings) return;
+
+    const loadStatus = async () => {
+      try {
+        setSystemLoading(true);
+        setSystemError('');
+        const data = await fetchSystemStatus();
+        setSystemStatus(data);
+      } catch (err) {
+        setSystemError(err.message || 'Unable to load backend status');
+      } finally {
+        setSystemLoading(false);
+      }
+    };
+
+    loadStatus();
+  }, [canManageDeveloperSettings]);
+
+  useEffect(() => {
+    if (!canManageDeveloperSettings) return;
+
+    const loadDetailStatus = async () => {
+      try {
+        const [svc, ipsec] = await Promise.all([
+          fetchServiceStatus().catch((err) => ({ error: err.message })),
+          fetchIpsecStatus().catch((err) => ({ error: err.message })),
+        ]);
+
+        if (svc && !svc.error) {
+          setServiceStatus(svc);
+          setServiceError('');
+        } else if (svc && svc.error) {
+          setServiceError(svc.error);
+        }
+
+        if (ipsec && !ipsec.error) {
+          setIpsecStatus(ipsec);
+          setIpsecError('');
+        } else if (ipsec && ipsec.error) {
+          setIpsecError(ipsec.error);
+        }
+      } catch {
+        // Already handled per-call above
+      }
+    };
+
+    loadDetailStatus();
+  }, [canManageDeveloperSettings]);
+
+  const handleSaveCrdbSettings = async (e) => {
+    e.preventDefault();
+
+    if (!partnerId || !hashingSalt || !simbankingEp) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Missing information',
+        text: 'Please fill PartnerId, HASHING_SALT, and Simbanking endpoint.',
+      });
+      return;
+    }
+
+    try {
+      setSettingsLoading(true);
+      const res = await fetch(`${API_BASE_URL}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          { key: 'CRDB_PARTNER_ID', value: partnerId },
+          { key: 'CRDB_HASHING_SALT', value: hashingSalt },
+          { key: 'SIMBANKING_EP', value: simbankingEp },
+          { key: 'IPSEC_REMOTE_GATEWAY', value: ipsecRemote },
+          { key: 'IPSEC_LOCAL_ID', value: ipsecLocalId },
+          { key: 'IPSEC_PSK', value: ipsecPsk },
+        ]),
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || 'Failed to save settings');
+      }
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Settings saved',
+        text: 'Integration settings have been updated.',
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Save failed',
+        text: err.message || 'Unable to save settings.',
+      });
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const handleRestartBackend = async () => {
+    try {
+      const res = await restartBackend();
+      Swal.fire({
+        icon: res.ok ? 'success' : 'warning',
+        title: 'Backend restart triggered',
+        text: res.output || 'Restart command issued.',
+      });
+      // Refresh status after restart
+      const data = await fetchSystemStatus();
+      setSystemStatus(data);
+      const svc = await fetchServiceStatus();
+      setServiceStatus(svc);
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Backend restart failed',
+        text: err.message || 'Unable to restart backend.',
+      });
+    }
+  };
+
+  const handleRestartIpsec = async () => {
+    try {
+      const res = await restartIpsec();
+      Swal.fire({
+        icon: res.ok ? 'success' : 'warning',
+        title: 'IPsec restart triggered',
+        text: res.output || 'Restart command issued.',
+      });
+      const ipsec = await fetchIpsecStatus();
+      setIpsecStatus(ipsec);
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'IPsec restart failed',
+        text: err.message || 'Unable to restart IPsec.',
+      });
+    }
+  };
+
+  const handleDeployBackend = async () => {
+    try {
+      const res = await deployBackend();
+      Swal.fire({
+        icon: res.ok ? 'success' : 'warning',
+        title: 'Backend deploy triggered',
+        text: res.output || 'Deploy command issued.',
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Deploy failed',
+        text: err.message || 'Unable to deploy backend.',
+      });
+    }
+  };
+
+  const handleDeployFrontend = async () => {
+    try {
+      const res = await deployFrontend();
+      Swal.fire({
+        icon: res.ok ? 'success' : 'warning',
+        title: 'Frontend deploy triggered',
+        text: res.output || 'Deploy command issued.',
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Deploy failed',
+        text: err.message || 'Unable to deploy frontend.',
+      });
+    }
+  };
+
+  if (!canManageDeveloperSettings) {
+    return (
+      <div className="max-w-3xl">
+        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">System Panel</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          You do not have permission to access the backend control center.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 max-w-5xl">
+      <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+        <Server className="w-7 h-7 text-indigo-600" />
+        Backend Control Center
+      </h1>
+
+      {/* High-level system status backed by /api/system/status */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 flex items-center gap-4">
+        <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+          <Activity className="w-5 h-5 text-green-600" />
+        </div>
+        <div>
+          <h2 className="font-semibold text-gray-900 dark:text-gray-100">System Status</h2>
+          {systemLoading && (
+            <p className="text-xs text-gray-600 dark:text-gray-400">Loading backend status...</p>
+          )}
+          {!systemLoading && systemError && (
+            <p className="text-xs text-red-500">{systemError}</p>
+          )}
+          {!systemLoading && !systemError && systemStatus && (
+            <div className="mt-1 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+              <p>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">State:</span>{' '}
+                {systemStatus.status} (v{systemStatus.version})
+              </p>
+              <p>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">Uptime:</span>{' '}
+                {Math.floor(systemStatus.uptime_sec)}s
+              </p>
+              <p>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">Server time:</span>{' '}
+                {systemStatus.server_time}
+              </p>
+              <p>
+                <span className="font-semibold text-gray-800 dark:text-gray-100">Runtime:</span>{' '}
+                {systemStatus.go_version} on {systemStatus.os}/{systemStatus.arch}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* CRDB config summary */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
+          CRDB Integration Summary
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          These are the values currently used when generating checksums and calling the Simbanking endpoint.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
+            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">PartnerId</p>
+            <p className="break-all text-gray-700 dark:text-gray-300">
+              {partnerId || <span className="italic text-gray-400">Not set</span>}
+            </p>
+          </div>
+          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
+            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">HASHING_SALT</p>
+            <p className="break-all text-gray-700 dark:text-gray-300 line-clamp-3">
+              {hashingSalt || <span className="italic text-gray-400">Not set</span>}
+            </p>
+          </div>
+          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
+            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">SIMBANKING_EP</p>
+            <p className="break-all text-gray-700 dark:text-gray-300">
+              {simbankingEp || <span className="italic text-gray-400">Not set</span>}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Backend service / terminal status */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Server className="w-4 h-4 text-indigo-600" />
+          Backend Service Status
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          Raw output from <code className="font-mono">systemctl status chogo-backend.service</code>.
+        </p>
+        <div className="flex gap-2 mt-1">
+          <button
+            type="button"
+            onClick={handleRestartBackend}
+            className="px-3 py-1.5 rounded-md bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+          >
+            Restart Backend
+          </button>
+          <button
+            type="button"
+            onClick={handleDeployBackend}
+            className="px-3 py-1.5 rounded-md bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700"
+          >
+            Deploy Backend
+          </button>
+          <button
+            type="button"
+            onClick={handleDeployFrontend}
+            className="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+          >
+            Deploy Frontend
+          </button>
+        </div>
+        {serviceError && (
+          <p className="text-xs text-red-500">{serviceError}</p>
+        )}
+        {serviceStatus && (
+          <pre className="text-xs whitespace-pre-wrap bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-64 overflow-auto">
+            {serviceStatus.output || serviceStatus.Output}
+          </pre>
+        )}
+      </section>
+
+      {/* IPsec tunnels status */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Activity className="w-4 h-4 text-indigo-600" />
+          IPsec Tunnels Status
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          Raw output from <code className="font-mono">ipsec status</code> on the backend host.
+        </p>
+        <div className="mt-1">
+          <button
+            type="button"
+            onClick={handleRestartIpsec}
+            className="px-3 py-1.5 rounded-md bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+          >
+            Restart IPsec
+          </button>
+        </div>
+        {ipsecError && (
+          <p className="text-xs text-red-500">{ipsecError}</p>
+        )}
+        {ipsecStatus && (
+          <pre className="text-xs whitespace-pre-wrap bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-64 overflow-auto">
+            {ipsecStatus.output || ipsecStatus.Output}
+          </pre>
+        )}
+      </section>
+
+      {/* Developer / CRDB + IPsec Integration Settings */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
+        <div className="flex items-center gap-2 mb-2">
+          <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
+          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Developer / Secrets</h2>
+        </div>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs text-gray-600 dark:text-gray-400">
+            Configure CRDB and IPsec integration values used when sending direct debit mandates and establishing tunnels.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowDeveloper((v) => !v)}
+            className="text-xs px-3 py-1 rounded-full border border-indigo-600 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900"
+          >
+            {showDeveloper ? 'Hide' : 'Show'} form
+          </button>
+        </div>
+
+        {showDeveloper && (
+          <form onSubmit={handleSaveCrdbSettings} className="space-y-4 max-w-xl">
+            <div>
+              <label
+                htmlFor="crdb_partner_id"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+              >
+                PartnerId
+              </label>
+              <input
+                id="crdb_partner_id"
+                name="crdb_partner_id"
+                type="text"
+                value={partnerId}
+                onChange={(e) => setPartnerId(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="crdb_hashing_salt"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+              >
+                HASHING_SALT
+              </label>
+              <textarea
+                id="crdb_hashing_salt"
+                name="crdb_hashing_salt"
+                rows={3}
+                value={hashingSalt}
+                onChange={(e) => setHashingSalt(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="simbanking_ep"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+              >
+                Simbanking Endpoint (SIMBANKING_EP)
+              </label>
+              <input
+                id="simbanking_ep"
+                name="simbanking_ep"
+                type="text"
+                value={simbankingEp}
+                onChange={(e) => setSimbankingEp(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                placeholder="http://172.17.158.252:3030"
+              />
+            </div>
+            <div className="pt-2 border-t border-gray-200 dark:border-gray-700 mt-4">
+              <p className="text-xs font-semibold text-gray-800 dark:text-gray-100 mb-2">IPsec Tunnel Secrets</p>
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="ipsec_remote"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                  >
+                    Remote Gateway (IPSEC_REMOTE_GATEWAY)
+                  </label>
+                  <input
+                    id="ipsec_remote"
+                    name="ipsec_remote"
+                    type="text"
+                    value={ipsecRemote}
+                    onChange={(e) => setIpsecRemote(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ipsec_local_id"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                  >
+                    Local ID (IPSEC_LOCAL_ID)
+                  </label>
+                  <input
+                    id="ipsec_local_id"
+                    name="ipsec_local_id"
+                    type="text"
+                    value={ipsecLocalId}
+                    onChange={(e) => setIpsecLocalId(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ipsec_psk"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+                  >
+                    Pre-shared Key (IPSEC_PSK)
+                  </label>
+                  <input
+                    id="ipsec_psk"
+                    name="ipsec_psk"
+                    type="password"
+                    value={ipsecPsk}
+                    onChange={(e) => setIpsecPsk(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={settingsLoading}
+              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {settingsLoading ? 'Saving...' : 'Save Developer Settings'}
+            </button>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}

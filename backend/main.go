@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"chogo_crdb_backend/handlers"
 
@@ -49,8 +50,10 @@ func main() {
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 	usersHandler := &handlers.UsersHandler{DB: db}
 	settingsHandler := &handlers.SettingsHandler{DB: db}
+	systemHandler := &handlers.SystemHandler{StartTime: time.Now(), Version: "dev"}
 
 	r.Post("/api/auth/login", authHandler.Login)
+	r.Post("/api/auth/change-password", authHandler.ChangePassword)
 	r.Get("/api/customers", customersHandler.ListCustomers)
 	r.Get("/api/branches", customersHandler.ListBranches)
 	r.Post("/api/customers", customersHandler.CreateCustomer)
@@ -66,10 +69,20 @@ func main() {
 	r.Post("/api/users", usersHandler.CreateUser)
 	r.Patch("/api/users/{id}/status", usersHandler.UpdateUserStatus)
 	r.Post("/api/users/{id}/reset-password", usersHandler.ResetUserPassword)
+	r.Patch("/api/users/{id}/permissions", usersHandler.UpdateUserPermissions)
 
 	// Settings for CRDB integration (PartnerId, HASHING_SALT, SIMBANKING_EP, etc.)
 	r.Get("/api/settings", settingsHandler.ListSettings)
 	r.Post("/api/settings", settingsHandler.UpdateSettings)
+
+	// System / backend status endpoints
+	r.Get("/api/system/status", systemHandler.Status)
+	r.Get("/api/system/service-status", systemHandler.ServiceStatus)
+	r.Get("/api/system/ipsec-status", systemHandler.IPsecStatus)
+	r.Post("/api/system/backend-restart", systemHandler.RestartBackend)
+	r.Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
+	r.Post("/api/system/deploy-backend", systemHandler.DeployBackend)
+	r.Post("/api/system/deploy-frontend", systemHandler.DeployFrontend)
 
 	log.Println("Backend listening on :8080")
 	if err := http.ListenAndServe(":8080", r); err != nil {

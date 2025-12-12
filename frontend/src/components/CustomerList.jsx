@@ -4,7 +4,7 @@ import { fetchCustomers } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function CustomerList() {
-  const { setCurrentPage } = useApp();
+  const { setCurrentPage, user } = useApp();
   const [showRegistration, setShowRegistration] = useState(false);
   const [search, setSearch] = useState('');
   const [customers, setCustomers] = useState([]);
@@ -33,11 +33,24 @@ export function CustomerList() {
     };
   }, []);
 
-  const filteredCustomers = useMemo(() => {
-    const term = search.toLowerCase();
-    if (!term) return customers;
+  const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+  const canViewAllBranches = user?.permissions?.includes('manage_users');
+
+  const visibleCustomers = useMemo(() => {
+    if (!customers) return [];
+    if (!userBranchName || canViewAllBranches) return customers;
 
     return customers.filter((c) => {
+      const branch = c.branchName || c.branch_name || c.branch;
+      return branch === userBranchName;
+    });
+  }, [customers, userBranchName, canViewAllBranches]);
+
+  const filteredCustomers = useMemo(() => {
+    const term = search.toLowerCase();
+    if (!term) return visibleCustomers;
+
+    return visibleCustomers.filter((c) => {
       const firstName = c.firstName || c.first_name;
       const middleName = c.middleName || c.middle_name;
       const surname = c.surname;
@@ -52,7 +65,7 @@ export function CustomerList() {
         phone.includes(term)
       );
     });
-  }, [search, customers]);
+  }, [search, visibleCustomers]);
 
   return (
     <div className="space-y-6">
