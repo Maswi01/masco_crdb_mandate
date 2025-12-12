@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Server } from 'lucide-react';
+import { Activity, Server, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { fetchIpsecStatus, fetchIpsecTunnels } from '../api';
+import { API_BASE_URL, fetchIpsecStatus, fetchIpsecTunnels } from '../api';
 
 function healthClasses(health) {
   if (health === 'green') return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
@@ -15,6 +15,20 @@ export function IpsecTunnels() {
   const [tunnelGroups, setTunnelGroups] = useState([]);
   const [backendStatus, setBackendStatus] = useState({ output: '', error: '' });
   const [loading, setLoading] = useState(false);
+  const [settings, setSettings] = useState({});
+  const [settingsError, setSettingsError] = useState('');
+
+  const [showNewTunnel, setShowNewTunnel] = useState(false);
+  const [newTunnel, setNewTunnel] = useState({
+    groupId: '',
+    name: '',
+    localGateway: '',
+    remoteGateway: '',
+    localSubnets: '',
+    remoteSubnets: '',
+    ikeVersion: 'IKEv2',
+    encryption: '',
+  });
 
   const canView = !!user?.permissions?.includes('manage_users');
 
@@ -24,9 +38,10 @@ export function IpsecTunnels() {
     const load = async () => {
       try {
         setLoading(true);
-        const [tunnels, raw] = await Promise.all([
+        const [tunnels, raw, settingsRes] = await Promise.all([
           fetchIpsecTunnels().catch((err) => ({ error: err.message })),
           fetchIpsecStatus().catch((err) => ({ error: err.message })),
+          fetch(`${API_BASE_URL}/api/settings`).catch((err) => ({ error: err.message })),
         ]);
 
         if (Array.isArray(tunnels) && !tunnels.error) {
@@ -37,6 +52,18 @@ export function IpsecTunnels() {
           setBackendStatus({ output: raw.output || raw.Output || '', error: '' });
         } else if (raw && raw.error) {
           setBackendStatus({ output: '', error: raw.error });
+        }
+
+        if (settingsRes && !settingsRes.error) {
+          const json = await settingsRes.json();
+          const map = {};
+          json.forEach((s) => {
+            map[s.key] = s.value;
+          });
+          setSettings(map);
+          setSettingsError('');
+        } else if (settingsRes && settingsRes.error) {
+          setSettingsError(settingsRes.error);
         }
       } catch (err) {
         setBackendStatus({ output: '', error: err.message || 'Unable to load ipsec status.' });
@@ -66,10 +93,152 @@ export function IpsecTunnels() {
           <Activity className="w-7 h-7 text-indigo-600" />
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">IPSec Tunnels</h1>
         </div>
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          Grouped by service: Masco Finance / Chogo Credit (UAT & LIVE)
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-gray-500 dark:text-gray-400 hidden sm:inline">
+            Grouped by service: Masco Finance / Chogo Credit (UAT & LIVE)
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowNewTunnel((v) => !v)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-indigo-600 text-indigo-600 text-xs font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900"
+          >
+            <Plus className="w-3 h-3" /> {showNewTunnel ? 'Close' : 'New Tunnel'}
+          </button>
+        </div>
       </div>
+
+      {showNewTunnel && (
+        <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
+          <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-sm flex items-center gap-2">
+            <Server className="w-4 h-4 text-indigo-600" />
+            Create New Tunnel (metadata only)
+          </h2>
+          <p className="text-[11px] text-gray-600 dark:text-gray-400">
+            This defines how the tunnel appears in this dashboard (name, gateways, subnets). It does not apply
+            strongSwan configuration automatically.
+          </p>
+          <form
+            className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newTunnel.groupId || !newTunnel.name) return;
+              setTunnelGroups((prev) =>
+                prev.map((g) =>
+                  g.id === newTunnel.groupId
+                    ? {
+                        ...g,
+                        tunnels: [
+                          ...g.tunnels,
+                          {
+                            id: `${Date.now()}`,
+                            name: newTunnel.name,
+                            ikeVersion: newTunnel.ikeVersion,
+                            localGateway: newTunnel.localGateway,
+                            remoteGateway: newTunnel.remoteGateway,
+                            localSubnets: newTunnel.localSubnets
+                              ? newTunnel.localSubnets.split(',').map((s) => s.trim())
+                              : [],
+                            remoteSubnets: newTunnel.remoteSubnets
+                              ? newTunnel.remoteSubnets.split(',').map((s) => s.trim())
+                              : [],
+                            phase1: 'UNKNOWN',
+                            phase2: 'UNKNOWN',
+                            trafficOut: '0B',
+                            trafficIn: '0B',
+                            lastEstablished: 'n/a',
+                            uptime: 'n/a',
+                            health: 'yellow',
+                          },
+                        ],
+                      }
+                    : g,
+                ),
+              );
+              setShowNewTunnel(false);
+            }}
+          >
+            <div>
+              <label className="block font-medium mb-1">Service Group</label>
+              <select
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                value={newTunnel.groupId}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, groupId: e.target.value }))}
+              >
+                <option value="">Select service</option>
+                {tunnelGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Tunnel Name</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                value={newTunnel.name}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Local Gateway</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                value={newTunnel.localGateway}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, localGateway: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Remote Gateway</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                value={newTunnel.remoteGateway}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, remoteGateway: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Local Subnets (comma separated)</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                value={newTunnel.localSubnets}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, localSubnets: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Remote Subnets (comma separated)</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                value={newTunnel.remoteSubnets}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, remoteSubnets: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">IKE Version</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                value={newTunnel.ikeVersion}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, ikeVersion: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-medium mb-1">Encryption (notes)</label>
+              <input
+                className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                value={newTunnel.encryption}
+                onChange={(e) => setNewTunnel((t) => ({ ...t, encryption: e.target.value }))}
+              />
+            </div>
+            <div className="md:col-span-2 flex justify-end">
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+              >
+                Add Tunnel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {tunnelGroups.map((group) => (
         <section key={group.id} className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
@@ -100,7 +269,7 @@ export function IpsecTunnels() {
                         {tunnel.name}
                       </h3>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {tunnel.ikeVersion} • Tunnel Name
+                        {(tunnel.ikeVersion || tunnel.ike_version) || 'IKE'} • Tunnel Name
                       </p>
                     </div>
                     <span
@@ -119,40 +288,63 @@ export function IpsecTunnels() {
                             : 'bg-gray-400'
                         }`}
                       />
-                      {tunnel.state}
+                      {tunnel.state || (tunnel.health === 'green' ? 'Connected' : tunnel.health === 'red' ? 'Down' : 'Unknown')}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] text-gray-700 dark:text-gray-300">
                     <div>
                       <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Gateways</p>
-                      <p>Local: {tunnel.localGateway}</p>
-                      <p>Remote: {tunnel.remoteGateway}</p>
+                      <p>Local: {tunnel.localGateway || tunnel.local_gateway}</p>
+                      <p>Remote: {tunnel.remoteGateway || tunnel.remote_gateway}</p>
                     </div>
                     <div>
                       <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Subnets</p>
-                      <p>Local: {tunnel.localSubnets.join(', ')}</p>
-                      <p>Remote: {tunnel.remoteSubnets.join(', ')}</p>
+                      <p>Local: {(tunnel.localSubnets || tunnel.local_subnets || []).join(', ')}</p>
+                      <p>Remote: {(tunnel.remoteSubnets || tunnel.remote_subnets || []).join(', ')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] text-gray-700 dark:text-gray-300">
                     <div>
                       <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Phase 1</p>
-                      <p>{tunnel.phase1}</p>
+                      <p>{tunnel.phase1 || tunnel.phase1_status}</p>
                     </div>
                     <div>
                       <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Phase 2</p>
-                      <p>{tunnel.phase2}</p>
+                      <p>{tunnel.phase2 || tunnel.phase2_status}</p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-700 dark:text-gray-300">
                       <span className="font-semibold text-gray-800 dark:text-gray-100">Traffic:</span>
-                      <span>{tunnel.trafficOut} ↑</span>
-                      <span>{tunnel.trafficIn} ↓</span>
-                      <span className="text-gray-500 dark:text-gray-400">Last established: {tunnel.lastEstablished}</span>
+                      <span>{(tunnel.trafficOut || tunnel.bytes_out || '0B')} ↑</span>
+                      <span>{(tunnel.trafficIn || tunnel.bytes_in || '0B')} ↓</span>
+                      <span className="text-gray-500 dark:text-gray-400">Last established: {tunnel.lastEstablished || tunnel.last_established || 'n/a'}</span>
                       <span className="text-gray-500 dark:text-gray-400">Uptime: {tunnel.uptime}</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] text-gray-700 dark:text-gray-300">
+                    <div>
+                      <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Config & Secrets</p>
+                      {settingsError && (
+                        <p className="text-[11px] text-red-500">{settingsError}</p>
+                      )}
+                      {!settingsError && (
+                        <>
+                          <p>Local ID: {settings.IPSEC_LOCAL_ID || 'not set'}</p>
+                          <p>Remote Gateway (setting): {settings.IPSEC_REMOTE_GATEWAY || 'not set'}</p>
+                        </>
+                      )}
+                    </div>
+                    <div>
+                      {!settingsError && (
+                        <p>
+                          <span className="font-semibold">PSK:</span>{' '}
+                          {settings.IPSEC_PSK ? '•••••••• (configured)' : 'not set'}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700 mt-1">
