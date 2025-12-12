@@ -11,6 +11,39 @@ function healthClasses(health) {
   return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
 }
 
+const TUNNEL_GROUP_OVERRIDES_KEY = 'ipsecTunnelGroupOverrides';
+
+function applyGroupOverrides(groups) {
+  try {
+    const raw = localStorage.getItem(TUNNEL_GROUP_OVERRIDES_KEY);
+    if (!raw) return groups;
+    const overrides = JSON.parse(raw);
+    if (!overrides || typeof overrides !== 'object') return groups;
+
+    const idToGroup = {};
+    const newGroups = groups.map((g) => {
+      const clone = { ...g, tunnels: [] };
+      idToGroup[g.id] = clone;
+      return clone;
+    });
+
+    groups.forEach((g) => {
+      (g.tunnels || []).forEach((tunnel) => {
+        const key = tunnel.id || tunnel.name;
+        const targetId = overrides[key] || g.id;
+        const targetGroup = idToGroup[targetId] || idToGroup[g.id] || newGroups[0];
+        if (targetGroup) {
+          targetGroup.tunnels.push(tunnel);
+        }
+      });
+    });
+
+    return newGroups;
+  } catch {
+    return groups;
+  }
+}
+
 export function IpsecTunnels() {
   const { user } = useApp();
   const [tunnelGroups, setTunnelGroups] = useState([]);
@@ -29,6 +62,8 @@ export function IpsecTunnels() {
     encryption: '',
   });
 
+  const [editing, setEditing] = useState(null); // { tunnelKey, groupId, name }
+
   const canView = !!user?.permissions?.includes('manage_users');
 
   useEffect(() => {
@@ -43,7 +78,7 @@ export function IpsecTunnels() {
         ]);
 
         if (Array.isArray(tunnels) && !tunnels.error) {
-          setTunnelGroups(tunnels);
+          setTunnelGroups(applyGroupOverrides(tunnels));
         }
 
         if (raw && !raw.error) {
@@ -92,6 +127,100 @@ export function IpsecTunnels() {
           </button>
         </div>
       </div>
+
+        {editing && (
+          <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3 border border-indigo-200 dark:border-indigo-800">
+            <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-sm flex items-center gap-2">
+              <Server className="w-4 h-4 text-indigo-600" />
+              Edit Tunnel Group
+            </h2>
+            <p className="text-[11px] text-gray-600 dark:text-gray-400">
+              Change which environment group this tunnel appears under. Technical parameters (gateways, subnets, IDs)
+              are read from the backend configuration and are not edited here.
+            </p>
+            <form
+              className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editing.groupId) return;
+
+                const key = editing.tunnelKey;
+                try {
+                  const raw = localStorage.getItem(TUNNEL_GROUP_OVERRIDES_KEY) || '{}';
+                  const overrides = JSON.parse(raw);
+                  overrides[key] = editing.groupId;
+                  localStorage.setItem(TUNNEL_GROUP_OVERRIDES_KEY, JSON.stringify(overrides));
+                } catch {
+                  // ignore storage errors
+                }
+
+                setTunnelGroups((prev) => {
+                  const groupsCopy = prev.map((g) => ({ ...g, tunnels: [...(g.tunnels || [])] }));
+                  let moved = null;
+                  let fromId = null;
+                  groupsCopy.forEach((g) => {
+                    const remaining = [];
+                    (g.tunnels || []).forEach((t) => {
+                      const tKey = t.id || t.name;
+                      if (!moved && tKey === key) {
+                        moved = t;
+                        fromId = g.id;
+                      } else {
+                        remaining.push(t);
+                      }
+                    });
+                    g.tunnels = remaining;
+                  });
+                  if (moved) {
+                    const target = groupsCopy.find((g) => g.id === editing.groupId) || groupsCopy.find((g) => g.id === fromId) || groupsCopy[0];
+                    if (target) {
+                      target.tunnels = [...(target.tunnels || []), moved];
+                    }
+                  }
+                  return groupsCopy;
+                });
+
+                setEditing(null);
+              }}
+            >
+              <div className="md:col-span-2">
+                <p className="text-[11px] text-gray-700 dark:text-gray-300 mb-1">
+                  Tunnel: <span className="font-semibold">{editing.name}</span>
+                </p>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Environment Group</label>
+                <select
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                  value={editing.groupId}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, groupId: e.target.value }))}
+                >
+                  <option value="">Select group</option>
+                  {tunnelGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="px-4 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
 
       {showNewTunnel && (
         <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
@@ -370,10 +499,11 @@ export function IpsecTunnels() {
                       <button
                         type="button"
                         onClick={() => {
-                          Swal.fire({
-                            icon: 'info',
-                            title: 'Edit tunnel config',
-                            text: 'Editing a tunnel currently requires updating ipsec.conf on the server. UI editing will be added later.',
+                          const tunnelKey = tunnel.id || tunnel.name;
+                          setEditing({
+                            tunnelKey,
+                            groupId: group.id,
+                            name: tunnel.name,
                           });
                         }}
                         className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
