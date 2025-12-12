@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Server, Plus } from 'lucide-react';
+import { Activity, Server, Plus, Eye, EyeOff } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
 import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel, fetchIpsecTunnelLogs } from '../api';
@@ -63,6 +63,7 @@ export function IpsecTunnels() {
   });
 
   const [editing, setEditing] = useState(null); // { tunnelKey, groupId, name, localGateway, remoteGateway, localSubnets, remoteSubnets, localId, remoteId, psk, restartAfterSave }
+  const [showPsk, setShowPsk] = useState(false);
 
   const canView = !!user?.permissions?.includes('manage_users');
 
@@ -286,18 +287,31 @@ export function IpsecTunnels() {
               </div>
               <div className="md:col-span-2">
                 <label className="block font-medium mb-1">Pre-Shared Key (PSK)</label>
-                <input
-                  type="password"
-                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
-                  placeholder="Leave blank to keep existing secret"
-                  value={editing.psk || ''}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, psk: e.target.value }))}
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type={showPsk ? 'text' : 'password'}
+                    className="flex-1 px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                    placeholder="Leave blank to keep existing secret"
+                    value={editing.psk || ''}
+                    onChange={(e) => setEditing((prev) => ({ ...prev, psk: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPsk((v) => !v)}
+                    className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    aria-label={showPsk ? 'Hide PSK' : 'Show PSK'}
+                  >
+                    {showPsk ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  </button>
+                </div>
               </div>
               <div className="md:col-span-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditing(null)}
+                  onClick={() => {
+                    setEditing(null);
+                    setShowPsk(false);
+                  }}
                   className="px-4 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
                 >
                   Cancel
