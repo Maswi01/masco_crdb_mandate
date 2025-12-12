@@ -66,6 +66,20 @@ type IPsecTunnelGroup struct {
 	Tunnels []IPsecTunnel `json:"tunnels"`
 }
 
+// IPsecTunnelUpdateRequest represents a configuration update for a
+// specific IPsec connection in ipsec.conf and (optionally) its PSK in
+// ipsec.secrets.
+type IPsecTunnelUpdateRequest struct {
+	Name          string   `json:"name"`
+	LocalGateway  string   `json:"local_gateway"`
+	RemoteGateway string   `json:"remote_gateway"`
+	LocalSubnets  []string `json:"local_subnets"`
+	RemoteSubnets []string `json:"remote_subnets"`
+	LocalID       string   `json:"local_id"`
+	RemoteID      string   `json:"remote_id"`
+	PSK           string   `json:"psk"`
+}
+
 // Status returns basic information about the running backend instance.
 func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
@@ -165,6 +179,41 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(groups)
+}
+
+// UpdateIPsecTunnel applies configuration changes for a single IPsec
+// connection into /etc/ipsec.conf and, if a non-empty PSK is provided,
+// into /etc/ipsec.secrets. It does not restart IPsec automatically;
+// callers should trigger a restart when appropriate.
+func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request) {
+	var req IPsecTunnelUpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	if strings.TrimSpace(req.Name) == "" {
+		http.Error(w, "name is required", http.StatusBadRequest)
+		return
+	}
+
+	if err := updateIPsecConfTunnel(req); err != nil {
+		http.Error(w, "failed to update ipsec.conf: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if strings.TrimSpace(req.PSK) != "" {
+		if err := updateIPsecSecrets(req); err != nil {
+			http.Error(w, "failed to update ipsec.secrets: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
+		OK:     true,
+		Output: "Tunnel updated. Restart IPsec to apply changes.",
+	})
 }
 
 // parseIPsecStatus makes a best-effort attempt to discover existing
@@ -424,20 +473,206 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 	}
 }
 
+// updateIPsecConfTunnel updates basic attributes (gateways, subnets,
+// IDs) for a specific connection block in /etc/ipsec.conf. It keeps
+// unrelated options and other connections intact.
+func updateIPsecConfTunnel(req IPsecTunnelUpdateRequest) error {
+	path := "/etc/ipsec.conf"
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+
+	lines := strings.Split(string(data), "\n")
+	var out []string
+
+	name := strings.TrimSpace(req.Name)
+	inTarget := false
+	sawLeft, sawRight := false, false
+	sawLeftSubnet, sawRightSubnet := false, false
+	sawLeftID, sawRightID := false, false
+	indent := "    "
+
+	flushMissing := func() {
+		if req.LocalGateway != "" && !sawLeft {
+			out = append(out, indent+"left = "+req.LocalGateway)
+		}
+		if req.RemoteGateway != "" && !sawRight {
+			out = append(out, indent+"right = "+req.RemoteGateway)
+		}
+		if len(req.LocalSubnets) > 0 && !sawLeftSubnet {
+			out = append(out, indent+"leftsubnet = "+strings.Join(req.LocalSubnets, ", "))
+		}
+		if len(req.RemoteSubnets) > 0 && !sawRightSubnet {
+			out = append(out, indent+"rightsubnet = "+strings.Join(req.RemoteSubnets, ", "))
+		}
+		if req.LocalID != "" && !sawLeftID {
+			out = append(out, indent+"leftid = "+req.LocalID)
+		}
+		if req.RemoteID != "" && !sawRightID {
+			out = append(out, indent+"rightid = "+req.RemoteID)
+		}
+	}
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "conn ") {
+			if inTarget {
+				flushMissing()
+				inTarget = false
+			}
+
+			// Start of a new conn block; determine if it's the one we
+			// want to edit.
+			fields := strings.Fields(trimmed)
+			connName := ""
+			if len(fields) >= 2 {
+				connName = fields[1]
+			}
+			if connName == name {
+				inTarget = true
+				sawLeft, sawRight = false, false
+				sawLeftSubnet, sawRightSubnet = false, false
+				sawLeftID, sawRightID = false, false
+			}
+
+			out = append(out, line)
+			continue
+		}
+
+		if inTarget && trimmed != "" && !strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, ";") {
+			lower := strings.ToLower(trimmed)
+			handled := false
+
+			// Handle more specific keys first so that e.g. leftsubnet
+			// does not get caught by the generic "left" matcher.
+			if strings.HasPrefix(lower, "leftsubnet") {
+				if len(req.LocalSubnets) > 0 {
+					out = append(out, indent+"leftsubnet = "+strings.Join(req.LocalSubnets, ", "))
+					sawLeftSubnet = true
+				}
+				handled = true
+			} else if strings.HasPrefix(lower, "rightsubnet") {
+				if len(req.RemoteSubnets) > 0 {
+					out = append(out, indent+"rightsubnet = "+strings.Join(req.RemoteSubnets, ", "))
+					sawRightSubnet = true
+				}
+				handled = true
+			} else if strings.HasPrefix(lower, "leftid") {
+				if req.LocalID != "" {
+					out = append(out, indent+"leftid = "+req.LocalID)
+					sawLeftID = true
+				}
+				handled = true
+			} else if strings.HasPrefix(lower, "rightid") {
+				if req.RemoteID != "" {
+					out = append(out, indent+"rightid = "+req.RemoteID)
+					sawRightID = true
+				}
+				handled = true
+			} else if strings.HasPrefix(lower, "left") && (strings.HasPrefix(lower, "left ") || strings.HasPrefix(lower, "left=")) {
+				if req.LocalGateway != "" {
+					out = append(out, indent+"left = "+req.LocalGateway)
+					sawLeft = true
+				}
+				handled = true
+			} else if strings.HasPrefix(lower, "right") && (strings.HasPrefix(lower, "right ") || strings.HasPrefix(lower, "right=")) {
+				if req.RemoteGateway != "" {
+					out = append(out, indent+"right = "+req.RemoteGateway)
+					sawRight = true
+				}
+				handled = true
+			}
+
+			if handled {
+				continue
+			}
+		}
+
+		out = append(out, line)
+	}
+
+	if inTarget {
+		flushMissing()
+	}
+
+	return os.WriteFile(path, []byte(strings.Join(out, "\n")), 0600)
+}
+
+// updateIPsecSecrets upserts a PSK entry for a given tunnel into
+// /etc/ipsec.secrets, removing any prior PSK lines that match the
+// tunnel's IDs or name.
+func updateIPsecSecrets(req IPsecTunnelUpdateRequest) error {
+	path := "/etc/ipsec.secrets"
+	data, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	var lines []string
+	if err == nil {
+		lines = strings.Split(string(data), "\n")
+	}
+
+	var out []string
+	nameLower := strings.ToLower(strings.TrimSpace(req.Name))
+	localLower := strings.ToLower(strings.TrimSpace(req.LocalID))
+	remoteLower := strings.ToLower(strings.TrimSpace(req.RemoteID))
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			out = append(out, line)
+			continue
+		}
+		lower := strings.ToLower(trimmed)
+		if !strings.Contains(lower, "psk") {
+			out = append(out, line)
+			continue
+		}
+
+		// If this PSK line appears to belong to this tunnel (by ID or
+		// by connection name), drop it so we can write a fresh one.
+		if (localLower != "" && strings.Contains(lower, localLower)) ||
+			(remoteLower != "" && strings.Contains(lower, remoteLower)) ||
+			(nameLower != "" && strings.Contains(lower, nameLower)) {
+			continue
+		}
+
+		out = append(out, line)
+	}
+
+	idPart := ""
+	if req.LocalID != "" && req.RemoteID != "" {
+		idPart = req.LocalID + " " + req.RemoteID
+	} else if req.LocalID != "" {
+		idPart = req.LocalID
+	} else if req.RemoteID != "" {
+		idPart = req.RemoteID
+	} else {
+		idPart = req.Name
+	}
+
+	out = append(out, idPart+` : PSK "`+req.PSK+`"`)
+
+	return os.WriteFile(path, []byte(strings.Join(out, "\n")), 0600)
+}
+
 // RestartBackend attempts to restart the backend service using systemctl.
 // This is intended to be called only from a trusted admin UI.
 func (h *SystemHandler) RestartBackend(w http.ResponseWriter, r *http.Request) {
-	out, err := runCommand("systemctl", "restart", "chogo-backend.service")
-	resp := CommandStatusResponse{Output: out}
-	if err != nil {
-		resp.OK = false
-		resp.Error = err.Error()
-	} else {
-		resp.OK = true
-	}
+	// Restart the backend service in the background so this request
+	// can complete before systemd stops this process.
+	go func() {
+		cmd := exec.Command("systemctl", "restart", "chogo-backend.service")
+		_ = cmd.Run()
+	}()
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
+		OK:     true,
+		Output: "Backend restart triggered",
+	})
 }
 
 // RestartIPsec restarts the IPsec service (ipsec restart) so that

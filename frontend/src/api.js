@@ -171,6 +171,15 @@ export async function restartIpsec() {
   return handleResponse(res);
 }
 
+export async function updateIpsecTunnel(payload) {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnel/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function deployBackend() {
   const res = await fetch(`${API_BASE_URL}/api/system/deploy-backend`, {
     method: 'POST',

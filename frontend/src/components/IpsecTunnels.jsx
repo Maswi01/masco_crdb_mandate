@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, Plus } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec } from '../api';
+import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel } from '../api';
 
 function healthClasses(health) {
   if (health === 'green') return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
@@ -62,7 +62,7 @@ export function IpsecTunnels() {
     encryption: '',
   });
 
-  const [editing, setEditing] = useState(null); // { tunnelKey, groupId, name }
+  const [editing, setEditing] = useState(null); // { tunnelKey, groupId, name, localGateway, remoteGateway, localSubnets, remoteSubnets, localId, remoteId, psk, restartAfterSave }
 
   const canView = !!user?.permissions?.includes('manage_users');
 
@@ -132,15 +132,16 @@ export function IpsecTunnels() {
           <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3 border border-indigo-200 dark:border-indigo-800">
             <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-sm flex items-center gap-2">
               <Server className="w-4 h-4 text-indigo-600" />
-              Edit Tunnel Group
+              Edit Tunnel Configuration
             </h2>
             <p className="text-[11px] text-gray-600 dark:text-gray-400">
-              Change which environment group this tunnel appears under. Technical parameters (gateways, subnets, IDs)
-              are read from the backend configuration and are not edited here.
+              Update environment group, gateways, subnets, IDs and (optionally) the PSK for this tunnel. Changes are
+              written to the backend <code className="font-mono">ipsec.conf</code> and <code className="font-mono">ipsec.secrets</code> files. Restart
+              IPsec after saving to apply them.
             </p>
             <form
               className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (!editing.groupId) return;
 
@@ -154,33 +155,53 @@ export function IpsecTunnels() {
                   // ignore storage errors
                 }
 
-                setTunnelGroups((prev) => {
-                  const groupsCopy = prev.map((g) => ({ ...g, tunnels: [...(g.tunnels || [])] }));
-                  let moved = null;
-                  let fromId = null;
-                  groupsCopy.forEach((g) => {
-                    const remaining = [];
-                    (g.tunnels || []).forEach((t) => {
-                      const tKey = t.id || t.name;
-                      if (!moved && tKey === key) {
-                        moved = t;
-                        fromId = g.id;
-                      } else {
-                        remaining.push(t);
-                      }
-                    });
-                    g.tunnels = remaining;
-                  });
-                  if (moved) {
-                    const target = groupsCopy.find((g) => g.id === editing.groupId) || groupsCopy.find((g) => g.id === fromId) || groupsCopy[0];
-                    if (target) {
-                      target.tunnels = [...(target.tunnels || []), moved];
-                    }
-                  }
-                  return groupsCopy;
-                });
+                const localSubnetsArr = editing.localSubnets
+                  ? editing.localSubnets.split(',').map((s) => s.trim()).filter(Boolean)
+                  : [];
+                const remoteSubnetsArr = editing.remoteSubnets
+                  ? editing.remoteSubnets.split(',').map((s) => s.trim()).filter(Boolean)
+                  : [];
 
-                setEditing(null);
+                try {
+                  await updateIpsecTunnel({
+                    name: editing.name,
+                    local_gateway: editing.localGateway || '',
+                    remote_gateway: editing.remoteGateway || '',
+                    local_subnets: localSubnetsArr,
+                    remote_subnets: remoteSubnetsArr,
+                    local_id: editing.localId || '',
+                    remote_id: editing.remoteId || '',
+                    psk: editing.psk || '',
+                  });
+
+                  if (editing.restartAfterSave) {
+                    await restartIpsec();
+                    Swal.fire({
+                      icon: 'success',
+                      title: 'Tunnel updated & IPsec restarted',
+                      text: 'Configuration saved and IPsec service restarted.',
+                    });
+                  } else {
+                    Swal.fire({
+                      icon: 'success',
+                      title: 'Tunnel updated',
+                      text: 'Configuration saved. Restart IPsec to apply changes.',
+                    });
+                  }
+
+                  const updated = await fetchIpsecTunnels().catch(() => null);
+                  if (Array.isArray(updated) && !updated.error) {
+                    setTunnelGroups(applyGroupOverrides(updated));
+                  }
+
+                  setEditing(null);
+                } catch (err) {
+                  Swal.fire({
+                    icon: 'error',
+                    title: 'Update failed',
+                    text: err.message || 'Unable to update tunnel configuration.',
+                  });
+                }
               }}
             >
               <div className="md:col-span-2">
@@ -202,6 +223,76 @@ export function IpsecTunnels() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Local Gateway</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                  value={editing.localGateway || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, localGateway: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Remote Gateway</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900"
+                  value={editing.remoteGateway || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, remoteGateway: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Local Subnets (comma separated)</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                  value={editing.localSubnets || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, localSubnets: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Remote Subnets (comma separated)</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                  value={editing.remoteSubnets || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, remoteSubnets: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Local ID</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                  value={editing.localId || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, localId: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Remote ID</label>
+                <input
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                  value={editing.remoteId || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, remoteId: e.target.value }))}
+                />
+              </div>
+              <div className="md:col-span-2 flex items-center gap-2 mt-1">
+                <input
+                  id="restart-after-save"
+                  type="checkbox"
+                  className="h-3 w-3 text-indigo-600 border-gray-300 rounded"
+                  checked={!!editing.restartAfterSave}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, restartAfterSave: e.target.checked }))}
+                />
+                <label htmlFor="restart-after-save" className="text-[11px] text-gray-700 dark:text-gray-300">
+                  Restart IPsec after save
+                </label>
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-medium mb-1">Pre-Shared Key (PSK)</label>
+                <input
+                  type="password"
+                  className="w-full px-2 py-1.5 border rounded-md bg-white dark:bg-gray-900 text-[11px]"
+                  placeholder="Leave blank to keep existing secret"
+                  value={editing.psk || ''}
+                  onChange={(e) => setEditing((prev) => ({ ...prev, psk: e.target.value }))}
+                />
               </div>
               <div className="md:col-span-2 flex justify-end gap-2">
                 <button
@@ -500,10 +591,20 @@ export function IpsecTunnels() {
                         type="button"
                         onClick={() => {
                           const tunnelKey = tunnel.id || tunnel.name;
+                          const localSubnetsStr = (tunnel.localSubnets || tunnel.local_subnets || []).join(', ');
+                          const remoteSubnetsStr = (tunnel.remoteSubnets || tunnel.remote_subnets || []).join(', ');
                           setEditing({
                             tunnelKey,
                             groupId: group.id,
                             name: tunnel.name,
+                            localGateway: tunnel.localGateway || tunnel.local_gateway || '',
+                            remoteGateway: tunnel.remoteGateway || tunnel.remote_gateway || '',
+                            localSubnets: localSubnetsStr,
+                            remoteSubnets: remoteSubnetsStr,
+                            localId: tunnel.localId || tunnel.local_id || '',
+                            remoteId: tunnel.remoteId || tunnel.remote_id || '',
+                            psk: '',
+                            restartAfterSave: false,
                           });
                         }}
                         className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
