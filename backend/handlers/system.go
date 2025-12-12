@@ -459,11 +459,12 @@ func (h *SystemHandler) RestartIPsec(w http.ResponseWriter, r *http.Request) {
 // DeployBackend executes a deployment helper script responsible for
 // building and deploying the backend service.
 func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
-	cmd := exec.Command("systemctl", "start", "chogo-deployer.service")
-	if err := cmd.Run(); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Trigger deployment in the background so this request can
+	// complete before systemd restarts the backend service.
+	go func() {
+		cmd := exec.Command("systemctl", "start", "chogo-deployer.service")
+		_ = cmd.Run()
+	}()
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
