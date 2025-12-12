@@ -95,7 +95,7 @@ export function IpsecTunnels() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-gray-500 dark:text-gray-400 hidden sm:inline">
-            Grouped by service: Masco Finance / Chogo Credit (UAT & LIVE)
+            Grouped by environment: UAT and LIVE tunnels only
           </span>
           <button
             type="button"

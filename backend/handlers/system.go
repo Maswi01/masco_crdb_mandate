@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os/exec"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -58,55 +59,6 @@ type IPsecTunnelGroup struct {
 	ID      string        `json:"id"`
 	Name    string        `json:"name"`
 	Tunnels []IPsecTunnel `json:"tunnels"`
-}
-
-// ipsecTunnelConfig is a static description of the tunnels we expect.
-// Dynamic status fields are filled in from `ipsec status` output.
-var ipsecTunnelConfig = []IPsecTunnelGroup{
-	{
-		ID:   "masco-uat",
-		Name: "Masco Finance UAT",
-		Tunnels: []IPsecTunnel{
-			{
-				ID:            "crdb-masco-uat",
-				Name:          "CRDB-Masco-UAT",
-				Service:       "Masco Finance UAT",
-				LocalGateway:  "102.xxx.xxx.xxx",
-				RemoteGateway: "196.xxx.xxx.xxx",
-				LocalSubnets:  []string{"10.10.10.0/24"},
-				RemoteSubnets: []string{"172.16.10.0/24"},
-				IkeVersion:    "IKEv2",
-				Encryption:    "AES256-SHA256-DH14 / AES256-SHA256-PFS14",
-			},
-		},
-	},
-	{
-		ID:      "masco-live",
-		Name:    "Masco Finance LIVE",
-		Tunnels: []IPsecTunnel{},
-	},
-	{
-		ID:      "chogo-uat",
-		Name:    "Chogo Credit UAT",
-		Tunnels: []IPsecTunnel{},
-	},
-	{
-		ID:   "chogo-live",
-		Name: "Chogo Credit LIVE",
-		Tunnels: []IPsecTunnel{
-			{
-				ID:            "crdb-chogo-live",
-				Name:          "CRDB-Chogo-Live",
-				Service:       "Chogo Credit LIVE",
-				LocalGateway:  "102.xxx.xxx.xxx",
-				RemoteGateway: "196.xxx.xxx.xxx",
-				LocalSubnets:  []string{"10.20.20.0/24"},
-				RemoteSubnets: []string{"172.16.20.0/24"},
-				IkeVersion:    "IKEv2",
-				Encryption:    "AES256-SHA256-DH14 / AES256-SHA256-PFS14",
-			},
-		},
-	},
 }
 
 // Status returns basic information about the running backend instance.
@@ -177,33 +129,122 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	groups := make([]IPsecTunnelGroup, len(ipsecTunnelConfig))
-	for gi, g := range ipsecTunnelConfig {
-		groups[gi].ID = g.ID
-		groups[gi].Name = g.Name
-		groups[gi].Tunnels = make([]IPsecTunnel, len(g.Tunnels))
-		for ti, t := range g.Tunnels {
-			// copy static fields
-			groups[gi].Tunnels[ti] = t
+	// Dynamically derive tunnels from the actual `ipsec status` output
+	// instead of relying on any hard-coded Masco/Chogo configuration.
+	tunnels := parseIPsecStatus(out)
 
-			// naive health detection: if the tunnel name appears in the
-			// `ipsec status` output, consider Phase1/Phase2 UP, otherwise
-			// mark them DOWN. This can be refined later with more detailed
-			// parsing tailored to the strongSwan output format.
-			if strings.Contains(out, t.Name) {
-				groups[gi].Tunnels[ti].Phase1Status = "UP"
-				groups[gi].Tunnels[ti].Phase2Status = "UP"
-				groups[gi].Tunnels[ti].Health = "green"
-			} else {
-				groups[gi].Tunnels[ti].Phase1Status = "DOWN"
-				groups[gi].Tunnels[ti].Phase2Status = "DOWN"
-				groups[gi].Tunnels[ti].Health = "red"
-			}
+	// Group by environment so the UI can present simple UAT/LIVE options.
+	var uatTunnels, liveTunnels []IPsecTunnel
+	for _, t := range tunnels {
+		nameLower := strings.ToLower(t.Name)
+		if strings.Contains(nameLower, "uat") || strings.Contains(nameLower, "test") {
+			uatTunnels = append(uatTunnels, t)
+		} else if strings.Contains(nameLower, "live") || strings.Contains(nameLower, "prod") {
+			liveTunnels = append(liveTunnels, t)
+		} else {
+			// Default anything unknown to LIVE so there are only two groups
+			liveTunnels = append(liveTunnels, t)
 		}
+	}
+
+	groups := []IPsecTunnelGroup{
+		{ID: "uat", Name: "UAT Tunnels", Tunnels: uatTunnels},
+		{ID: "live", Name: "LIVE Tunnels", Tunnels: liveTunnels},
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(groups)
+}
+
+// parseIPsecStatus makes a best-effort attempt to discover existing
+// tunnels from `ipsec status` output. It only reports tunnels that the
+// backend can actually see, so there are no fake Masco/Chogo entries.
+func parseIPsecStatus(out string) []IPsecTunnel {
+	lines := strings.Split(out, "\n")
+	byName := make(map[string]*IPsecTunnel)
+
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+
+		// IKE_SA lines typically look like:
+		//   conn-name[1]: ESTABLISHED 3 minutes ago, 10.0.0.1...10.0.0.2
+		if idx := strings.Index(line, "["); idx > 0 && strings.Contains(line, "ESTABLISHED") {
+			name := strings.TrimSpace(line[:idx])
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			t.Phase1Status = "UP"
+			t.Health = "green"
+
+			// Try to capture a human-readable uptime from the
+			// "ESTABLISHED ..." segment.
+			if estIdx := strings.Index(line, "ESTABLISHED"); estIdx >= 0 {
+				rest := strings.TrimSpace(line[estIdx+len("ESTABLISHED"):])
+				if comma := strings.Index(rest, ","); comma > 0 {
+					t.Uptime = strings.TrimSpace(rest[:comma])
+				}
+			}
+			continue
+		}
+
+		// CHILD_SA lines often look like:
+		//   conn-name{1}:  INSTALLED, TUNNEL, ESP SPIs: ... bytes_i 123B, bytes_o 456B
+		if idx := strings.Index(line, "{"); idx > 0 {
+			name := strings.TrimSpace(line[:idx])
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+
+			if strings.Contains(line, "INSTALLED") {
+				t.Phase2Status = "UP"
+				if t.Health == "" {
+					t.Health = "green"
+				}
+			}
+
+			// Best-effort bytes parsing; if not present we leave them empty
+			// and the UI will fall back to showing 0B.
+			if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
+				rest := line[bytesIdx+len("bytes_i "):]
+				if space := strings.Index(rest, ","); space > 0 {
+					t.BytesIn = strings.TrimSpace(rest[:space])
+				}
+				if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
+					outRest := rest[outIdx+len("bytes_o "):]
+					if space2 := strings.Index(outRest, ","); space2 > 0 {
+						t.BytesOut = strings.TrimSpace(outRest[:space2])
+					} else {
+						t.BytesOut = strings.TrimSpace(outRest)
+					}
+				}
+			}
+		}
+	}
+
+	// Finalize defaults and flatten map into a slice.
+	res := make([]IPsecTunnel, 0, len(byName))
+	for _, t := range byName {
+		if t.Phase1Status == "" {
+			t.Phase1Status = "UNKNOWN"
+		}
+		if t.Phase2Status == "" {
+			t.Phase2Status = "UNKNOWN"
+		}
+		if t.Health == "" {
+			t.Health = "yellow"
+		}
+		res = append(res, *t)
+	}
+
+	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
+	return res
 }
 
 // RestartBackend attempts to restart the backend service using systemctl.
