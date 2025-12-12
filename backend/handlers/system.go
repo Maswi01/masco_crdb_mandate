@@ -45,6 +45,8 @@ type IPsecTunnel struct {
 	RemoteGateway string   `json:"remote_gateway"`
 	LocalSubnets  []string `json:"local_subnets"`
 	RemoteSubnets []string `json:"remote_subnets"`
+	LocalID       string   `json:"local_id"`
+	RemoteID      string   `json:"remote_id"`
 	IkeVersion    string   `json:"ike_version"`
 	Phase1Status  string   `json:"phase1_status"`
 	Phase2Status  string   `json:"phase2_status"`
@@ -54,6 +56,7 @@ type IPsecTunnel struct {
 	LastEstablish string   `json:"last_established"`
 	Uptime        string   `json:"uptime"`
 	Health        string   `json:"health"`
+	PskPresent    bool     `json:"psk_present"`
 }
 
 // IPsecTunnelGroup groups tunnels by business service (e.g. Masco UAT).
@@ -131,9 +134,11 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Start with static configuration from ipsec.conf so that even
-	// configured-but-down tunnels are visible in the UI.
+	// Start with static configuration from ipsec.conf and ipsec.secrets so
+	// that even configured-but-down tunnels and their PSK presence are
+	// visible in the UI.
 	confTunnels := parseIPsecConf()
+	enrichWithSecrets(confTunnels)
 
 	// Dynamically enrich tunnels from the actual `ipsec status` output
 	// instead of relying on any hard-coded Masco/Chogo configuration.
@@ -271,13 +276,26 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 	var current *IPsecTunnel
 
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+		// Strip comments and trim.
+		line := scanner.Text()
+		if idx := strings.IndexAny(line, "#;"); idx >= 0 {
+			line = line[:idx]
+		}
+		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") || strings.HasPrefix(line, ";") {
 			continue
 		}
 
 		if strings.HasPrefix(line, "conn ") {
-			name := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
+			namePart := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
+			// Only the first token after "conn" is the connection name;
+			// the rest may contain inline options like keyexchange=ikev2.
+			nameFields := strings.Fields(namePart)
+			if len(nameFields) == 0 {
+				current = nil
+				continue
+			}
+			name := nameFields[0]
 			if name == "" || name == "%default" {
 				current = nil
 				continue
@@ -292,15 +310,19 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 			continue
 		}
 
-		// key = value style options inside a conn block
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
+		// key=value or "key = value" style options inside a conn block
+		var key, val string
+		if eq := strings.Index(line, "="); eq >= 0 {
+			key = strings.TrimSpace(line[:eq])
+			val = strings.TrimSpace(line[eq+1:])
+		} else {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			key = fields[0]
+			val = strings.TrimSpace(strings.Join(fields[1:], " "))
 		}
-		key := fields[0]
-		val := strings.TrimSpace(strings.TrimPrefix(line, key))
-		val = strings.TrimSpace(strings.TrimPrefix(val, "="))
-		val = strings.TrimSpace(val)
 
 		switch key {
 		case "left":
@@ -319,6 +341,10 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 				parts[i] = strings.TrimSpace(p)
 			}
 			current.RemoteSubnets = parts
+		case "leftid":
+			current.LocalID = val
+		case "rightid":
+			current.RemoteID = val
 		case "ike":
 			current.IkeVersion = val
 		case "esp":
@@ -331,6 +357,72 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 	}
 
 	return byName
+}
+
+// enrichWithSecrets inspects /etc/ipsec.secrets and marks tunnels
+// which appear to have a PSK configured, based on their leftid/rightid.
+func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
+	if tunnels == nil {
+		return
+	}
+
+	f, err := os.Open("/etc/ipsec.secrets")
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if idx := strings.IndexAny(line, "#;"); idx >= 0 {
+			line = line[:idx]
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// Only consider PSK lines.
+		lower := strings.ToLower(line)
+		if !strings.Contains(lower, "psk") {
+			continue
+		}
+
+		// A typical line looks like:
+		//  leftid rightid : PSK "secret"
+		// We only care about the ID tokens before the colon.
+		beforeColon := line
+		if c := strings.Index(line, ":"); c >= 0 {
+			beforeColon = line[:c]
+		}
+		ids := strings.Fields(beforeColon)
+		if len(ids) < 1 {
+			continue
+		}
+
+		for _, t := range tunnels {
+			if t.LocalID == "" && t.RemoteID == "" {
+				continue
+			}
+			// Rough match: if both IDs appear anywhere in the token list,
+			// assume this PSK belongs to the tunnel.
+			foundLocal := false
+			foundRemote := false
+			for _, id := range ids {
+				if t.LocalID != "" && strings.Contains(id, t.LocalID) {
+					foundLocal = true
+				}
+				if t.RemoteID != "" && strings.Contains(id, t.RemoteID) {
+					foundRemote = true
+				}
+			}
+			if foundLocal && foundRemote {
+				t.PskPresent = true
+			}
+		}
+	}
 }
 
 // RestartBackend attempts to restart the backend service using systemctl.

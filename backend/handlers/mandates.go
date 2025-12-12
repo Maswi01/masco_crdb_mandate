@@ -36,6 +36,10 @@ type crdbCallLog struct {
 	Checksum    string    `json:"checksum"`
 	RequestBody string    `json:"request_body"`
 	Curl        string    `json:"curl"`
+	HTTPStatus  int       `json:"http_status"`
+	CRDBCode    int       `json:"crdb_code"`
+	CRDBMessage string    `json:"crdb_message"`
+	RawResponse string    `json:"raw_response"`
 }
 
 var (
@@ -348,19 +352,20 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	// Use full endpoint from configuration (pre-bbank mandate URL)
 	url := cfg.SimbankingEP
 	// Build a curl example for troubleshooting with CRDB team and surface it
-	// via the admin UI as well as standard logs.
+	// via the admin UI as well as standard logs. Response details are filled
+	// in after the HTTP call completes.
 	curlExample := fmt.Sprintf(
 		"curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'Channel: IB' -H 'RequestId: %s' -d '%s'",
 		url, requestID, string(buf),
 	)
 	log.Printf("CreateMandate: CURL example: %s", curlExample)
-	appendCrdbCallLog(crdbCallLog{
+	logEntry := crdbCallLog{
 		Time:        time.Now(),
 		URL:         url,
 		Checksum:    checksum,
 		RequestBody: string(buf),
 		Curl:        curlExample,
-	})
+	}
 
 	httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
@@ -384,6 +389,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		// CRDB network failure – do not persist the mandate; bubble error to caller.
 		log.Printf("CreateMandate: CRDB call failed: %v", err)
+		logEntry.HTTPStatus = 0
+		logEntry.CRDBCode = 0
+		logEntry.CRDBMessage = err.Error()
+		appendCrdbCallLog(logEntry)
 		http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
 		return
 	}
@@ -404,6 +413,13 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	log.Printf("CreateMandate: CRDB response status=%d payload=%+v", resp.StatusCode, crdbResp)
+	logEntry.HTTPStatus = resp.StatusCode
+	logEntry.CRDBCode = crdbResp.StatusCode
+	logEntry.CRDBMessage = crdbResp.Message
+	if b, err := json.Marshal(crdbResp); err == nil {
+		logEntry.RawResponse = string(b)
+	}
+	appendCrdbCallLog(logEntry)
 
 	// Only treat as success when CRDB explicitly accepts the mandate.
 	if !(resp.StatusCode == http.StatusOK && crdbResp.StatusCode == 200 && crdbResp.Data != nil) {

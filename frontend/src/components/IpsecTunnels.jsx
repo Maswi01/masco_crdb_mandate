@@ -15,8 +15,6 @@ export function IpsecTunnels() {
   const [tunnelGroups, setTunnelGroups] = useState([]);
   const [backendStatus, setBackendStatus] = useState({ output: '', error: '' });
   const [loading, setLoading] = useState(false);
-  const [settings, setSettings] = useState({});
-  const [settingsError, setSettingsError] = useState('');
 
   const [showNewTunnel, setShowNewTunnel] = useState(false);
   const [newTunnel, setNewTunnel] = useState({
@@ -38,10 +36,9 @@ export function IpsecTunnels() {
     const load = async () => {
       try {
         setLoading(true);
-        const [tunnels, raw, settingsRes] = await Promise.all([
+        const [tunnels, raw] = await Promise.all([
           fetchIpsecTunnels().catch((err) => ({ error: err.message })),
           fetchIpsecStatus().catch((err) => ({ error: err.message })),
-          fetch(`${API_BASE_URL}/api/settings`).catch((err) => ({ error: err.message })),
         ]);
 
         if (Array.isArray(tunnels) && !tunnels.error) {
@@ -52,18 +49,6 @@ export function IpsecTunnels() {
           setBackendStatus({ output: raw.output || raw.Output || '', error: '' });
         } else if (raw && raw.error) {
           setBackendStatus({ output: '', error: raw.error });
-        }
-
-        if (settingsRes && !settingsRes.error) {
-          const json = await settingsRes.json();
-          const map = {};
-          json.forEach((s) => {
-            map[s.key] = s.value;
-          });
-          setSettings(map);
-          setSettingsError('');
-        } else if (settingsRes && settingsRes.error) {
-          setSettingsError(settingsRes.error);
         }
       } catch (err) {
         setBackendStatus({ output: '', error: err.message || 'Unable to load ipsec status.' });
@@ -327,23 +312,20 @@ export function IpsecTunnels() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] text-gray-700 dark:text-gray-300">
                     <div>
                       <p className="font-semibold text-gray-800 dark:text-gray-100 mb-0.5">Config & Secrets</p>
-                      {settingsError && (
-                        <p className="text-[11px] text-red-500">{settingsError}</p>
-                      )}
-                      {!settingsError && (
-                        <>
-                          <p>Local ID: {settings.IPSEC_LOCAL_ID || 'not set'}</p>
-                          <p>Remote Gateway (setting): {settings.IPSEC_REMOTE_GATEWAY || 'not set'}</p>
-                        </>
-                      )}
+                      <p>
+                        Local ID: {tunnel.localId || tunnel.local_id || 'unknown'}
+                      </p>
+                      <p>
+                        Remote Gateway (setting): {tunnel.remoteGateway || tunnel.remote_gateway || 'unknown'}
+                      </p>
                     </div>
                     <div>
-                      {!settingsError && (
-                        <p>
-                          <span className="font-semibold">PSK:</span>{' '}
-                          {settings.IPSEC_PSK ? '•••••••• (configured)' : 'not set'}
-                        </p>
-                      )}
+                      <p>
+                        <span className="font-semibold">PSK:</span>{' '}
+                        {tunnel.pskPresent || tunnel.psk_present
+                          ? '•••••••• (configured)'
+                          : 'not set'}
+                      </p>
                     </div>
                   </div>
 

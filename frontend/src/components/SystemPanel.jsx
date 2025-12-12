@@ -13,10 +13,6 @@ export function SystemPanel() {
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [showDeveloper, setShowDeveloper] = useState(false);
 
-  const [ipsecRemote, setIpsecRemote] = useState('');
-  const [ipsecLocalId, setIpsecLocalId] = useState('');
-  const [ipsecPsk, setIpsecPsk] = useState('');
-
   const [systemStatus, setSystemStatus] = useState(null);
   const [systemLoading, setSystemLoading] = useState(false);
   const [systemError, setSystemError] = useState('');
@@ -49,9 +45,6 @@ export function SystemPanel() {
         setPartnerId(map.CRDB_PARTNER_ID || '');
         setHashingSalt(map.CRDB_HASHING_SALT || '');
         setSimbankingEp(map.SIMBANKING_EP || '');
-        setIpsecRemote(map.IPSEC_REMOTE_GATEWAY || '');
-        setIpsecLocalId(map.IPSEC_LOCAL_ID || '');
-        setIpsecPsk(map.IPSEC_PSK || '');
       } catch (err) {
         // Silent for now; user can still edit manually
       } finally {
@@ -144,9 +137,6 @@ export function SystemPanel() {
           { key: 'CRDB_PARTNER_ID', value: partnerId },
           { key: 'CRDB_HASHING_SALT', value: hashingSalt },
           { key: 'SIMBANKING_EP', value: simbankingEp },
-          { key: 'IPSEC_REMOTE_GATEWAY', value: ipsecRemote },
-          { key: 'IPSEC_LOCAL_ID', value: ipsecLocalId },
-          { key: 'IPSEC_PSK', value: ipsecPsk },
         ]),
       });
 
@@ -380,8 +370,8 @@ export function SystemPanel() {
           Recent CRDB Direct Debit Requests
         </h2>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          Most recent outbound requests to the CRDB Simbanking mandate API, rendered as ready-to-run
-          <code className="font-mono ml-1">curl</code> commands.
+          Most recent outbound requests to the CRDB Simbanking mandate API, with both
+          ready-to-run <code className="font-mono ml-1">curl</code> commands and their responses.
         </p>
         {crdbLoading && (
           <p className="text-xs text-gray-500 dark:text-gray-400">Loading recent CRDB calls...</p>
@@ -410,9 +400,24 @@ export function SystemPanel() {
                 <div className="text-[11px] text-gray-600 dark:text-gray-300">
                   <span className="font-semibold">Checksum:</span> {entry.checksum}
                 </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-2">
+                  <span>
+                    <span className="font-semibold">HTTP:</span>{' '}
+                    {entry.http_status ?? 0}
+                  </span>
+                  <span>
+                    <span className="font-semibold">CRDB:</span>{' '}
+                    {entry.crdb_code ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
+                  </span>
+                </div>
                 <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
                   {entry.curl}
                 </pre>
+                {entry.raw_response && (
+                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2">
+                    {entry.raw_response}
+                  </pre>
+                )}
               </article>
             ))}
           </div>
@@ -423,11 +428,11 @@ export function SystemPanel() {
       <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
         <div className="flex items-center gap-2 mb-2">
           <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
-          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Developer / Secrets</h2>
+          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Developer / CRDB Secrets</h2>
         </div>
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            Configure CRDB and IPsec integration values used when sending direct debit mandates and establishing tunnels.
+            Configure CRDB integration values used when sending direct debit mandates.
           </p>
           <button
             type="button"
@@ -489,59 +494,6 @@ export function SystemPanel() {
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
                 placeholder="http://172.17.158.252:3030"
               />
-            </div>
-            <div className="pt-2 border-t border-gray-200 dark:border-gray-700 mt-4">
-              <p className="text-xs font-semibold text-gray-800 dark:text-gray-100 mb-2">IPsec Tunnel Secrets</p>
-              <div className="space-y-3">
-                <div>
-                  <label
-                    htmlFor="ipsec_remote"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-                  >
-                    Remote Gateway (IPSEC_REMOTE_GATEWAY)
-                  </label>
-                  <input
-                    id="ipsec_remote"
-                    name="ipsec_remote"
-                    type="text"
-                    value={ipsecRemote}
-                    onChange={(e) => setIpsecRemote(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="ipsec_local_id"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-                  >
-                    Local ID (IPSEC_LOCAL_ID)
-                  </label>
-                  <input
-                    id="ipsec_local_id"
-                    name="ipsec_local_id"
-                    type="text"
-                    value={ipsecLocalId}
-                    onChange={(e) => setIpsecLocalId(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="ipsec_psk"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-                  >
-                    Pre-shared Key (IPSEC_PSK)
-                  </label>
-                  <input
-                    id="ipsec_psk"
-                    name="ipsec_psk"
-                    type="password"
-                    value={ipsecPsk}
-                    onChange={(e) => setIpsecPsk(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                  />
-                </div>
-              </div>
             </div>
             <button
               type="submit"
