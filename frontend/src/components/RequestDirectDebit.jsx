@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 
 export function RequestDirectDebit() {
   const { user } = useApp();
-  const [step, setStep] = useState('select');
+  const [step, setStep] = useState('select'); // 'select' | 'form' | 'review'
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [customers, setCustomers] = useState([]);
@@ -88,6 +88,29 @@ export function RequestDirectDebit() {
     }
 
     setFormData({ ...formData, [name]: value });
+  };
+
+  const handleNext = () => {
+    if (!selectedCustomer) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'No customer selected',
+        text: 'Please select a customer first.',
+      });
+      return;
+    }
+
+    const { totalAmount, installmentAmount, startDate, endDate, frequency, frequencyType } = formData;
+    if (!totalAmount || !installmentAmount || !startDate || !endDate || !frequency || !frequencyType) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Missing fields',
+        text: 'Please fill in all required fields.',
+      });
+      return;
+    }
+
+    setStep('review');
   };
 
   const handleSubmit = async () => {
@@ -239,6 +262,80 @@ export function RequestDirectDebit() {
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'review') {
+    return (
+      <div className="max-w-3xl">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 space-y-6">
+          <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-100">Review Direct Debit Request</h1>
+          {selectedCustomer && (
+            <div className="p-4 rounded-lg bg-teal-50 dark:bg-teal-900 text-sm text-gray-800 dark:text-gray-100 flex items-center gap-4">
+              <User className="w-5 h-5 text-teal-700" />
+              <div>
+                <p className="font-semibold">
+                  {(selectedCustomer.firstName || selectedCustomer.first_name) || ''} {selectedCustomer.surname}
+                </p>
+                <p>
+                  Check Number: {selectedCustomer.checkNumber || selectedCustomer.check_number}
+                </p>
+                <p>
+                  Branch: {selectedCustomer.branchName || selectedCustomer.branch_name}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <p className="text-sm text-gray-700 dark:text-gray-300">
+            Please review all details carefully before submitting this mandate to CRDB.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-800 dark:text-gray-100">
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Account Number</div>
+              <div className="font-medium">{formData.accountNumber}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Phone Number</div>
+              <div className="font-medium">{formData.phoneNumber}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Total Amount</div>
+              <div className="font-medium">{formData.totalAmount}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Installment Amount</div>
+              <div className="font-medium">{formData.installmentAmount}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Start Date</div>
+              <div className="font-medium">{formData.startDate}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">End Date</div>
+              <div className="font-medium">{formData.endDate}</div>
+            </div>
+            <div>
+              <div className="text-gray-500 text-xs mb-1">Frequency</div>
+              <div className="font-medium">{formData.frequency} {formData.frequencyType.toUpperCase()}</div>
+            </div>
+            <div className="md:col-span-2">
+              <div className="text-gray-500 text-xs mb-1">Bill Details</div>
+              <div className="font-medium break-words">{formData.billDetails}</div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4">
+            <button onClick={() => setStep('form')} className="bg-gray-500 text-white py-3 px-6 rounded-lg">
+              Back
+            </button>
+            <button onClick={handleSubmit} className="bg-teal-600 text-white py-3 px-6 rounded-lg">
+              Submit
+            </button>
           </div>
         </div>
       </div>
@@ -400,8 +497,8 @@ export function RequestDirectDebit() {
           <button onClick={() => setStep('select')} className="bg-gray-500 text-white py-3 px-6 rounded-lg">
             Back
           </button>
-          <button onClick={handleSubmit} className="bg-teal-600 text-white py-3 px-6 rounded-lg">
-            Submit
+          <button onClick={handleNext} className="bg-teal-600 text-white py-3 px-6 rounded-lg">
+            Next
           </button>
         </div>
       </div>
