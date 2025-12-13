@@ -75,7 +75,7 @@ type crdbConfig struct {
 	AuthToken    string
 }
 
-func loadCRDBConfig() crdbConfig {
+func loadCRDBConfig(db *sql.DB) crdbConfig {
 	// We read directly from env here to keep the handler package decoupled
 	// from the main Config type; values are also set with sane defaults in config.go.
 	getEnv := func(key, fallback string) string {
@@ -85,12 +85,46 @@ func loadCRDBConfig() crdbConfig {
 		return fallback
 	}
 
-	return crdbConfig{
+	cfg := crdbConfig{
 		PartnerID:    getEnv("CRDB_PARTNER_ID", "fcc19daa-68c9-482e-86cd-a5f1d64cb8d2"),
 		HashingSalt:  getEnv("CRDB_HASHING_SALT", "kdaz9/m4nSLNUGoFLc5SPSKG/n63wMBTo9Ws3kvbXELm/D0gbAhJpeyQfvhp+Kv7i78TFg6BvOV+64LYax2JSCJcO5ySF1bLSraJUvYbgmUIMKIzP4TBIJQxzPULIHAylLbLMA=="),
 		SimbankingEP: getEnv("SIMBANKING_EP", "https://pre-bbank.co.tz/common/direct-debit/1.0.0/mandate"),
 		AuthToken:    getEnv("CRDB_AUTH_TOKEN", ""),
 	}
+
+	// If a DB handle is available, allow Developer Settings to override
+	// the environment/default values. This lets admins change CRDB
+	// integration at runtime from the System Panel while keeping env vars
+	// as a safe fallback.
+	if db != nil {
+		const q = `SELECT setting_value FROM settings WHERE setting_key = ?`
+
+		lookup := func(key string) (string, bool) {
+			var v string
+			if err := db.QueryRow(q, key).Scan(&v); err != nil {
+				if err != sql.ErrNoRows {
+					log.Printf("loadCRDBConfig: failed to read setting %s: %v", key, err)
+				}
+				return "", false
+			}
+			if v == "" {
+				return "", false
+			}
+			return v, true
+		}
+
+		if v, ok := lookup("crdb_partner_id"); ok {
+			cfg.PartnerID = v
+		}
+		if v, ok := lookup("crdb_hashing_salt"); ok {
+			cfg.HashingSalt = v
+		}
+		if v, ok := lookup("simbanking_ep"); ok {
+			cfg.SimbankingEP = v
+		}
+	}
+
+	return cfg
 }
 
 // generateChecksum implements the CRDB spec:
@@ -297,7 +331,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Generate RequestId for CRDB
 	requestID := uuid.New().String()
-	cfg := loadCRDBConfig()
+	cfg := loadCRDBConfig(h.DB)
 	checksum := generateChecksum(requestID, req.DebitAccount, cfg.PartnerID, cfg.HashingSalt)
 
 	// For now we don't have the authenticated user id in this handler,
