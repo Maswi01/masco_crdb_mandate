@@ -52,70 +52,72 @@
     <p id="login_status" style="font-size:12px;color:#6b7280;margin-top:8px;">Not logged in.</p>
   </div>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h2 style="margin:0;font-size:16px;">Mandates by Status</h2>
-      <button class="secondary" onclick="loadMandates()">Refresh</button>
+  <div id="simulator_content" style="display:none;">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;font-size:16px;">Mandates by Status</h2>
+        <button class="secondary" onclick="loadMandates()">Refresh</button>
+      </div>
+
+      <h3 style="font-size:14px;margin:8px 0 4px;">Waiting Approval</h3>
+      <table style="margin-bottom:8px;">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Reference</th>
+            <th>Phone</th>
+            <th>Account</th>
+            <th>Total Amount</th>
+            <th>Received At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="mandates-waiting">
+          <tr><td colspan="7" style="text-align:center;font-size:12px;color:#6b7280;">None in Waiting Approval.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-size:14px;margin:12px 0 4px;">Active (for Payment Status)</h3>
+      <table style="margin-bottom:8px;">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Reference</th>
+            <th>Phone</th>
+            <th>Account</th>
+            <th>Total Amount</th>
+            <th>Received At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="mandates-active">
+          <tr><td colspan="7" style="text-align:center;font-size:12px;color:#6b7280;">No Active mandates yet. Approve one above.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-size:14px;margin:12px 0 4px;">Closed (Cancelled / Rejected / Fully Paid)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Reference</th>
+            <th>Status</th>
+            <th>Received At</th>
+          </tr>
+        </thead>
+        <tbody id="mandates-closed">
+          <tr><td colspan="4" style="text-align:center;font-size:12px;color:#6b7280;">None yet.</td></tr>
+        </tbody>
+      </table>
     </div>
 
-    <h3 style="font-size:14px;margin:8px 0 4px;">Waiting Approval</h3>
-    <table style="margin-bottom:8px;">
-      <thead>
-        <tr>
-          <th>Request ID</th>
-          <th>Reference</th>
-          <th>Phone</th>
-          <th>Account</th>
-          <th>Total Amount</th>
-          <th>Received At</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="mandates-waiting">
-        <tr><td colspan="7" style="text-align:center;font-size:12px;color:#6b7280;">None in Waiting Approval.</td></tr>
-      </tbody>
-    </table>
-
-    <h3 style="font-size:14px;margin:12px 0 4px;">Active (for Payment Status)</h3>
-    <table style="margin-bottom:8px;">
-      <thead>
-        <tr>
-          <th>Request ID</th>
-          <th>Reference</th>
-          <th>Phone</th>
-          <th>Account</th>
-          <th>Total Amount</th>
-          <th>Received At</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="mandates-active">
-        <tr><td colspan="7" style="text-align:center;font-size:12px;color:#6b7280;">No Active mandates yet. Approve one above.</td></tr>
-      </tbody>
-    </table>
-
-    <h3 style="font-size:14px;margin:12px 0 4px;">Closed (Cancelled / Rejected / Fully Paid)</h3>
-    <table>
-      <thead>
-        <tr>
-          <th>Request ID</th>
-          <th>Reference</th>
-          <th>Status</th>
-          <th>Received At</th>
-        </tr>
-      </thead>
-      <tbody id="mandates-closed">
-        <tr><td colspan="4" style="text-align:center;font-size:12px;color:#6b7280;">None yet.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="card">
-    <h2 style="margin-top:0;font-size:16px;">Last Callback Response</h2>
-    <p style="font-size:12px;color:#4b5563;">Click buttons in the table above (Approve, Reject, Cancel, Payment) to send callbacks. The raw backend response will appear here.</p>
-    <div style="margin-top:8px;">
-      <label>Last Response</label>
-      <pre id="cb_response">(none)</pre>
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Last Callback Response</h2>
+      <p style="font-size:12px;color:#4b5563;">Click buttons in the table above (Approve, Reject, Cancel, Payment) to send callbacks. The raw backend response will appear here.</p>
+      <div style="margin-top:8px;">
+        <label>Last Response</label>
+        <pre id="cb_response">(none)</pre>
+      </div>
     </div>
   </div>
 
@@ -136,6 +138,10 @@
       } else {
         statusEl.textContent = 'Not logged in.';
         statusEl.style.color = '#6b7280';
+      }
+      const contentEl = document.getElementById('simulator_content');
+      if (contentEl) {
+        contentEl.style.display = token ? '' : 'none';
       }
     }
 
