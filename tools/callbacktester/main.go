@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -10,8 +11,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // This mini-system runs as a small HTTP server that:
@@ -56,19 +61,31 @@ type serverState struct {
 	mu          sync.Mutex
 	mandates    []receivedMandate
 	nextRef     int
+
+	db        *sql.DB
+	jwtSecret []byte
 }
 
 func main() {
 	listen := flag.String("listen", ":9090", "Address to listen on, e.g. :9090")
-	backend := flag.String("backend", "http://localhost:8080", "Base URL of the main backend (no trailing slash)")
+	backend := flag.String("backend", "https://system.chogocredit.co.tz", "Base URL of the main backend (no trailing slash)")
 	flag.Parse()
+
+	cfg := LoadConfig()
+	db, err := OpenDB(cfg)
+	if err != nil {
+		log.Fatalf("failed to open DB: %v", err)
+	}
 
 	s := &serverState{
 		backendBase: *backend,
 		nextRef:     1000,
+		db:          db,
+		jwtSecret:   []byte(cfg.JWTSecret),
 	}
 
 	http.HandleFunc("/", s.handleIndex)
+	http.HandleFunc("/auth/login", s.handleLogin)
 	http.HandleFunc("/sim/mandate", s.handleSimMandate)
 	http.HandleFunc("/sim/state", s.handleState)
 	http.HandleFunc("/sim/callback", s.handleProxyCallback)
@@ -157,6 +174,9 @@ func (s *serverState) handleSimMandate(w http.ResponseWriter, r *http.Request) {
 
 // handleState returns the in-memory list of mandates received by the simulator.
 func (s *serverState) handleState(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w, r) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -170,6 +190,9 @@ func (s *serverState) handleState(w http.ResponseWriter, r *http.Request) {
 func (s *serverState) handleProxyCallback(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.requireAuth(w, r) {
 		return
 	}
 	defer r.Body.Close()
@@ -262,4 +285,113 @@ func (s *serverState) handleProxyCallback(w http.ResponseWriter, r *http.Request
 	if _, err := w.Write(respBody); err != nil {
 		log.Printf("sim/callback: write response error: %v", err)
 	}
+}
+
+// handleLogin authenticates against the same users table as the main system
+// and issues a short-lived JWT that can be used to call /sim/state and
+// /sim/callback. /sim/mandate remains unauthenticated so the main backend
+// can continue posting mandates.
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type loginResponse struct {
+	Token     string `json:"token"`
+	Email     string `json:"email"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+}
+
+func (s *serverState) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	defer r.Body.Close()
+
+	var req loginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	const qUser = `
+		SELECT u.id, u.first_name, u.last_name, u.email, u.password_hash
+		FROM users u
+		WHERE u.email = ? AND u.status = 'Active' AND u.deleted_at IS NULL
+		LIMIT 1;
+	`
+	var (
+		userID                     int
+		firstName, lastName, email string
+		passwordHash               string
+	)
+	err := s.db.QueryRow(qUser, req.Email).Scan(&userID, &firstName, &lastName, &email, &passwordHash)
+	if err == sql.ErrNoRows {
+		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		return
+	} else if err != nil {
+		log.Printf("login: query error: %v", err)
+		http.Error(w, "error fetching user", http.StatusInternalServerError)
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
+		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		return
+	}
+
+	claims := jwt.MapClaims{
+		"sub":   userID,
+		"email": email,
+		"exp":   time.Now().Add(8 * time.Hour).Unix(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString(s.jwtSecret)
+	if err != nil {
+		log.Printf("login: sign token error: %v", err)
+		http.Error(w, "error issuing token", http.StatusInternalServerError)
+		return
+	}
+
+	resp := loginResponse{
+		Token:     signed,
+		Email:     email,
+		FirstName: firstName,
+		LastName:  lastName,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// requireAuth validates a Bearer token issued by handleLogin (or the main
+// backend, as long as JWT_SECRET matches). It is used to guard admin-style
+// simulator endpoints like /sim/state and /sim/callback.
+func (s *serverState) requireAuth(w http.ResponseWriter, r *http.Request) bool {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, "missing or invalid authorization header", http.StatusUnauthorized)
+		return false
+	}
+
+	tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	if tokenString == "" {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return false
+	}
+
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return s.jwtSecret, nil
+	})
+	if err != nil || !token.Valid {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return false
+	}
+
+	return true
 }

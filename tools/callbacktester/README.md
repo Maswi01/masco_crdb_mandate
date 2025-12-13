@@ -10,7 +10,7 @@ It gives you two things:
 ## Requirements
 
 - Go 1.20+ installed on your machine.
-- Backend running locally (by default on `http://localhost:8080`).
+- Backend running (for example) at `https://system.chogocredit.co.tz`.
 
 ## 1. Run the mini-system server
 
@@ -20,15 +20,29 @@ From the repo root:
 cd tools/callbacktester
 go run . `
   -listen ":9090" `
-  -backend "http://localhost:8080"
+  -backend "https://system.chogocredit.co.tz"
 ```
 
 This starts an HTTP server at `http://localhost:9090` with:
 
 - `GET /` – HTML UI.
-- `POST /sim/mandate` – fake CRDB mandate endpoint.
-- `GET /sim/state` – JSON list of mandates received by the simulator.
-- `POST /sim/callback` – forwards a callback payload to `<backend>/api/crdb/callback`.
+- `POST /auth/login` – authenticate using the same users table as the main system.
+- `POST /sim/mandate` – fake CRDB mandate endpoint (no auth, used by backend).
+- `GET /sim/state` – JSON list of mandates received by the simulator (requires auth).
+- `POST /sim/callback` – forwards a callback payload to `<backend>/api/crdb/callback` (requires auth).
+
+### Database and auth
+
+The mini-system now connects directly to the same MySQL database as the main backend using the following environment variables (with the same defaults):
+
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_NAME`
+- `JWT_SECRET`
+
+When you log in from the mini-system UI, it checks the `users` table and verifies the bcrypt `password_hash` column in exactly the same way as the main backend, then issues a short-lived JWT signed with `JWT_SECRET`. This token is sent as a Bearer token for `/sim/state` and `/sim/callback`.
 
 ## 2. Route Create Mandate through this mini-system
 
