@@ -708,21 +708,30 @@ func updateIPsecSecrets(req IPsecTunnelUpdateRequest) error {
 	return os.WriteFile(path, []byte(strings.Join(out, "\n")), 0600)
 }
 
-// RestartBackend attempts to restart the backend service using systemctl.
-// This is intended to be called only from a trusted admin UI.
+// RestartBackend schedules a restart of the backend service using systemd-run.
+// This lets the HTTP handler return a response before systemd actually
+// restarts crdb-backend.service, avoiding Bad Gateway errors in frontends
+// such as nginx that proxy this request.
 func (h *SystemHandler) RestartBackend(w http.ResponseWriter, r *http.Request) {
-	// Restart the backend service in the background so this request
-	// can complete before systemd stops this process.
-	go func() {
-		cmd := exec.Command("systemctl", "restart", "crdb-backend.service")
-		_ = cmd.Run()
-	}()
+	out, err := runCommand(
+		"systemd-run",
+		"--on-active=5",
+		"--unit=crdb-backend-restart",
+		"systemctl", "restart", "crdb-backend.service",
+	)
+
+	resp := CommandStatusResponse{
+		Output: out,
+	}
+	if err != nil {
+		resp.OK = false
+		resp.Error = err.Error()
+	} else {
+		resp.OK = true
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
-		OK:     true,
-		Output: "Backend restart triggered",
-	})
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // RestartIPsec restarts the IPsec service (ipsec restart) so that
