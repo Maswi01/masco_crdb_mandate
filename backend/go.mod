@@ -1,4 +1,4 @@
-module chogo_crdb_backend
+module masco_crdb_backend
 
 go 1.24.0
 

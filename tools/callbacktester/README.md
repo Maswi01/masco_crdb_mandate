@@ -10,7 +10,7 @@ It gives you two things:
 ## Requirements
 
 - Go 1.20+ installed on your machine.
-- Backend running (for example) at `https://system.chogocredit.co.tz`.
+- Backend running (for example) at `https://mandate.mascofinance.co.tz`.
 
 ## 1. Run the mini-system server
 
@@ -20,10 +20,10 @@ From the repo root:
 cd tools/callbacktester
 go run . `
   -listen ":9090" `
-  -backend "https://system.chogocredit.co.tz"
+  -backend "https://mascofinance.co.tz"
 ```
 
-This starts an HTTP server at `http://localhost:9090` with:
+This starts an HTTP server at `http://localhost:8090` with:
 
 - `GET /` – HTML UI.
 - `POST /auth/login` – authenticate using the same users table as the main system.
