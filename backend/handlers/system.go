@@ -101,11 +101,11 @@ func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 }
 
 // ServiceStatus returns the output of the backend service status command.
-// By default, it calls `systemctl status masco-backend.service` on systems
+// By default, it calls `systemctl status crdb-backend.service` on systems
 // where systemd is available. On other systems, it will return an error
 // indicating that the command failed.
 func (h *SystemHandler) ServiceStatus(w http.ResponseWriter, r *http.Request) {
-	out, err := runCommand("systemctl", "status", "masco-backend.service")
+	out, err := runCommand("systemctl", "status", "crdb-backend.service")
 	resp := CommandStatusResponse{Output: out}
 	if err != nil {
 		resp.OK = false
@@ -714,7 +714,7 @@ func (h *SystemHandler) RestartBackend(w http.ResponseWriter, r *http.Request) {
 	// Restart the backend service in the background so this request
 	// can complete before systemd stops this process.
 	go func() {
-		cmd := exec.Command("systemctl", "restart", "masco-backend.service")
+		cmd := exec.Command("systemctl", "restart", "crdb-backend.service")
 		_ = cmd.Run()
 	}()
 
@@ -747,7 +747,7 @@ func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
 	// Trigger deployment in the background so this request can
 	// complete before systemd restarts the backend service.
 	go func() {
-		cmd := exec.Command("systemctl", "start", "masco-deployer.service")
+		cmd := exec.Command("deploy-backend-crdb")
 		_ = cmd.Run()
 	}()
 
@@ -761,7 +761,7 @@ func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
 // DeployFrontend executes a deployment helper script responsible for
 // building and deploying the frontend artifacts.
 func (h *SystemHandler) DeployFrontend(w http.ResponseWriter, r *http.Request) {
-	out, err := runCommand("/usr/local/bin/deploy-frontend")
+	out, err := runCommand("/usr/local/bin/deploy-frontend-crdb")
 	resp := CommandStatusResponse{Output: out}
 	if err != nil {
 		resp.OK = false
