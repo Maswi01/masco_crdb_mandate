@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"bytes"
-	"chogo_crdb_backend/models"
+	"masco_crdb_backend/models"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"

@@ -15,9 +15,9 @@ func LoadConfig() Config {
 	return Config{
 		DBUser:     getEnv("DB_USER", "maswi"),
 		DBPassword: getEnv("DB_PASSWORD", "Maswi6464"),
-		DBHost:     getEnv("DB_HOST", "db.chogocredit.co.tz"),
+		DBHost:     getEnv("DB_HOST", "db.mascocredit.co.tz"),
 		DBPort:     getEnv("DB_PORT", "3306"),
-		DBName:     getEnv("DB_NAME", "chogo_crdb"),
+		DBName:     getEnv("DB_NAME", "masco_crdb"),
 		JWTSecret:  getEnv("JWT_SECRET", "super-secret-change-me"),
 	}
 }

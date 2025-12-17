@@ -68,7 +68,7 @@ type serverState struct {
 
 func main() {
 	listen := flag.String("listen", ":9090", "Address to listen on, e.g. :9090")
-	backend := flag.String("backend", "https://system.chogocredit.co.tz", "Base URL of the main backend (no trailing slash)")
+	backend := flag.String("backend", "https://system.mascocredit.co.tz", "Base URL of the main backend (no trailing slash)")
 	flag.Parse()
 
 	cfg := LoadConfig()

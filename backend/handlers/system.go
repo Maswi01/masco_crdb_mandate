@@ -101,11 +101,11 @@ func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 }
 
 // ServiceStatus returns the output of the backend service status command.
-// By default, it calls `systemctl status chogo-backend.service` on systems
+// By default, it calls `systemctl status masco-backend.service` on systems
 // where systemd is available. On other systems, it will return an error
 // indicating that the command failed.
 func (h *SystemHandler) ServiceStatus(w http.ResponseWriter, r *http.Request) {
-	out, err := runCommand("systemctl", "status", "chogo-backend.service")
+	out, err := runCommand("systemctl", "status", "masco-backend.service")
 	resp := CommandStatusResponse{Output: out}
 	if err != nil {
 		resp.OK = false
@@ -156,7 +156,7 @@ func (h *SystemHandler) IPsecTunnels(w http.ResponseWriter, r *http.Request) {
 	enrichWithSecrets(confTunnels)
 
 	// Dynamically enrich tunnels from the actual `ipsec status` output
-	// instead of relying on any hard-coded Masco/Chogo configuration.
+	// instead of relying on any hard-coded Masco/masco configuration.
 	tunnels := parseIPsecStatus(out, confTunnels)
 
 	// Group by environment so the UI can present simple UAT/LIVE options.
@@ -257,7 +257,7 @@ func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request
 
 // parseIPsecStatus makes a best-effort attempt to discover existing
 // tunnels from `ipsec status` output. It only reports tunnels that the
-// backend can actually see, so there are no fake Masco/Chogo entries.
+// backend can actually see, so there are no fake Masco/masco entries.
 func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel {
 	lines := strings.Split(out, "\n")
 	if byName == nil {
@@ -714,7 +714,7 @@ func (h *SystemHandler) RestartBackend(w http.ResponseWriter, r *http.Request) {
 	// Restart the backend service in the background so this request
 	// can complete before systemd stops this process.
 	go func() {
-		cmd := exec.Command("systemctl", "restart", "chogo-backend.service")
+		cmd := exec.Command("systemctl", "restart", "masco-backend.service")
 		_ = cmd.Run()
 	}()
 
@@ -747,7 +747,7 @@ func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
 	// Trigger deployment in the background so this request can
 	// complete before systemd restarts the backend service.
 	go func() {
-		cmd := exec.Command("systemctl", "start", "chogo-deployer.service")
+		cmd := exec.Command("systemctl", "start", "masco-deployer.service")
 		_ = cmd.Run()
 	}()
 

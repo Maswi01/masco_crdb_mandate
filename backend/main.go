@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"chogo_crdb_backend/handlers"
+	"masco_crdb_backend/handlers"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"

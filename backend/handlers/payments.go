@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"chogo_crdb_backend/models"
+	"masco_crdb_backend/models"
 	"database/sql"
 	"encoding/json"
 	"net/http"
