@@ -747,7 +747,7 @@ func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
 	// Trigger deployment in the background so this request can
 	// complete before systemd restarts the backend service.
 	go func() {
-		cmd := exec.Command("deploy-backend-crdb")
+		cmd := exec.Command("/usr/local/bin/deploy-backend-crdb")
 		_ = cmd.Run()
 	}()
 
