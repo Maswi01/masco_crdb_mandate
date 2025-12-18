@@ -405,10 +405,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		authHeader = fmt.Sprintf(" -H 'Authorization: Bearer %s'", cfg.AuthToken)
 	}
 
-	curlExample := fmt.Sprintf(
-		"curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'Channel: IB' -H 'RequestId: %s'%s -d '%s'",
-		url, requestID, authHeader, string(buf),
-	)
+	       curlExample := fmt.Sprintf(
+		       "curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'AppId: INTERNET' -H 'AppVersion: 3.0.0' -H 'Channel: IB' -H 'RequestId: %s'%s -d '%s'",
+		       url, requestID, authHeader, string(buf),
+	       )
 	log.Printf("CreateMandate: CURL example: %s", curlExample)
 	if cfg.AuthToken != "" {
 		log.Printf("CreateMandate: Authorization header present (masked)=%s", maskToken(cfg.AuthToken))
