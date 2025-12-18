@@ -88,8 +88,8 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 	cfg := crdbConfig{
 		PartnerID:    getEnv("CRDB_PARTNER_ID", "fcc19daa-68c9-482e-86cd-a5f1d64cb8d2"),
 		HashingSalt:  getEnv("CRDB_HASHING_SALT", "kdaz9/m4nSLNUGoFLc5SPSKG/n63wMBTo9Ws3kvbXELm/D0gbAhJpeyQfvhp+Kv7i78TFg6BvOV+64LYax2JSCJcO5ySF1bLSraJUvYbgmUIMKIzP4TBIJQxzPULIHAylLbLMA=="),
-		SimbankingEP: getEnv("SIMBANKING_EP", "https://pre-bbank.co.tz/common/direct-debit/1.0.0/mandate"),
-		AuthToken:    getEnv("CRDB_AUTH_TOKEN", ""),
+		SimbankingEP: getEnv("SIMBANKING_EP", "https://prep-esb-wso2is.crdbbank.com.tz/simbanking/api/v1.0/direct-debit/mandate"),
+		AuthToken:    getEnv("CRDB_AUTH_TOKEN", "eyJ4NXQiOiJPVEZoWmpnNE9XVXhNalJtTXpobFlXTXdNV0UzWlRBNFpXRXlZakUxTnprd09EY3hObUUyWWpsbU4yRmhaakZsTWpnNFpXRTNPV1kxTkdZNVltVTJOUSIsImtpZCI6Ik9URmhaamc0T1dVeE1qUm1NemhsWVdNd01XRTNaVEE0WldFeVlqRTFOemt3T0RjeE5tRTJZamxtTjJGaFpqRmxNamc0WldFM09XWTFOR1k1WW1VMk5RX1JTMjU2IiwiYWxnIjoiUlMyNTYifQ.eyJzdWIiOiJjb21tb25fYXBwX3VzZXIiLCJhdXQiOiJBUFBMSUNBVElPTiIsImF1ZCI6IkNiaWUxSzlXVXdXNGNERUxZTzZwdmYyRkFPWWEiLCJiaW5kaW5nX3R5cGUiOiJyZXF1ZXN0IiwibmJmIjoxNzY0ODQ3NTMyLCJhenAiOiJDYmllMUs5V1V3VzRjREVMWU82cHZmMkZBT1lhIiwic2NvcGUiOiJFVDQ3MzEzMzMxNjMyMDMgY29tbW9uIiwiaXNzIjoiaHR0cHM6XC9cL3ByZXAtZXNiLXdzbzJpcy5jcmRiYmFuay5jby50elwvb2F1dGgyXC90b2tlbiIsImV4cCI6MTc2NDg1MTEzMiwiaWF0IjoxNzY0ODQ3NTMyLCJiaW5kaW5nX3JlZiI6Ijg3NDY5Y2NhMmI0YWQ3YWMxZTdmMjFhNGFmOTM5ZjVjIiwianRpIjoiZTMwM2ZlMzQtMjYzYS00N2NjLWE3NjItMmU5MTMxNjA0NDBjIn0.nsnkF7-UTdCLwH-_SzgloZFllUaPwUkU9JP9WdmT8viTg_5ngDugsGIzStmzMXLdp6HolCpG71dU8vKCW2TjgS7MxgOK4214BZzYI8WgNWLT4Z19fHo5rfUjDjZsIZYyT1iqVOGHE7gMKJNPR-89e8xVHKmxuUEml39P0q_cfHG4E5CHYNch5qSIkY6oQHZdOg8IkogbrbrlGP5caoBpJJXIR3EAIp_kVu9eEsoaZ0Zpm2D7-HNGdyWCOSiHBwLLGOliBFc_UUfbzQlHKQUxbUuDwtyvHAZaE7cj2G8DquZ370pQvqVbi5dmW5oguT5C3mDHNVfBO-Tk38q7UyTMzw"),
 	}
 
 	// If a DB handle is available, allow Developer Settings to override
