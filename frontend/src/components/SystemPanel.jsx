@@ -5,12 +5,13 @@ import { useApp } from '../context/AppContext';
 import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
 
 export function SystemPanel() {
-  const { user } = useApp();
+  const { user, authToken, setAuthToken } = useApp();
 
   const [partnerId, setPartnerId] = useState('');
   const [hashingSalt, setHashingSalt] = useState('');
   const [simbankingEp, setSimbankingEp] = useState('');
   const [settingsLoading, setSettingsLoading] = useState(false);
+  const [bearerToken, setBearerToken] = useState(authToken || '');
   const [showDeveloper, setShowDeveloper] = useState(false);
 
   const [systemStatus, setSystemStatus] = useState(null);
@@ -129,6 +130,8 @@ export function SystemPanel() {
       });
       return;
     }
+
+    setAuthToken(bearerToken);
 
     try {
       setSettingsLoading(true);
@@ -600,6 +603,23 @@ export function SystemPanel() {
                 value={hashingSalt}
                 onChange={(e) => setHashingSalt(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="bearer_token"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+              >
+                Authorization Bearer Token
+              </label>
+              <textarea
+                id="bearer_token"
+                name="bearer_token"
+                rows={2}
+                value={bearerToken}
+                onChange={(e) => setBearerToken(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                placeholder="Paste Bearer token here"
               />
             </div>
             <div>
