@@ -127,6 +127,17 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 	return cfg
 }
 
+// maskToken partially hides a token for safe logging (keeps start/end)
+func maskToken(t string) string {
+	if t == "" {
+		return ""
+	}
+	if len(t) <= 16 {
+		return "****"
+	}
+	return t[:8] + "..." + t[len(t)-8:]
+}
+
 // generateChecksum implements the CRDB spec:
 // checksum = sha256(RequestId + last4(DebitAccount) + PartnerId + HASHING_SALT)
 func generateChecksum(requestID, debitAccount, partnerID, hashingSalt string) string {
@@ -387,12 +398,23 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	url := cfg.SimbankingEP
 	// Build a curl example for troubleshooting with CRDB team and surface it
 	// via the admin UI as well as standard logs. Response details are filled
-	// in after the HTTP call completes.
+	// in after the HTTP call completes. Include Authorization header when
+	// an auth token is configured so the example matches the actual request.
+	authHeader := ""
+	if cfg.AuthToken != "" {
+		authHeader = fmt.Sprintf(" -H 'Authorization: Bearer %s'", cfg.AuthToken)
+	}
+
 	curlExample := fmt.Sprintf(
-		"curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'Channel: IB' -H 'RequestId: %s' -d '%s'",
-		url, requestID, string(buf),
+		"curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'Channel: IB' -H 'RequestId: %s'%s -d '%s'",
+		url, requestID, authHeader, string(buf),
 	)
 	log.Printf("CreateMandate: CURL example: %s", curlExample)
+	if cfg.AuthToken != "" {
+		log.Printf("CreateMandate: Authorization header present (masked)=%s", maskToken(cfg.AuthToken))
+	} else {
+		log.Printf("CreateMandate: Authorization header not present")
+	}
 	logEntry := crdbCallLog{
 		Time:        time.Now(),
 		URL:         url,
