@@ -19,21 +19,17 @@ import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
 import { CustomerReports } from './components/CustomerReports';
 
-export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState(null);
-  const [currentPage, setCurrentPage] = useState('dashboard');
-  const [theme, setTheme] = useState('light');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
 
-  const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  const handleLogin = (userData) => { setUser(userData); setIsAuthenticated(true); };
-  const handleLogout = () => { setIsAuthenticated(false); setUser(null); };
+  React.useEffect(() => {
+    if (authToken) localStorage.setItem('authToken', authToken);
+    else localStorage.removeItem('authToken');
+  }, [authToken]);
 
   if (!isAuthenticated) return <Login onLogin={handleLogin} />;
 
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage }}>
+    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage, authToken, setAuthToken }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
           <Sidebar
