@@ -469,6 +469,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer resp.Body.Close()
+	// Note: httpReq is only defined inside the retry loop. Do not reference httpReq after the loop.
 
 	var crdbResp struct {
 		StatusCode int    `json:"statusCode"`
