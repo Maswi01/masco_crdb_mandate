@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -34,33 +33,12 @@ func maskToken(token string) string {
 	return token[:3] + "***" + token[len(token)-3:]
 }
 
-type crdbCallLog struct {
-	Time        time.Time `json:"time"`
-	URL         string    `json:"url"`
-	Checksum    string    `json:"checksum"`
-	RequestBody string    `json:"request_body"`
-	Curl        string    `json:"curl"`
-	HTTPStatus  int       `json:"http_status"`
-	CRDBCode    int       `json:"crdb_code"`
-	CRDBMessage string    `json:"crdb_message"`
-	RawResponse string    `json:"raw_response"`
-}
-
-var (
-	crdbCallLogs   []crdbCallLog
-	crdbCallLogsMu sync.Mutex
-)
-
-const maxCrdbCallLogs = 50
-
-func appendCrdbCallLog(l crdbCallLog) {
-	crdbCallLogsMu.Lock()
-	defer crdbCallLogsMu.Unlock()
-
-	crdbCallLogs = append([]crdbCallLog{l}, crdbCallLogs...)
-	if len(crdbCallLogs) > maxCrdbCallLogs {
-		crdbCallLogs = crdbCallLogs[:maxCrdbCallLogs]
+func convertDDMMYYYYToISO(d string) string {
+	t, err := time.Parse("02/01/2006", d)
+	if err != nil {
+		return d
 	}
+	return t.Format("2006-01-02")
 }
 
 /* -------------------- LIST MANDATES -------------------- */
@@ -111,7 +89,7 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 		}
 
 		var totalPaid float64
-		h.DB.QueryRow(`
+		_ = h.DB.QueryRow(`
 			SELECT COALESCE(SUM(amount),0)
 			FROM payments
 			WHERE mandate_id=? AND status='Successful'
@@ -125,7 +103,7 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(mandates)
+	_ = json.NewEncoder(w).Encode(mandates)
 }
 
 /* -------------------- CREATE MANDATE -------------------- */
@@ -153,8 +131,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	requestID := uuid.New().String()
 	cfg := loadCRDBConfig(h.DB)
 
-	checksumRaw := sha256.Sum256([]byte(requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt))
-	checksum := hex.EncodeToString(checksumRaw[:])
+	hash := sha256.Sum256([]byte(requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt))
+	checksum := hex.EncodeToString(hash[:])
 
 	payload := map[string]string{
 		"Checksum":          checksum,
@@ -188,16 +166,14 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	rawResp, _ := io.ReadAll(resp.Body)
 
-	logEntry := crdbCallLog{
+	appendCrdbCallLog(crdbCallLog{
 		Time:        time.Now(),
 		URL:         cfg.SimbankingEP,
 		Checksum:    checksum,
 		RequestBody: string(body),
-		Curl:        "see logs",
 		HTTPStatus:  resp.StatusCode,
 		RawResponse: string(rawResp),
-	}
-	appendCrdbCallLog(logEntry)
+	})
 
 	if resp.StatusCode != http.StatusOK {
 		http.Error(w, "CRDB rejected mandate", http.StatusBadRequest)
@@ -228,7 +204,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]any{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"status":     "SUCCESS",
 		"request_id": requestID,
 	})
