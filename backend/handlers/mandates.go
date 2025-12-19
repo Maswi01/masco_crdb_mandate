@@ -1,9 +1,6 @@
 
 package handlers
 
-// Global TokenManager instance
-var tokenManager = NewTokenManager()
-
 import (
 	"bytes"
 	"crypto/sha256"
@@ -18,6 +15,9 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// Global TokenManager instance
+var tokenManager = NewTokenManager()
 
 /* =========================================================
    TYPES & HANDLER
