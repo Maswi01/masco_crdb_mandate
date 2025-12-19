@@ -125,9 +125,13 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	cfg := loadCRDBConfig(h.DB)
 	requestID := uuid.New().String()
 
-	hash := sha256.Sum256([]byte(
-		requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt,
-	))
+	// Use last 4 digits of debit account for checksum
+	debitLast4 := req.DebitAccount
+	if len(debitLast4) > 4 {
+		debitLast4 = debitLast4[len(debitLast4)-4:]
+	}
+	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
+	hash := sha256.Sum256([]byte(inputForHashing))
 	checksum := hex.EncodeToString(hash[:])
 
 
