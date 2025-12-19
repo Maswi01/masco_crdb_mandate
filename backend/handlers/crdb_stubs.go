@@ -32,23 +32,23 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 			       }
 		       }
 	       }
-	       return crdbConfig{
-		       PartnerID:    firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
-		       HashingSalt:  firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
-		       SimbankingEP: firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
-		       AuthToken:    os.Getenv("CRDB_AUTH_TOKEN"),
-	       }
-	}
-
-	// firstNonEmpty returns the first non-empty string from the arguments
-	func firstNonEmpty(values ...string) string {
-	       for _, v := range values {
-		       if v != "" {
-			       return v
+		       return crdbConfig{
+			       PartnerID:    firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
+			       HashingSalt:  firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
+			       SimbankingEP: firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
+			       AuthToken:    os.Getenv("CRDB_AUTH_TOKEN"),
 		       }
-	       }
-	       return ""
-	}
+		}
+
+		// firstNonEmpty returns the first non-empty string from the arguments
+		func firstNonEmpty(values ...string) string {
+		       for _, v := range values {
+			       if v != "" {
+				       return v
+			       }
+		       }
+		       return ""
+		}
 }
 
 func generateChecksum(requestID, debitAccount, partnerID, hashingSalt string) string {
