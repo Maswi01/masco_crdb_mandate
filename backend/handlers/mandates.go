@@ -298,12 +298,22 @@ type CrdbPaymentFailureData struct {
 }
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
-	var req CreateMandateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("CreateMandate: failed to decode payload: %v", err)
-		http.Error(w, "invalid payload", http.StatusBadRequest)
-		return
-	}
+	       // Debug: log incoming request details for troubleshooting
+	       log.Printf("[DEBUG] /api/mandates called from %s", r.RemoteAddr)
+	       log.Printf("[DEBUG] Request headers: %v", r.Header)
+	       var debugBodyCopy bytes.Buffer
+	       tee := io.TeeReader(r.Body, &debugBodyCopy)
+	       decoder := json.NewDecoder(tee)
+	       var req CreateMandateRequest
+	       if err := decoder.Decode(&req); err != nil {
+		       log.Printf("[DEBUG] Failed to decode request body: %v", err)
+		       http.Error(w, "invalid request body", http.StatusBadRequest)
+		       return
+	       }
+	       log.Printf("[DEBUG] Request body: %s", debugBodyCopy.String())
+	       // Reset r.Body for downstream use
+	       r.Body = io.NopCloser(bytes.NewReader(debugBodyCopy.Bytes()))
+	       // ...existing code continues...
 
 	if req.CustomerID == 0 || req.TotalAmount <= 0 || req.InstallmentAmount <= 0 || req.StartDate == "" || req.EndDate == "" || req.Frequency <= 0 || req.FrequencyType == "" || req.PhoneNumber == "" || req.DebitAccount == "" {
 		log.Printf("CreateMandate: missing required fields: %+v", req)
@@ -400,10 +410,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	// via the admin UI as well as standard logs. Response details are filled
 	// in after the HTTP call completes. Include Authorization header when
 	// an auth token is configured so the example matches the actual request.
-	authHeader := ""
-	if cfg.AuthToken != "" {
-		authHeader = fmt.Sprintf(" -H 'Authorization: Bearer %s'", cfg.AuthToken)
-	}
+	       // Use the provided access token for CRDB requests
+	       newAccessToken := "eyJ4NXQiOiJPVEZoWmpnNE9XVXhNalJtTXpobFlXTXdNV0UzWlRBNFpXRXlZakUxTnprd09EY3hObUUyWWpsbU4yRmhaakZsTWpnNFpXRTNPV1kxTkdZNVltVTJOUSIsImtpZCI6Ik9URmhaamc0T1dVeE1qUm1NemhsWVdNd01XRTNaVEE0WldFeVlqRTFOemt3T0RjeE5tRTJZamxtTjJGaFpqRmxNamc0WldFM09XWTFOR1k1WW1VMk5RX1JTMjU2IiwiYWxnIjoiUlMyNTYifQ.eyJzdWIiOiJjb21tb25fYXBwX3VzZXIiLCJhdXQiOiJBUFBMSUNBVElPTiIsImF1ZCI6IkNiaWUxSzlXVXdXNGNERUxZTzZwdmYyRkFPWWEiLCJiaW5kaW5nX3R5cGUiOiJyZXF1ZXN0IiwibmJmIjoxNzY2MTA3NjcxLCJhenAiOiJDYmllMUs5V1V3VzRjREVMWU82cHZmMkZBT1lhIiwic2NvcGUiOiJFSDMzNTI2MDY5ODU1NjEgY29tbW9uIiwiaXNzIjoiaHR0cHM6XC9cL3ByZXAtZXNiLXdzbzJpcy5jcmRiYmFuay5jby50elwvb2F1dGgyXC90b2tlbiIsImV4cCI6MTc2NjExMTI3MSwiaWF0IjoxNzY2MTA3NjcxLCJiaW5kaW5nX3JlZiI6IjYyNDE5ZjdiODc4ZjFkNWRjZjk2ZGY0ZWMxMDI2MDk1IiwianRpIjoiZGJjNzhkOTMtNjUzMy00NmQ0LWE1OGQtNGY4MmNmMzM0NDk5In0.fbYti13LXw9IM443qa1RzOET-AzFX4wRFO5c_YrmVzOvOvyLMQOYloE2e23OwPSra5o2MVq2QSoqpn_IJv_pMx1-8gBXa8mRT_hKFRzba49b3NBBtm8l79nndq6uVchY57JcsN-Mkd0Vp_9OY5C25DLUFmgHC-ZJAbCGV_Z0n2ZSeJjgtrGZ8EZMCdeWBnDIcne9TqV3E1jxuzgHPMwxbCZZtJRSDk_TSpGQUruBVjJL43RA-r6ioqQ_jzXBkAZkA75pj3bFYLEdeODF6E3RBQnIJSE1GF_cR12S2fmYl8dQd0EhAeXxYSD45gmugNW0HGCcU4WHt0u99WeeF-MDqA"
+	       authHeader := fmt.Sprintf(" -H 'Authorization: Bearer %s'", newAccessToken)
 
 	       curlExample := fmt.Sprintf(
 		       "curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'AppId: INTERNET' -H 'AppVersion: 3.0.0' -H 'Channel: IB' -H 'RequestId: %s'%s -d '%s'",
@@ -431,9 +440,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
-	if cfg.AuthToken != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
-	}
+	       httpReq.Header.Set("Authorization", "Bearer "+newAccessToken)
 	// Match example curl headers as closely as possible; static values can be adjusted via config later if needed
 	httpReq.Header.Set("AppId", "INTERNET")
 	httpReq.Header.Set("AppVersion", "3.0.0")
