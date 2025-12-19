@@ -1,3 +1,5 @@
+// Global TokenManager instance
+var tokenManager = NewTokenManager()
 package handlers
 
 import (
@@ -163,7 +165,12 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
+	       token, err := tokenManager.GetToken()
+	       if err != nil {
+		       http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
+		       return
+	       }
+	       httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
 	httpReq.Header.Set("AppVersion", "3.0.0")
 	httpReq.Header.Set("AppId", "INTERNET")
