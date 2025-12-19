@@ -26,6 +26,14 @@ type MandatesHandler struct {
 	// approval" message can be returned without changing the DB schema.
 	liquidationPending map[int]time.Time
 	liquidationMu      sync.Mutex
+
+// maskToken masks all but the first and last 3 characters of a token for safe logging
+func maskToken(token string) string {
+       if len(token) <= 6 {
+	       return "***"
+       }
+       return token[:3] + "***" + token[len(token)-3:]
+}
 }
 
 // crdbCallLog holds a recent outbound CRDB direct-debit request in a
