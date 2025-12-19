@@ -126,21 +126,35 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	))
 	checksum := hex.EncodeToString(hash[:])
 
-	payload := map[string]string{
-		"PartnerId":         cfg.PartnerID,
-		"Checksum":          checksum,
-		"PhoneNumber":       req.PhoneNumber,
-		"DebitAccount":      req.DebitAccount,
-		"TotalAmount":       fmt.Sprintf("%.2f", req.TotalAmount),
-		"InstallmentAmount": fmt.Sprintf("%.2f", req.InstallmentAmount),
-		"StartDate":         req.StartDate,
-		"EndDate":           req.EndDate,
-		"Frequency":         fmt.Sprintf("%d", req.Frequency),
-		"FrequencyType":     req.FrequencyType,
-		"BillDetails":       req.BillDetails,
-	}
 
-	body, _ := json.Marshal(payload)
+	       // Use struct with PascalCase JSON tags to match CRDB API
+	       type crdbMandateRequest struct {
+		       PartnerId         string `json:"PartnerId"`
+		       Checksum          string `json:"Checksum"`
+		       PhoneNumber       string `json:"PhoneNumber"`
+		       DebitAccount      string `json:"DebitAccount"`
+		       TotalAmount       string `json:"TotalAmount"`
+		       InstallmentAmount string `json:"InstallmentAmount"`
+		       StartDate         string `json:"StartDate"`
+		       EndDate           string `json:"EndDate"`
+		       Frequency         string `json:"Frequency"`
+		       FrequencyType     string `json:"FrequencyType"`
+		       BillDetails       string `json:"BillDetails"`
+	       }
+	       payload := crdbMandateRequest{
+		       PartnerId:         cfg.PartnerID,
+		       Checksum:          checksum,
+		       PhoneNumber:       req.PhoneNumber,
+		       DebitAccount:      req.DebitAccount,
+		       TotalAmount:       fmt.Sprintf("%.2f", req.TotalAmount),
+		       InstallmentAmount: fmt.Sprintf("%.2f", req.InstallmentAmount),
+		       StartDate:         req.StartDate,
+		       EndDate:           req.EndDate,
+		       Frequency:         fmt.Sprintf("%d", req.Frequency),
+		       FrequencyType:     req.FrequencyType,
+		       BillDetails:       req.BillDetails,
+	       }
+	       body, _ := json.Marshal(payload)
 
 	httpReq, _ := http.NewRequest(
 		http.MethodPost,
