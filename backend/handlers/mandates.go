@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"io"
 	"masco_crdb_backend/models"
 	"crypto/sha256"
 	"database/sql"
