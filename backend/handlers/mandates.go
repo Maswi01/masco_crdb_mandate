@@ -298,33 +298,6 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Build CRDB/SIMBANKING payload to match the working curl (PascalCase fields)
 	type simbankingRequest struct {
-		Checksum          string `json:"Checksum"`
-		PartnerId         string `json:"PartnerId"`
-		PhoneNumber       string `json:"PhoneNumber"`
-		DebitAccount      string `json:"DebitAccount"`
-		TotalAmount       string `json:"TotalAmount"`
-		InstallmentAmount string `json:"InstallmentAmount"`
-		StartDate         string `json:"StartDate"`
-		EndDate           string `json:"EndDate"`
-		FrequencyType     string `json:"FrequencyType"`
-		Frequency         string `json:"Frequency"`
-		BillDetails       string `json:"BillDetails"`
-	}
-
-	body := simbankingRequest{
-		Checksum:          checksum,
-		PartnerId:         cfg.PartnerID,
-		PhoneNumber:       req.PhoneNumber,
-		DebitAccount:      req.DebitAccount,
-		TotalAmount:       fmt.Sprintf("%.2f", req.TotalAmount),
-		InstallmentAmount: fmt.Sprintf("%.2f", req.InstallmentAmount),
-		StartDate:         req.StartDate,
-		EndDate:           req.EndDate,
-		FrequencyType:     req.FrequencyType,
-		Frequency:         fmt.Sprintf("%d", req.Frequency),
-		BillDetails:       req.BillDetails,
-	}
-
 	buf, err := json.Marshal(body)
 	if err != nil {
 		http.Error(w, "failed to build CRDB payload", http.StatusInternalServerError)
@@ -389,6 +362,14 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
+
+// maskToken masks all but the first and last 3 characters of a token for safe logging
+func maskToken(token string) string {
+	if len(token) <= 6 {
+		return "***"
+	}
+	return token[:3] + "***" + token[len(token)-3:]
+}
 
 	// CRDB accepted the mandate – now persist it locally as Waiting Approval.
 	now := time.Now()
