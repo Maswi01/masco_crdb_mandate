@@ -297,12 +297,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 
 	// Build CRDB/SIMBANKING payload to match the working curl (PascalCase fields)
-	type simbankingRequest struct {
-	buf, err := json.Marshal(body)
-	if err != nil {
-		http.Error(w, "failed to build CRDB payload", http.StatusInternalServerError)
-		return
-	}
+		// ...existing code...
 
 	// Use full endpoint from configuration (pre-bbank mandate URL)
 	url := cfg.SimbankingEP
@@ -365,10 +360,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 // maskToken masks all but the first and last 3 characters of a token for safe logging
 func maskToken(token string) string {
-	if len(token) <= 6 {
-		return "***"
-	}
-	return token[:3] + "***" + token[len(token)-3:]
+       if len(token) <= 6 {
+	       return "***"
+       }
+       return token[:3] + "***" + token[len(token)-3:]
 }
 
 	// CRDB accepted the mandate – now persist it locally as Waiting Approval.
