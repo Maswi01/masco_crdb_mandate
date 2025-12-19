@@ -17,6 +17,8 @@ import (
 	"github.com/google/uuid"
 )
 
+/* -------------------- HANDLER -------------------- */
+
 type MandatesHandler struct {
 	DB *sql.DB
 
@@ -36,7 +38,7 @@ func maskToken(token string) string {
 func convertDDMMYYYYToISO(d string) string {
 	t, err := time.Parse("02/01/2006", d)
 	if err != nil {
-		return d
+		return d // fallback
 	}
 	return t.Format("2006-01-02")
 }
@@ -131,7 +133,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	requestID := uuid.New().String()
 	cfg := loadCRDBConfig(h.DB)
 
-	hash := sha256.Sum256([]byte(requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt))
+	hash := sha256.Sum256([]byte(
+		requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt,
+	))
 	checksum := hex.EncodeToString(hash[:])
 
 	payload := map[string]string{
@@ -150,7 +154,11 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	body, _ := json.Marshal(payload)
 
-	httpReq, _ := http.NewRequest("POST", cfg.SimbankingEP, bytes.NewBuffer(body))
+	httpReq, _ := http.NewRequest(
+		http.MethodPost,
+		cfg.SimbankingEP,
+		bytes.NewBuffer(body),
+	)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("RequestId", requestID)
@@ -182,9 +190,18 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	_, err = h.DB.Exec(`
 		INSERT INTO mandates (
-			customer_id,total_amount,installment_amount,
-			start_date,end_date,frequency,frequency_type,
-			status,bill_details,created_by,created_at,request_id
+			customer_id,
+			total_amount,
+			installment_amount,
+			start_date,
+			end_date,
+			frequency,
+			frequency_type,
+			status,
+			bill_details,
+			created_by,
+			created_at,
+			request_id
 		) VALUES (?,?,?,?,?,?,?,'Waiting Approval',?,1,NOW(),?)
 	`,
 		req.CustomerID,
