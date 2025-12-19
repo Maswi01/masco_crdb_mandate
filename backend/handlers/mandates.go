@@ -323,6 +323,50 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	       // Reset r.Body for downstream use
 	       r.Body = io.NopCloser(bytes.NewReader(debugBodyCopy.Bytes()))
 	       // ...existing code continues...
+			       var resp *http.Response
+			       var reqErr error
+			       client := &http.Client{Timeout: 30 * time.Second}
+			       for attempt := 0; attempt < 2; attempt++ {
+				       httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
+				       if err != nil {
+					       log.Printf("CreateMandate: failed to build CRDB request: %v", err)
+					       http.Error(w, "failed to build CRDB request", http.StatusInternalServerError)
+					       return
+				       }
+				       httpReq.Header.Set("Content-Type", "application/json")
+				       httpReq.Header.Set("Accept", "application/json")
+				       httpReq.Header.Set("Authorization", "Bearer "+accessToken)
+				       httpReq.Header.Set("AppId", "INTERNET")
+				       httpReq.Header.Set("AppVersion", "3.0.0")
+				       httpReq.Header.Set("Channel", "IB")
+				       httpReq.Header.Set("RequestId", requestID)
+
+				       resp, reqErr = client.Do(httpReq)
+				       if reqErr != nil {
+					       log.Printf("CreateMandate: CRDB call failed: %v", reqErr)
+					       logEntry.HTTPStatus = 0
+					       logEntry.CRDBCode = 0
+					       logEntry.CRDBMessage = reqErr.Error()
+					       appendCrdbCallLog(logEntry)
+					       http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
+					       return
+				       }
+
+				       if resp.StatusCode != 401 {
+					       break // Success or other error, do not retry
+				       }
+				       // 401 Unauthorized: invalidate token and retry once
+				       log.Printf("CreateMandate: received 401 from CRDB, invalidating token and retrying...")
+				       resp.Body.Close()
+				       tokenManager.Invalidate()
+				       accessToken, err = tokenManager.GetToken()
+				       if err != nil {
+					       log.Printf("CreateMandate: failed to refresh CRDB access token: %v", err)
+					       http.Error(w, "failed to refresh CRDB access token", http.StatusInternalServerError)
+					       return
+				       }
+			       }
+			       defer resp.Body.Close()
 
 	if req.CustomerID == 0 || req.TotalAmount <= 0 || req.InstallmentAmount <= 0 || req.StartDate == "" || req.EndDate == "" || req.Frequency <= 0 || req.FrequencyType == "" || req.PhoneNumber == "" || req.DebitAccount == "" {
 		log.Printf("CreateMandate: missing required fields: %+v", req)

@@ -13,6 +13,13 @@ import (
 
 // TokenManager handles fetching and refreshing the CRDB OAuth2 token.
 type TokenManager struct {
+	// Invalidate clears the cached token (for use after 401 Unauthorized)
+	func (tm *TokenManager) Invalidate() {
+		tm.mu.Lock()
+		defer tm.mu.Unlock()
+		tm.token = ""
+		tm.expiresAt = time.Time{}
+	}
 	clientID     string
 	clientSecret string
 	scope        string
