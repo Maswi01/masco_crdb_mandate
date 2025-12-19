@@ -1,6 +1,8 @@
+
+package handlers
+
 // Global TokenManager instance
 var tokenManager = NewTokenManager()
-package handlers
 
 import (
 	"bytes"
