@@ -299,15 +299,52 @@ type CrdbPaymentFailureData struct {
 }
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
-
-		       // Get OAuth2 token for CRDB
-		       tokenManager := NewTokenManager()
-		       accessToken, err := tokenManager.GetToken()
-		       if err != nil {
-			       log.Printf("CreateMandate: failed to get CRDB access token: %v", err)
-			       http.Error(w, "failed to get CRDB access token", http.StatusInternalServerError)
-			       return
-		       }
+       // Get OAuth2 token for CRDB and perform HTTP request with retry on 401
+       tokenManager := NewTokenManager()
+       var resp *http.Response
+       var reqErr error
+       var accessToken string
+       for attempt := 0; attempt < 2; attempt++ {
+	       var err error
+	       accessToken, err = tokenManager.GetToken()
+	       if err != nil {
+		       log.Printf("CreateMandate: failed to get CRDB access token: %v", err)
+		       http.Error(w, "failed to get CRDB access token", http.StatusInternalServerError)
+		       return
+	       }
+	       client := &http.Client{Timeout: 30 * time.Second}
+	       httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
+	       if err != nil {
+		       log.Printf("CreateMandate: failed to build CRDB request: %v", err)
+		       http.Error(w, "failed to build CRDB request", http.StatusInternalServerError)
+		       return
+	       }
+	       httpReq.Header.Set("Content-Type", "application/json")
+	       httpReq.Header.Set("Accept", "application/json")
+	       httpReq.Header.Set("Authorization", "Bearer "+accessToken)
+	       httpReq.Header.Set("AppId", "INTERNET")
+	       httpReq.Header.Set("AppVersion", "3.0.0")
+	       httpReq.Header.Set("Channel", "IB")
+	       httpReq.Header.Set("RequestId", requestID)
+	       resp, reqErr = client.Do(httpReq)
+	       if reqErr != nil {
+		       log.Printf("CreateMandate: CRDB call failed: %v", reqErr)
+		       logEntry.HTTPStatus = 0
+		       logEntry.CRDBCode = 0
+		       logEntry.CRDBMessage = reqErr.Error()
+		       appendCrdbCallLog(logEntry)
+		       http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
+		       return
+	       }
+	       if resp.StatusCode != 401 {
+		       break // Success or other error, do not retry
+	       }
+	       // 401 Unauthorized: invalidate token and retry once
+	       log.Printf("CreateMandate: received 401 from CRDB, invalidating token and retrying...")
+	       resp.Body.Close()
+	       tokenManager.Invalidate()
+       }
+       defer resp.Body.Close()
 		       // Debug: log incoming request details for troubleshooting
 		       log.Printf("[DEBUG] /api/mandates called from %s", r.RemoteAddr)
 		       log.Printf("[DEBUG] Request headers: %v", r.Header)
