@@ -299,52 +299,168 @@ type CrdbPaymentFailureData struct {
 }
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
-       // Get OAuth2 token for CRDB and perform HTTP request with retry on 401
-       tokenManager := NewTokenManager()
-       var resp *http.Response
-       var reqErr error
-       var accessToken string
-       for attempt := 0; attempt < 2; attempt++ {
-	       var err error
-	       accessToken, err = tokenManager.GetToken()
+	       // Debug: log incoming request details for troubleshooting
+	       log.Printf("[DEBUG] /api/mandates called from %s", r.RemoteAddr)
+	       log.Printf("[DEBUG] Request headers: %v", r.Header)
+	       var debugBodyCopy bytes.Buffer
+	       tee := io.TeeReader(r.Body, &debugBodyCopy)
+	       decoder := json.NewDecoder(tee)
+	       var req CreateMandateRequest
+	       if err := decoder.Decode(&req); err != nil {
+		       log.Printf("[DEBUG] Failed to decode request body: %v", err)
+		       http.Error(w, "invalid request body", http.StatusBadRequest)
+		       return
+	       }
+	       log.Printf("[DEBUG] Request body: %s", debugBodyCopy.String())
+	       // Reset r.Body for downstream use
+	       r.Body = io.NopCloser(bytes.NewReader(debugBodyCopy.Bytes()))
+
+	       if req.CustomerID == 0 || req.TotalAmount <= 0 || req.InstallmentAmount <= 0 || req.StartDate == "" || req.EndDate == "" || req.Frequency <= 0 || req.FrequencyType == "" || req.PhoneNumber == "" || req.DebitAccount == "" {
+		       log.Printf("CreateMandate: missing required fields: %+v", req)
+		       http.Error(w, "missing required fields", http.StatusBadRequest)
+		       return
+	       }
+
+	       // Enforce a maximum of 2 active mandates per customer.
+	       const activeCountQ = `
+		       SELECT COUNT(*)
+		       FROM mandates m
+		       WHERE m.customer_id = ?
+			 AND m.status IN ('Waiting Approval', 'Active')
+			 AND (
+			   SELECT COALESCE(SUM(p.amount), 0)
+			   FROM payments p
+			   WHERE p.mandate_id = m.id
+			     AND p.status = 'Successful'
+			 ) < m.total_amount;
+	       `
+	       var activeCount int
+	       if err := h.DB.QueryRow(activeCountQ, req.CustomerID).Scan(&activeCount); err != nil {
+		       log.Printf("CreateMandate: failed to count active mandates: %v", err)
+		       http.Error(w, "failed to validate mandate limit", http.StatusInternalServerError)
+		       return
+	       }
+	       if activeCount >= 2 {
+		       log.Printf("CreateMandate: customer %d already has %d active mandates", req.CustomerID, activeCount)
+		       http.Error(w, "customer already has maximum number of active mandates", http.StatusBadRequest)
+		       return
+	       }
+
+	       // Generate RequestId for CRDB
+	       requestID := uuid.New().String()
+	       cfg := loadCRDBConfig(h.DB)
+	       checksum := generateChecksum(requestID, req.DebitAccount, cfg.PartnerID, cfg.HashingSalt)
+
+	       // For now we don't have the authenticated user id in this handler,
+	       // so we use a fixed system user id = 1 to satisfy the FK on created_by.
+	       const systemUserID = 1
+
+	       // We only persist mandates that were successfully accepted by CRDB.
+	       // For all CRDB/network failures, no mandate row is created.
+	       const insertQ = `
+		       INSERT INTO mandates (
+			       customer_id, total_amount, installment_amount,
+			       start_date, end_date, frequency, frequency_type,
+			       status, bill_details, created_by, created_at, request_id
+		       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Waiting Approval', ?, ?, ?, ?);
+	       `
+
+	       // Build CRDB/SIMBANKING payload to match the working curl (PascalCase fields)
+	       type simbankingRequest struct {
+		       Checksum          string `json:"Checksum"`
+		       PartnerId         string `json:"PartnerId"`
+		       PhoneNumber       string `json:"PhoneNumber"`
+		       DebitAccount      string `json:"DebitAccount"`
+		       TotalAmount       string `json:"TotalAmount"`
+		       InstallmentAmount string `json:"InstallmentAmount"`
+		       StartDate         string `json:"StartDate"`
+		       EndDate           string `json:"EndDate"`
+		       FrequencyType     string `json:"FrequencyType"`
+		       Frequency         string `json:"Frequency"`
+		       BillDetails       string `json:"BillDetails"`
+	       }
+
+	       body := simbankingRequest{
+		       Checksum:          checksum,
+		       PartnerId:         cfg.PartnerID,
+		       PhoneNumber:       req.PhoneNumber,
+		       DebitAccount:      req.DebitAccount,
+		       TotalAmount:       fmt.Sprintf("%.2f", req.TotalAmount),
+		       InstallmentAmount: fmt.Sprintf("%.2f", req.InstallmentAmount),
+		       StartDate:         req.StartDate,
+		       EndDate:           req.EndDate,
+		       FrequencyType:     req.FrequencyType,
+		       Frequency:         fmt.Sprintf("%d", req.Frequency),
+		       BillDetails:       req.BillDetails,
+	       }
+
+	       buf, err := json.Marshal(body)
 	       if err != nil {
-		       log.Printf("CreateMandate: failed to get CRDB access token: %v", err)
-		       http.Error(w, "failed to get CRDB access token", http.StatusInternalServerError)
+		       http.Error(w, "failed to build CRDB payload", http.StatusInternalServerError)
 		       return
 	       }
-	       client := &http.Client{Timeout: 30 * time.Second}
-	       httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
-	       if err != nil {
-		       log.Printf("CreateMandate: failed to build CRDB request: %v", err)
-		       http.Error(w, "failed to build CRDB request", http.StatusInternalServerError)
-		       return
+
+	       url := cfg.SimbankingEP
+
+	       curlExample := fmt.Sprintf(
+		       "curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'AppId: INTERNET' -H 'AppVersion: 3.0.0' -H 'Channel: IB' -H 'RequestId: %s' -H 'Authorization: Bearer <ACCESS_TOKEN>' -d '%s'",
+		       url, requestID, string(buf),
+	       )
+	       log.Printf("CreateMandate: CURL example: %s", curlExample)
+	       logEntry := crdbCallLog{
+		       Time:        time.Now(),
+		       URL:         url,
+		       Checksum:    checksum,
+		       RequestBody: string(buf),
+		       Curl:        curlExample,
 	       }
-	       httpReq.Header.Set("Content-Type", "application/json")
-	       httpReq.Header.Set("Accept", "application/json")
-	       httpReq.Header.Set("Authorization", "Bearer "+accessToken)
-	       httpReq.Header.Set("AppId", "INTERNET")
-	       httpReq.Header.Set("AppVersion", "3.0.0")
-	       httpReq.Header.Set("Channel", "IB")
-	       httpReq.Header.Set("RequestId", requestID)
-	       resp, reqErr = client.Do(httpReq)
-	       if reqErr != nil {
-		       log.Printf("CreateMandate: CRDB call failed: %v", reqErr)
-		       logEntry.HTTPStatus = 0
-		       logEntry.CRDBCode = 0
-		       logEntry.CRDBMessage = reqErr.Error()
-		       appendCrdbCallLog(logEntry)
-		       http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
-		       return
+
+	       // Now perform HTTP request with retry on 401
+	       tokenManager := NewTokenManager()
+	       var resp *http.Response
+	       var reqErr error
+	       var accessToken string
+	       for attempt := 0; attempt < 2; attempt++ {
+		       var err error
+		       accessToken, err = tokenManager.GetToken()
+		       if err != nil {
+			       log.Printf("CreateMandate: failed to get CRDB access token: %v", err)
+			       http.Error(w, "failed to get CRDB access token", http.StatusInternalServerError)
+			       return
+		       }
+		       client := &http.Client{Timeout: 30 * time.Second}
+		       httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
+		       if err != nil {
+			       log.Printf("CreateMandate: failed to build CRDB request: %v", err)
+			       http.Error(w, "failed to build CRDB request", http.StatusInternalServerError)
+			       return
+		       }
+		       httpReq.Header.Set("Content-Type", "application/json")
+		       httpReq.Header.Set("Accept", "application/json")
+		       httpReq.Header.Set("Authorization", "Bearer "+accessToken)
+		       httpReq.Header.Set("AppId", "INTERNET")
+		       httpReq.Header.Set("AppVersion", "3.0.0")
+		       httpReq.Header.Set("Channel", "IB")
+		       httpReq.Header.Set("RequestId", requestID)
+		       resp, reqErr = client.Do(httpReq)
+		       if reqErr != nil {
+			       log.Printf("CreateMandate: CRDB call failed: %v", reqErr)
+			       logEntry.HTTPStatus = 0
+			       logEntry.CRDBCode = 0
+			       logEntry.CRDBMessage = reqErr.Error()
+			       appendCrdbCallLog(logEntry)
+			       http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
+			       return
+		       }
+		       if resp.StatusCode != 401 {
+			       break // Success or other error, do not retry
+		       }
+		       // 401 Unauthorized: invalidate token and retry once
+		       log.Printf("CreateMandate: received 401 from CRDB, invalidating token and retrying...")
+		       resp.Body.Close()
+		       tokenManager.Invalidate()
 	       }
-	       if resp.StatusCode != 401 {
-		       break // Success or other error, do not retry
-	       }
-	       // 401 Unauthorized: invalidate token and retry once
-	       log.Printf("CreateMandate: received 401 from CRDB, invalidating token and retrying...")
-	       resp.Body.Close()
-	       tokenManager.Invalidate()
-       }
-       defer resp.Body.Close()
+	       defer resp.Body.Close()
 		       // Debug: log incoming request details for troubleshooting
 		       log.Printf("[DEBUG] /api/mandates called from %s", r.RemoteAddr)
 		       log.Printf("[DEBUG] Request headers: %v", r.Header)
