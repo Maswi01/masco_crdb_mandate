@@ -19,37 +19,36 @@ type crdbConfig struct {
 }
 
 func loadCRDBConfig(db *sql.DB) crdbConfig {
-	       // Try to load from DB settings table first
-	       settings := map[string]string{}
-	       rows, err := db.Query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?, ?)",
-		       "CRDB_PARTNER_ID", "CRDB_HASHING_SALT", "SIMBANKING_EP")
-	       if err == nil {
-		       defer rows.Close()
-		       for rows.Next() {
-			       var k, v string
-			       if err := rows.Scan(&k, &v); err == nil {
-				       settings[k] = v
-			       }
-		       }
-	       }
-		       return crdbConfig{
-			       PartnerID:    firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
-			       HashingSalt:  firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
-			       SimbankingEP: firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
-			       AuthToken:    os.Getenv("CRDB_AUTH_TOKEN"),
-		       }
+		// Try to load from DB settings table first
+		settings := map[string]string{}
+		rows, err := db.Query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?, ?)",
+			"CRDB_PARTNER_ID", "CRDB_HASHING_SALT", "SIMBANKING_EP")
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var k, v string
+				if err := rows.Scan(&k, &v); err == nil {
+					settings[k] = v
+				}
+			}
 		}
+		return crdbConfig{
+			PartnerID:    firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
+			HashingSalt:  firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
+			SimbankingEP: firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
+			AuthToken:    os.Getenv("CRDB_AUTH_TOKEN"),
+		}
+	}
 
-		// firstNonEmpty returns the first non-empty string from the arguments
-		func firstNonEmpty(values ...string) string {
-		       for _, v := range values {
-			       if v != "" {
-				       return v
-			       }
-		       }
-		       return ""
+	// firstNonEmpty returns the first non-empty string from the arguments
+	func firstNonEmpty(values ...string) string {
+		for _, v := range values {
+			if v != "" {
+				return v
+			}
 		}
-}
+		return ""
+	}
 
 func generateChecksum(requestID, debitAccount, partnerID, hashingSalt string) string {
 	data := requestID + debitAccount + partnerID + hashingSalt
