@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"masco_crdb_backend/models"
-
 	"github.com/google/uuid"
 )
 
-/* -------------------- HANDLER -------------------- */
+/* =========================================================
+   TYPES & HANDLER
+========================================================= */
 
 type MandatesHandler struct {
 	DB *sql.DB
@@ -26,57 +26,55 @@ type MandatesHandler struct {
 	liquidationMu      sync.Mutex
 }
 
-/* -------------------- HELPERS -------------------- */
-
-func maskToken(token string) string {
-	if len(token) <= 6 {
-		return "***"
-	}
-	return token[:3] + "***" + token[len(token)-3:]
-}
+/* =========================================================
+   HELPERS
+========================================================= */
 
 func convertDDMMYYYYToISO(d string) string {
 	t, err := time.Parse("02/01/2006", d)
 	if err != nil {
-		return d // fallback
+		return d
 	}
 	return t.Format("2006-01-02")
 }
 
-/* -------------------- LIST MANDATES -------------------- */
+/* =========================================================
+   LIST MANDATES
+========================================================= */
+
+type Mandate struct {
+	ID                int       `json:"id"`
+	CustomerID        int       `json:"customer_id"`
+	TotalAmount       float64   `json:"total_amount"`
+	InstallmentAmount float64   `json:"installment_amount"`
+	StartDate         string    `json:"start_date"`
+	EndDate           string    `json:"end_date"`
+	Frequency         int       `json:"frequency"`
+	FrequencyType     string    `json:"frequency_type"`
+	Status            string    `json:"status"`
+	CreatedAt         time.Time `json:"created_at"`
+}
 
 func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
-	const q = `
-	SELECT m.id, m.customer_id,
-	       CONCAT(c.first_name, ' ', COALESCE(c.middle_name, ''), ' ', c.surname),
-	       c.check_number,
-	       b.branch_name,
-	       m.total_amount, m.installment_amount,
-	       m.start_date, m.end_date,
-	       m.frequency, m.frequency_type,
-	       m.status, m.created_at
-	FROM mandates m
-	JOIN customers c ON m.customer_id = c.id
-	JOIN branches b ON c.branch_id = b.id;
-	`
-
-	rows, err := h.DB.Query(q)
+	rows, err := h.DB.Query(`
+		SELECT id, customer_id, total_amount, installment_amount,
+		       start_date, end_date, frequency, frequency_type,
+		       status, created_at
+		FROM mandates
+		ORDER BY created_at DESC
+	`)
 	if err != nil {
-		http.Error(w, "failed to query mandates", http.StatusInternalServerError)
+		http.Error(w, "failed to fetch mandates", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
 
-	var mandates []models.Mandate
-
+	var out []Mandate
 	for rows.Next() {
-		var m models.Mandate
+		var m Mandate
 		if err := rows.Scan(
 			&m.ID,
 			&m.CustomerID,
-			&m.CustomerName,
-			&m.CheckNumber,
-			&m.BranchName,
 			&m.TotalAmount,
 			&m.InstallmentAmount,
 			&m.StartDate,
@@ -86,29 +84,19 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.Status,
 			&m.CreatedAt,
 		); err != nil {
-			http.Error(w, "scan failed", http.StatusInternalServerError)
+			http.Error(w, "scan error", http.StatusInternalServerError)
 			return
 		}
-
-		var totalPaid float64
-		_ = h.DB.QueryRow(`
-			SELECT COALESCE(SUM(amount),0)
-			FROM payments
-			WHERE mandate_id=? AND status='Successful'
-		`, m.ID).Scan(&totalPaid)
-
-		if totalPaid >= m.TotalAmount && m.Status != "Cancelled" {
-			m.Status = "Fully Paid"
-		}
-
-		mandates = append(mandates, m)
+		out = append(out, m)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(mandates)
+	_ = json.NewEncoder(w).Encode(out)
 }
 
-/* -------------------- CREATE MANDATE -------------------- */
+/* =========================================================
+   CREATE MANDATE
+========================================================= */
 
 type CreateMandateRequest struct {
 	CustomerID        int     `json:"customer_id"`
@@ -118,9 +106,9 @@ type CreateMandateRequest struct {
 	EndDate           string  `json:"end_date"`
 	Frequency         int     `json:"frequency"`
 	FrequencyType     string  `json:"frequency_type"`
-	BillDetails       string  `json:"bill_details"`
 	PhoneNumber       string  `json:"phone_number"`
 	DebitAccount      string  `json:"debit_account"`
+	BillDetails       string  `json:"bill_details"`
 }
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
@@ -130,8 +118,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	requestID := uuid.New().String()
 	cfg := loadCRDBConfig(h.DB)
+	requestID := uuid.New().String()
 
 	hash := sha256.Sum256([]byte(
 		requestID + req.DebitAccount + cfg.PartnerID + cfg.HashingSalt,
@@ -139,16 +127,16 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	checksum := hex.EncodeToString(hash[:])
 
 	payload := map[string]string{
-		"Checksum":          checksum,
 		"PartnerId":         cfg.PartnerID,
+		"Checksum":          checksum,
 		"PhoneNumber":       req.PhoneNumber,
 		"DebitAccount":      req.DebitAccount,
 		"TotalAmount":       fmt.Sprintf("%.2f", req.TotalAmount),
 		"InstallmentAmount": fmt.Sprintf("%.2f", req.InstallmentAmount),
 		"StartDate":         req.StartDate,
 		"EndDate":           req.EndDate,
-		"FrequencyType":     req.FrequencyType,
 		"Frequency":         fmt.Sprintf("%d", req.Frequency),
+		"FrequencyType":     req.FrequencyType,
 		"BillDetails":       req.BillDetails,
 	}
 
@@ -161,8 +149,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
-	httpReq.Header.Set("RequestId", requestID)
 	httpReq.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
+	httpReq.Header.Set("RequestId", requestID)
 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
@@ -190,19 +178,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	_, err = h.DB.Exec(`
 		INSERT INTO mandates (
-			customer_id,
-			total_amount,
-			installment_amount,
-			start_date,
-			end_date,
-			frequency,
-			frequency_type,
-			status,
-			bill_details,
-			created_by,
-			created_at,
-			request_id
-		) VALUES (?,?,?,?,?,?,?,'Waiting Approval',?,1,NOW(),?)
+			customer_id, total_amount, installment_amount,
+			start_date, end_date, frequency, frequency_type,
+			status, created_at, request_id
+		) VALUES (?,?,?,?,?,?,?,'Waiting Approval',NOW(),?)
 	`,
 		req.CustomerID,
 		req.TotalAmount,
@@ -211,12 +190,11 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		convertDDMMYYYYToISO(req.EndDate),
 		req.Frequency,
 		req.FrequencyType,
-		req.BillDetails,
 		requestID,
 	)
 
 	if err != nil {
-		http.Error(w, "DB insert failed", http.StatusInternalServerError)
+		http.Error(w, "db insert failed", http.StatusInternalServerError)
 		return
 	}
 
@@ -225,4 +203,73 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		"status":     "SUCCESS",
 		"request_id": requestID,
 	})
+}
+
+/* =========================================================
+   LIQUIDATE MANDATE
+========================================================= */
+
+type LiquidateMandateRequest struct {
+	MandateID int `json:"mandate_id"`
+}
+
+func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Request) {
+	var req LiquidateMandateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	if req.MandateID == 0 {
+		http.Error(w, "mandate_id required", http.StatusBadRequest)
+		return
+	}
+
+	h.liquidationMu.Lock()
+	if h.liquidationPending == nil {
+		h.liquidationPending = make(map[int]time.Time)
+	}
+	h.liquidationPending[req.MandateID] = time.Now()
+	h.liquidationMu.Unlock()
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok":      true,
+		"message": "liquidation request received",
+	})
+}
+
+/* =========================================================
+   CRDB CALLBACK
+========================================================= */
+
+type CrdbCallbackPayload struct {
+	RequestId string `json:"requestId"`
+	Status    string `json:"status"`
+}
+
+func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
+	var payload CrdbCallbackPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "invalid callback", http.StatusBadRequest)
+		return
+	}
+
+	// Extend logic later (approve/reject/update mandate)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok":         true,
+		"requestId":  payload.RequestId,
+		"receivedAt": time.Now(),
+	})
+}
+
+/* =========================================================
+   RECENT CRDB CALLS
+========================================================= */
+
+func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
+	crdbCallLogsMu.Lock()
+	defer crdbCallLogsMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(crdbCallLogs)
 }
