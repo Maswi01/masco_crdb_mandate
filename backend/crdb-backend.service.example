@@ -1,0 +1,15 @@
+[Unit]
+Description=CRDB Integration Backend (Go)
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/root/workspace/crdb/backend-crdb
+ExecStart=/usr/local/bin/crdb-backend
+EnvironmentFile=/root/workspace/crdb/backend-crdb/.env.production
+Environment=GIN_MODE=release
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
