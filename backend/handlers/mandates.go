@@ -165,6 +165,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("Authorization", "Bearer "+cfg.AuthToken)
 	httpReq.Header.Set("RequestId", requestID)
+	httpReq.Header.Set("AppVersion", "3.0.0")
+	httpReq.Header.Set("AppId", "INTERNET")
+	httpReq.Header.Set("Channel", "IB")
 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
