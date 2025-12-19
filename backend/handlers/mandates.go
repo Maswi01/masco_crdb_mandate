@@ -29,6 +29,7 @@ type MandatesHandler struct {
 
 
 
+
 // maskToken masks all but the first and last 3 characters of a token for safe logging
 func maskToken(token string) string {
        if len(token) <= 6 {
