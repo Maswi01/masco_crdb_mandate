@@ -417,11 +417,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Use full endpoint from configuration (pre-bbank mandate URL)
 	url := cfg.SimbankingEP
-	// Build a curl example for troubleshooting with CRDB team and surface it
-	// via the admin UI as well as standard logs. Response details are filled
-	// in after the HTTP call completes. Include Authorization header when
-	// an auth token is configured so the example matches the actual request.
-		httpReq.Header.Set("Authorization", "Bearer "+accessToken)
+
 
 		       curlExample := fmt.Sprintf(
 			       "curl -X POST '%s' -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'AppId: INTERNET' -H 'AppVersion: 3.0.0' -H 'Channel: IB' -H 'RequestId: %s' -H 'Authorization: Bearer <ACCESS_TOKEN>' -d '%s'",
@@ -441,35 +437,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		Curl:        curlExample,
 	}
 
-	httpReq, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
-	if err != nil {
-		log.Printf("CreateMandate: failed to build CRDB request: %v", err)
-		http.Error(w, "failed to build CRDB request", http.StatusInternalServerError)
-		return
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json")
-		// Authorization header will be set dynamically by token manager
-	// Match example curl headers as closely as possible; static values can be adjusted via config later if needed
-	httpReq.Header.Set("AppId", "INTERNET")
-	httpReq.Header.Set("AppVersion", "3.0.0")
-	httpReq.Header.Set("Channel", "IB")
-	httpReq.Header.Set("RequestId", requestID)
 
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		// CRDB network failure – do not persist the mandate; bubble error to caller.
-		log.Printf("CreateMandate: CRDB call failed: %v", err)
-		logEntry.HTTPStatus = 0
-		logEntry.CRDBCode = 0
-		logEntry.CRDBMessage = err.Error()
-		appendCrdbCallLog(logEntry)
-		http.Error(w, "failed to submit mandate to CRDB", http.StatusBadGateway)
-		return
-	}
-	defer resp.Body.Close()
-	// Note: httpReq is only defined inside the retry loop. Do not reference httpReq after the loop.
 
 	var crdbResp struct {
 		StatusCode int    `json:"statusCode"`
