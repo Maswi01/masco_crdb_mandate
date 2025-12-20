@@ -169,7 +169,6 @@ export function RequestDirectDebit() {
           title: 'Mandate registered',
           text: backendMessage || 'Direct Debit mandate registered with CRDB.',
         });
-        setSubmitting(false);
         setStep('select');
         setSelectedCustomer(null);
         setFormData({
@@ -183,13 +182,13 @@ export function RequestDirectDebit() {
           accountNumber: '',
           phoneNumber: '',
         });
+        setSubmitting(false);
       } else {
         await Swal.fire({
           icon: 'info',
           title: 'Mandate processed',
           text: backendMessage || 'Mandate was processed; please check the mandates list for status.',
         });
-        setSubmitting(false);
         setStep('select');
         setSelectedCustomer(null);
         setFormData({
@@ -203,8 +202,8 @@ export function RequestDirectDebit() {
           accountNumber: '',
           phoneNumber: '',
         });
+        setSubmitting(false);
       }
-      setSubmitting(false);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Failed to create mandate', err);
