@@ -232,11 +232,12 @@ export function RequestDirectDebit() {
         }
       }
 
-      Swal.fire({
+      await Swal.fire({
         icon: 'error',
         title,
         text,
       });
+      setSubmitting(false);
     }
   };
 
