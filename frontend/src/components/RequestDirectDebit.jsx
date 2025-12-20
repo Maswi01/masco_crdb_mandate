@@ -169,27 +169,41 @@ export function RequestDirectDebit() {
           title: 'Mandate registered',
           text: backendMessage || 'Direct Debit mandate registered with CRDB.',
         });
+        setSubmitting(false);
+        setStep('select');
+        setSelectedCustomer(null);
+        setFormData({
+          totalAmount: '',
+          installmentAmount: '',
+          startDate: '',
+          endDate: '',
+          frequency: '1',
+          frequencyType: 'monthly',
+          billDetails: 'Loan repayment via CRDB Direct Debit',
+          accountNumber: '',
+          phoneNumber: '',
+        });
       } else {
         await Swal.fire({
           icon: 'info',
           title: 'Mandate processed',
           text: backendMessage || 'Mandate was processed; please check the mandates list for status.',
         });
+        setSubmitting(false);
+        setStep('select');
+        setSelectedCustomer(null);
+        setFormData({
+          totalAmount: '',
+          installmentAmount: '',
+          startDate: '',
+          endDate: '',
+          frequency: '1',
+          frequencyType: 'monthly',
+          billDetails: 'Loan repayment via CRDB Direct Debit',
+          accountNumber: '',
+          phoneNumber: '',
+        });
       }
-      setSubmitting(false);
-      setStep('select');
-      setSelectedCustomer(null);
-      setFormData({
-        totalAmount: '',
-        installmentAmount: '',
-        startDate: '',
-        endDate: '',
-        frequency: '1',
-        frequencyType: 'monthly',
-        billDetails: 'Loan repayment via CRDB Direct Debit',
-        accountNumber: '',
-        phoneNumber: '',
-      });
       setSubmitting(false);
     } catch (err) {
       // eslint-disable-next-line no-console
