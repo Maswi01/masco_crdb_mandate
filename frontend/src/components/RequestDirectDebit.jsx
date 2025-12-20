@@ -5,6 +5,7 @@ import { fetchCustomers, createMandate } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RequestDirectDebit() {
+    const [submitting, setSubmitting] = useState(false);
   const { user } = useApp();
   const [step, setStep] = useState('select'); // 'select' | 'form' | 'review'
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -114,6 +115,7 @@ export function RequestDirectDebit() {
   };
 
   const handleSubmit = async () => {
+      setSubmitting(true);
     if (!selectedCustomer) {
       Swal.fire({
         icon: 'warning',
@@ -174,6 +176,7 @@ export function RequestDirectDebit() {
           text: backendMessage || 'Mandate was processed; please check the mandates list for status.',
         });
       }
+      setSubmitting(false);
       setStep('select');
       setSelectedCustomer(null);
       setFormData({
@@ -187,6 +190,7 @@ export function RequestDirectDebit() {
         accountNumber: '',
         phoneNumber: '',
       });
+      setSubmitting(false);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Failed to create mandate', err);
@@ -330,10 +334,24 @@ export function RequestDirectDebit() {
           </div>
 
           <div className="flex justify-end gap-3 pt-4">
-            <button onClick={() => setStep('form')} className="bg-gray-500 text-white py-3 px-6 rounded-lg">
+            <button
+              onClick={() => setStep('form')}
+              className="bg-gray-500 text-white py-3 px-6 rounded-lg"
+              disabled={submitting}
+            >
               Back
             </button>
-            <button onClick={handleSubmit} className="bg-teal-600 text-white py-3 px-6 rounded-lg">
+            <button
+              onClick={handleSubmit}
+              className="bg-teal-600 text-white py-3 px-6 rounded-lg flex items-center justify-center"
+              disabled={submitting}
+            >
+              {submitting && (
+                <svg className="animate-spin h-5 w-5 mr-2 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                </svg>
+              )}
               Submit
             </button>
           </div>
