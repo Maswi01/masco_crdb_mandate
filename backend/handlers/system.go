@@ -264,7 +264,6 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 		byName = make(map[string]*IPsecTunnel)
 	}
 
-		       var lastConnName string
 		       for _, raw := range lines {
 			       line := strings.TrimSpace(raw)
 			       if line == "" {
