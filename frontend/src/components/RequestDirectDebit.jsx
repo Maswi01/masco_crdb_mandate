@@ -237,6 +237,19 @@ export function RequestDirectDebit() {
         title,
         text,
       });
+      setStep('select');
+      setSelectedCustomer(null);
+      setFormData({
+        totalAmount: '',
+        installmentAmount: '',
+        startDate: '',
+        endDate: '',
+        frequency: '1',
+        frequencyType: 'monthly',
+        billDetails: 'Loan repayment via CRDB Direct Debit',
+        accountNumber: '',
+        phoneNumber: '',
+      });
       setSubmitting(false);
     }
   };
