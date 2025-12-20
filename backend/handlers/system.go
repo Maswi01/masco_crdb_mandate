@@ -363,86 +363,112 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 	byName := make(map[string]*IPsecTunnel)
 	var current *IPsecTunnel
 
-	for scanner.Scan() {
-		// Strip comments and trim.
-		line := scanner.Text()
-		if idx := strings.IndexAny(line, "#;"); idx >= 0 {
-			line = line[:idx]
-		}
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") || strings.HasPrefix(line, ";") {
-			continue
-		}
+	       for scanner.Scan() {
+		       // Remove comments (start with #, ;, or //) and trim whitespace
+		       line := scanner.Text()
+		       if idx := strings.IndexAny(line, "#;"); idx >= 0 {
+			       line = line[:idx]
+		       }
+		       if idx := strings.Index(line, "//"); idx >= 0 {
+			       line = line[:idx]
+		       }
+		       line = strings.TrimSpace(line)
+		       if line == "" {
+			       continue
+		       }
 
-		if strings.HasPrefix(line, "conn ") {
-			namePart := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
-			// Only the first token after "conn" is the connection name;
-			// the rest may contain inline options like keyexchange=ikev2.
-			nameFields := strings.Fields(namePart)
-			if len(nameFields) == 0 {
-				current = nil
-				continue
-			}
-			name := nameFields[0]
-			if name == "" || name == "%default" {
-				current = nil
-				continue
-			}
-			t := &IPsecTunnel{ID: name, Name: name}
-			byName[name] = t
-			current = t
-			continue
-		}
+		       if strings.HasPrefix(line, "conn ") {
+			       namePart := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
+			       nameFields := strings.Fields(namePart)
+			       if len(nameFields) == 0 {
+				       current = nil
+				       continue
+			       }
+			       name := nameFields[0]
+			       if name == "" || name == "%default" {
+				       current = nil
+				       continue
+			       }
+			       t := &IPsecTunnel{ID: name, Name: name}
+			       byName[name] = t
+			       current = t
+			       continue
+		       }
 
-		if current == nil {
-			continue
-		}
+		       if current == nil {
+			       continue
+		       }
 
-		// key=value or "key = value" style options inside a conn block
-		var key, val string
-		if eq := strings.Index(line, "="); eq >= 0 {
-			key = strings.TrimSpace(line[:eq])
-			val = strings.TrimSpace(line[eq+1:])
-		} else {
-			fields := strings.Fields(line)
-			if len(fields) < 2 {
-				continue
-			}
-			key = fields[0]
-			val = strings.TrimSpace(strings.Join(fields[1:], " "))
-		}
+		       // Accept both key=value and key value (with or without equals)
+		       var key, val string
+		       if eq := strings.Index(line, "="); eq >= 0 {
+			       key = strings.TrimSpace(line[:eq])
+			       val = strings.TrimSpace(line[eq+1:])
+		       } else {
+			       fields := strings.Fields(line)
+			       if len(fields) < 2 {
+				       continue
+			       }
+			       key = fields[0]
+			       val = strings.TrimSpace(strings.Join(fields[1:], " "))
+		       }
 
-		switch key {
-		case "left":
-			current.LocalGateway = val
-		case "right":
-			current.RemoteGateway = val
-		case "leftsubnet":
-			parts := strings.Split(val, ",")
-			for i, p := range parts {
-				parts[i] = strings.TrimSpace(p)
-			}
-			current.LocalSubnets = parts
-		case "rightsubnet":
-			parts := strings.Split(val, ",")
-			for i, p := range parts {
-				parts[i] = strings.TrimSpace(p)
-			}
-			current.RemoteSubnets = parts
-		case "leftid":
-			current.LocalID = val
-		case "rightid":
-			current.RemoteID = val
-		case "ike":
-			current.IkeVersion = val
-		case "esp":
-			if current.Encryption == "" {
-				current.Encryption = val
-			} else {
-				current.Encryption = current.Encryption + "; " + val
-			}
-		}
-	}
+		       // Support subnets separated by comma or space
+		       switch key {
+		       case "left":
+			       current.LocalGateway = val
+		       case "right":
+			       current.RemoteGateway = val
+		       case "leftsubnet":
+			       var parts []string
+			       if strings.Contains(val, ",") {
+				       for _, p := range strings.Split(val, ",") {
+					       p = strings.TrimSpace(p)
+					       if p != "" {
+						       parts = append(parts, p)
+					       }
+				       }
+			       } else {
+				       for _, p := range strings.Fields(val) {
+					       p = strings.TrimSpace(p)
+					       if p != "" {
+						       parts = append(parts, p)
+					       }
+				       }
+			       }
+			       current.LocalSubnets = parts
+		       case "rightsubnet":
+			       var parts []string
+			       if strings.Contains(val, ",") {
+				       for _, p := range strings.Split(val, ",") {
+					       p = strings.TrimSpace(p)
+					       if p != "" {
+						       parts = append(parts, p)
+					       }
+				       }
+			       } else {
+				       for _, p := range strings.Fields(val) {
+					       p = strings.TrimSpace(p)
+					       if p != "" {
+						       parts = append(parts, p)
+					       }
+				       }
+			       }
+			       current.RemoteSubnets = parts
+		       case "leftid":
+			       current.LocalID = val
+		       case "rightid":
+			       current.RemoteID = val
+		       case "ike":
+			       current.IkeVersion = val
+		       case "esp":
+			       if current.Encryption == "" {
+				       current.Encryption = val
+			       } else {
+				       current.Encryption = current.Encryption + "; " + val
+			       }
+		       }
+	       }
 
 	return byName
 }
