@@ -110,10 +110,12 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.CheckNumber,
 			&m.BranchName,
 		); err != nil {
+			fmt.Printf("[MANDATE SCAN ERROR] id=%v customer_id=%v err=%v\n", m.ID, m.CustomerID, err)
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
 			return
 		}
+		fmt.Printf("[MANDATE SCAN] id=%v customer_id=%v name=%v check=%v branch=%v\n", m.ID, m.CustomerID, m.CustomerName, m.CheckNumber, m.BranchName)
 		out = append(out, m)
 	}
 
