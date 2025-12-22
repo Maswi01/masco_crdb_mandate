@@ -48,7 +48,6 @@ func main() {
 	authHandler := &handlers.AuthHandler{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
 	customersHandler := &handlers.CustomersHandler{DB: db}
 	mandatesHandler := &handlers.MandatesHandler{DB: db}
-	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 	reportHandler := &handlers.ReportHandler{DB: db}
 	usersHandler := &handlers.UsersHandler{DB: db}
 	settingsHandler := &handlers.SettingsHandler{DB: db}
