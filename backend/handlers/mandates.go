@@ -94,6 +94,7 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 
 	var out []Mandate
 	for rows.Next() {
+		fmt.Println("[MANDATE ROW] About to scan row...")
 		var m Mandate
 		if err := rows.Scan(
 			&m.ID,
