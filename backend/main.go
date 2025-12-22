@@ -49,6 +49,7 @@ func main() {
 	customersHandler := &handlers.CustomersHandler{DB: db}
 	mandatesHandler := &handlers.MandatesHandler{DB: db}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
+	reportHandler := &handlers.ReportHandler{DB: db}
 	usersHandler := &handlers.UsersHandler{DB: db}
 	settingsHandler := &handlers.SettingsHandler{DB: db}
 	systemHandler := &handlers.SystemHandler{StartTime: time.Now(), Version: "dev"}
@@ -59,12 +60,12 @@ func main() {
 	r.Get("/api/branches", customersHandler.ListBranches)
 	r.Post("/api/customers", customersHandler.CreateCustomer)
 	r.Post("/api/branches", customersHandler.CreateBranch)
-	r.Get("/api/mandates", mandatesHandler.ListMandates)
+	r.Get("/api/mandates", reportHandler.ListMandatesReport)
 	r.Post("/api/mandates", mandatesHandler.CreateMandate)
 	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
 	r.Post("/api/crdb/callback", mandatesHandler.CrdbCallback)
 	r.Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
-	r.Get("/api/payments", paymentsHandler.ListPayments)
+	r.Get("/api/payments", reportHandler.ListPaymentsReport)
 
 	// Users management endpoints
 	r.Get("/api/users", usersHandler.ListUsers)
