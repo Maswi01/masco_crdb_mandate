@@ -1,3 +1,7 @@
+// ReportHandler handles report-related endpoints
+type ReportHandler struct {
+	DB *sql.DB
+}
 
 package handlers
 
