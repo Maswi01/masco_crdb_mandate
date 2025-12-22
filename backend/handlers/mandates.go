@@ -57,7 +57,6 @@ func convertDDMMYYYYToISO(d string) string {
    LIST MANDATES
 ========================================================= */
 
-type Mandate struct {
 	ID                int       `json:"id"`
 	CustomerID        int       `json:"customer_id"`
 	TotalAmount       float64   `json:"total_amount"`
@@ -94,8 +93,8 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 
 	var out []Mandate
 	for rows.Next() {
-		fmt.Println("[MANDATE ROW] About to scan row...")
 		var m Mandate
+		var customerName, checkNumber, branchName sql.NullString
 		if err := rows.Scan(
 			&m.ID,
 			&m.CustomerID,
@@ -107,16 +106,29 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.FrequencyType,
 			&m.Status,
 			&m.CreatedAt,
-			&m.CustomerName,
-			&m.CheckNumber,
-			&m.BranchName,
+			&customerName,
+			&checkNumber,
+			&branchName,
 		); err != nil {
-			fmt.Printf("[MANDATE SCAN ERROR] id=%v customer_id=%v err=%v\n", m.ID, m.CustomerID, err)
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
 			return
 		}
-		fmt.Printf("[MANDATE SCAN] id=%v customer_id=%v name=%v check=%v branch=%v\n", m.ID, m.CustomerID, m.CustomerName, m.CheckNumber, m.BranchName)
+		if customerName.Valid {
+			m.CustomerName = &customerName.String
+		} else {
+			m.CustomerName = nil
+		}
+		if checkNumber.Valid {
+			m.CheckNumber = &checkNumber.String
+		} else {
+			m.CheckNumber = nil
+		}
+		if branchName.Valid {
+			m.BranchName = &branchName.String
+		} else {
+			m.BranchName = nil
+		}
 		out = append(out, m)
 	}
 
