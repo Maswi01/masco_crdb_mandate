@@ -74,6 +74,7 @@ type Mandate struct {
 }
 
 func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
 		SELECT m.id, m.customer_id, c.surname, m.bill_details, c.branch_name,
 			   m.total_amount, m.installment_amount,
@@ -84,7 +85,8 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 		ORDER BY m.created_at DESC
 	`)
 	if err != nil {
-		http.Error(w, "failed to fetch mandates", http.StatusInternalServerError)
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch mandates"})
 		return
 	}
 	defer rows.Close()
@@ -107,7 +109,8 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.Status,
 			&m.CreatedAt,
 		); err != nil {
-			http.Error(w, "scan error", http.StatusInternalServerError)
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
 			return
 		}
 		out = append(out, m)
