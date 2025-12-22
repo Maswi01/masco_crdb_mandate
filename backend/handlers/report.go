@@ -29,11 +29,10 @@ type MandateReport struct {
 	BranchName        *string    `json:"branch_name,omitempty"`
 }
 
-type PaymentReport struct {
 	ID            int        `json:"id"`
 	MandateID     int        `json:"mandate_id"`
 	Amount        float64    `json:"amount"`
-	PaidAt        time.Time  `json:"paid_at"`
+	PaidAt        *string    `json:"paid_at"`
 	Status        string     `json:"status"`
 	CustomerName  *string    `json:"customer_name,omitempty"`
 	CheckNumber   *string    `json:"check_number,omitempty"`
@@ -125,38 +124,44 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 
 	var out []PaymentReport
 	   for rows.Next() {
-		   var p PaymentReport
-		   var customerName, checkNumber, branchName sql.NullString
-		   if err := rows.Scan(
-			   &p.ID,
-			   &p.MandateID,
-			   &p.Amount,
-			   &p.PaidAt,
-			   &p.Status,
-			   &customerName,
-			   &checkNumber,
-			   &branchName,
-		   ); err != nil {
-			   w.WriteHeader(http.StatusInternalServerError)
-			   _ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
-			   return
-		   }
-		   if customerName.Valid {
-			   p.CustomerName = &customerName.String
-		   } else {
-			   p.CustomerName = nil
-		   }
-		   if checkNumber.Valid {
-			   p.CheckNumber = &checkNumber.String
-		   } else {
-			   p.CheckNumber = nil
-		   }
-		   if branchName.Valid {
-			   p.BranchName = &branchName.String
-		   } else {
-			   p.BranchName = nil
-		   }
-		   out = append(out, p)
+			var p PaymentReport
+			var paidAt sql.NullString
+			var customerName, checkNumber, branchName sql.NullString
+			if err := rows.Scan(
+				&p.ID,
+				&p.MandateID,
+				&p.Amount,
+				&paidAt,
+				&p.Status,
+				&customerName,
+				&checkNumber,
+				&branchName,
+			); err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
+				return
+			}
+			if paidAt.Valid {
+				p.PaidAt = &paidAt.String
+			} else {
+				p.PaidAt = nil
+			}
+			if customerName.Valid {
+				p.CustomerName = &customerName.String
+			} else {
+				p.CustomerName = nil
+			}
+			if checkNumber.Valid {
+				p.CheckNumber = &checkNumber.String
+			} else {
+				p.CheckNumber = nil
+			}
+			if branchName.Valid {
+				p.BranchName = &branchName.String
+			} else {
+				p.BranchName = nil
+			}
+			out = append(out, p)
 	   }
 
 	_ = json.NewEncoder(w).Encode(out)
