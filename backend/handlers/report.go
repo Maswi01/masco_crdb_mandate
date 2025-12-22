@@ -44,14 +44,15 @@ type PaymentReport struct {
 func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
-		   m.start_date, m.end_date, m.frequency, m.frequency_type,
-		   m.status, m.created_at,
-		   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-		   c.check_number, c.branch_id
-		FROM mandates m
-		LEFT JOIN customers c ON m.customer_id = c.id
-		ORDER BY m.created_at DESC
+		 SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
+			 m.start_date, m.end_date, m.frequency, m.frequency_type,
+			 m.status, m.created_at,
+			 CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
+			 c.check_number, b.branch_name
+		 FROM mandates m
+		 LEFT JOIN customers c ON m.customer_id = c.id
+		 LEFT JOIN branches b ON c.branch_id = b.id
+		 ORDER BY m.created_at DESC
 	`)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -61,47 +62,45 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 	defer rows.Close()
 
 	var out []MandateReport
-	for rows.Next() {
-		var m MandateReport
-		var customerName, checkNumber sql.NullString
-		var branchID sql.NullInt64
-		if err := rows.Scan(
-			&m.ID,
-			&m.CustomerID,
-			&m.TotalAmount,
-			&m.InstallmentAmount,
-			&m.StartDate,
-			&m.EndDate,
-			&m.Frequency,
-			&m.FrequencyType,
-			&m.Status,
-			&m.CreatedAt,
-			&customerName,
-			&checkNumber,
-			&branchID,
-		); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
-			return
-		}
-		if customerName.Valid {
-			m.CustomerName = &customerName.String
-		} else {
-			m.CustomerName = nil
-		}
-		if checkNumber.Valid {
-			m.CheckNumber = &checkNumber.String
-		} else {
-			m.CheckNumber = nil
-		}
-		if branchID.Valid {
-			branchName := fmt.Sprintf("Branch #%d", branchID.Int64)
-			m.BranchName = &branchName
-		} else {
-			m.BranchName = nil
-		}
-		out = append(out, m)
-	}
+	   for rows.Next() {
+		   var m MandateReport
+		   var customerName, checkNumber, branchName sql.NullString
+		   if err := rows.Scan(
+			   &m.ID,
+			   &m.CustomerID,
+			   &m.TotalAmount,
+			   &m.InstallmentAmount,
+			   &m.StartDate,
+			   &m.EndDate,
+			   &m.Frequency,
+			   &m.FrequencyType,
+			   &m.Status,
+			   &m.CreatedAt,
+			   &customerName,
+			   &checkNumber,
+			   &branchName,
+		   ); err != nil {
+			   w.WriteHeader(http.StatusInternalServerError)
+			   _ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
+			   return
+		   }
+		   if customerName.Valid {
+			   m.CustomerName = &customerName.String
+		   } else {
+			   m.CustomerName = nil
+		   }
+		   if checkNumber.Valid {
+			   m.CheckNumber = &checkNumber.String
+		   } else {
+			   m.CheckNumber = nil
+		   }
+		   if branchName.Valid {
+			   m.BranchName = &branchName.String
+		   } else {
+			   m.BranchName = nil
+		   }
+		   out = append(out, m)
+	   }
 
 	_ = json.NewEncoder(w).Encode(out)
 }
@@ -109,13 +108,14 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		SELECT p.id, p.mandate_id, p.amount, p.payment_date, p.status,
-		   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-		   c.check_number, c.branch_id
-		FROM payments p
-		LEFT JOIN mandates m ON p.mandate_id = m.id
-		LEFT JOIN customers c ON m.customer_id = c.id
-		ORDER BY p.payment_date DESC
+		 SELECT p.id, p.mandate_id, p.amount, p.payment_date, p.status,
+			 CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
+			 c.check_number, b.branch_name
+		 FROM payments p
+		 LEFT JOIN mandates m ON p.mandate_id = m.id
+		 LEFT JOIN customers c ON m.customer_id = c.id
+		 LEFT JOIN branches b ON c.branch_id = b.id
+		 ORDER BY p.payment_date DESC
 	`)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -125,42 +125,40 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 	defer rows.Close()
 
 	var out []PaymentReport
-	for rows.Next() {
-		var p PaymentReport
-		var customerName, checkNumber sql.NullString
-		var branchID sql.NullInt64
-		if err := rows.Scan(
-			&p.ID,
-			&p.MandateID,
-			&p.Amount,
-			&p.PaidAt,
-			&p.Status,
-			&customerName,
-			&checkNumber,
-			&branchID,
-		); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
-			return
-		}
-		if customerName.Valid {
-			p.CustomerName = &customerName.String
-		} else {
-			p.CustomerName = nil
-		}
-		if checkNumber.Valid {
-			p.CheckNumber = &checkNumber.String
-		} else {
-			p.CheckNumber = nil
-		}
-		if branchID.Valid {
-			branchName := fmt.Sprintf("Branch #%d", branchID.Int64)
-			p.BranchName = &branchName
-		} else {
-			p.BranchName = nil
-		}
-		out = append(out, p)
-	}
+	   for rows.Next() {
+		   var p PaymentReport
+		   var customerName, checkNumber, branchName sql.NullString
+		   if err := rows.Scan(
+			   &p.ID,
+			   &p.MandateID,
+			   &p.Amount,
+			   &p.PaidAt,
+			   &p.Status,
+			   &customerName,
+			   &checkNumber,
+			   &branchName,
+		   ); err != nil {
+			   w.WriteHeader(http.StatusInternalServerError)
+			   _ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
+			   return
+		   }
+		   if customerName.Valid {
+			   p.CustomerName = &customerName.String
+		   } else {
+			   p.CustomerName = nil
+		   }
+		   if checkNumber.Valid {
+			   p.CheckNumber = &checkNumber.String
+		   } else {
+			   p.CheckNumber = nil
+		   }
+		   if branchName.Valid {
+			   p.BranchName = &branchName.String
+		   } else {
+			   p.BranchName = nil
+		   }
+		   out = append(out, p)
+	   }
 
 	_ = json.NewEncoder(w).Encode(out)
 }
