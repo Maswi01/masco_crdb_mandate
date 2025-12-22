@@ -47,7 +47,7 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 		   m.start_date, m.end_date, m.frequency, m.frequency_type,
 		   m.status, m.created_at,
 		   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-		   c.check_number, c.branch_name
+		   c.check_number, c.branch_id
 		FROM mandates m
 		LEFT JOIN customers c ON m.customer_id = c.id
 		ORDER BY m.created_at DESC
@@ -62,7 +62,8 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 	var out []MandateReport
 	for rows.Next() {
 		var m MandateReport
-		var customerName, checkNumber, branchName sql.NullString
+		var customerName, checkNumber sql.NullString
+		var branchID sql.NullInt64
 		if err := rows.Scan(
 			&m.ID,
 			&m.CustomerID,
@@ -76,7 +77,7 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 			&m.CreatedAt,
 			&customerName,
 			&checkNumber,
-			&branchName,
+			&branchID,
 		); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
@@ -92,8 +93,9 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 		} else {
 			m.CheckNumber = nil
 		}
-		if branchName.Valid {
-			m.BranchName = &branchName.String
+		if branchID.Valid {
+			branchName := fmt.Sprintf("Branch #%d", branchID.Int64)
+			m.BranchName = &branchName
 		} else {
 			m.BranchName = nil
 		}
@@ -106,13 +108,13 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		SELECT p.id, p.mandate_id, p.amount, p.paid_at, p.status,
+		SELECT p.id, p.mandate_id, p.amount, p.payment_date, p.status,
 		   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-		   c.check_number, c.branch_name
+		   c.check_number, c.branch_id
 		FROM payments p
 		LEFT JOIN mandates m ON p.mandate_id = m.id
 		LEFT JOIN customers c ON m.customer_id = c.id
-		ORDER BY p.paid_at DESC
+		ORDER BY p.payment_date DESC
 	`)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -124,7 +126,8 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 	var out []PaymentReport
 	for rows.Next() {
 		var p PaymentReport
-		var customerName, checkNumber, branchName sql.NullString
+		var customerName, checkNumber sql.NullString
+		var branchID sql.NullInt64
 		if err := rows.Scan(
 			&p.ID,
 			&p.MandateID,
@@ -133,7 +136,7 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 			&p.Status,
 			&customerName,
 			&checkNumber,
-			&branchName,
+			&branchID,
 		); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
@@ -149,8 +152,9 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 		} else {
 			p.CheckNumber = nil
 		}
-		if branchName.Valid {
-			p.BranchName = &branchName.String
+		if branchID.Valid {
+			branchName := fmt.Sprintf("Branch #%d", branchID.Int64)
+			p.BranchName = &branchName
 		} else {
 			p.BranchName = nil
 		}
