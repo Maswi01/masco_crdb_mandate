@@ -76,7 +76,9 @@ type Mandate struct {
 func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		SELECT m.id, m.customer_id, c.surname, m.bill_details, c.branch_name,
+		SELECT m.id, m.customer_id,
+			   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
+			   c.check_number, c.branch_name,
 			   m.total_amount, m.installment_amount,
 			   m.start_date, m.end_date, m.frequency, m.frequency_type,
 			   m.status, m.created_at
