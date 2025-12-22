@@ -35,7 +35,7 @@ type PaymentReport struct {
 	BranchName    *string    `json:"branch_name,omitempty"`
 }
 
-func (h *MandatesHandler) ListMandatesReport(w http.ResponseWriter, r *http.Request) {
+func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
 		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
@@ -98,7 +98,7 @@ func (h *MandatesHandler) ListMandatesReport(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(out)
 }
 
-func (h *MandatesHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
+func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
 		SELECT p.id, p.mandate_id, p.amount, p.paid_at, p.status,

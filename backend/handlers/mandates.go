@@ -1,3 +1,18 @@
+// MandatesHandler handles mandate-related endpoints
+type MandatesHandler struct {
+	DB *sql.DB
+	liquidationMu sync.Mutex
+	liquidationPending map[int]time.Time
+}
+// convertDDMMYYYYToISO converts a date from dd-MM-yyyy to yyyy-MM-dd. If already in yyyy-MM-dd or invalid, returns as is.
+func convertDDMMYYYYToISO(d string) string {
+	t, err := time.Parse("02-01-2006", d)
+	if err == nil {
+		return t.Format("2006-01-02")
+	}
+	// If already yyyy-MM-dd or invalid, return as is
+	return d
+}
 
 package handlers
 
