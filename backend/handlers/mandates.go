@@ -287,7 +287,6 @@ func loadJWTSecret(db *sql.DB) string {
 	cfg := LoadConfig()
 	return cfg.JWTSecret
 }
-}
 
 /* =========================================================
    LIQUIDATE MANDATE
