@@ -284,31 +284,9 @@ func loadJWTSecret(db *sql.DB) string {
 	// If you have a global config, use that instead of DB
 	// Here, we just call LoadConfig from config.go
 	// You may want to optimize this to avoid loading config on every request
-	    cfg := LoadConfig()
-	    return cfg.JWTSecret
-	}
-	       curlCmd := fmt.Sprintf(
-		       "curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
-		       cfg.SimbankingEP,
-		       token,
-		       requestID,
-		       string(body),
-	       )
-	       appendCrdbCallLog(crdbCallLog{
-		       Time:        time.Now(),
-		       URL:         cfg.SimbankingEP,
-		       Checksum:    checksum,
-		       RequestBody: string(body),
-		       Curl:        curlCmd,
-		       HTTPStatus:  resp.StatusCode,
-		       RawResponse: string(rawResp),
-	       })
-
-	if resp.StatusCode != http.StatusOK {
-		http.Error(w, "CRDB rejected mandate", http.StatusBadRequest)
-		return
-	}
-
+	cfg := LoadConfig()
+	return cfg.JWTSecret
+}
 
 	       // Debug: log what is being inserted
 	       fmt.Printf("[MANDATE INSERT] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, request_id=%v\n",
