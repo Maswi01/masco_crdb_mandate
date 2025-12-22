@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 
 export function RequestDirectDebit() {
     const [submitting, setSubmitting] = useState(false);
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [step, setStep] = useState('select'); // 'select' | 'form' | 'review'
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -155,7 +155,7 @@ export function RequestDirectDebit() {
         bill_details: formData.billDetails,
         phone_number: formData.phoneNumber,
         debit_account: formData.accountNumber,
-      });
+      }, authToken);
 
       const status = result?.status;
       const backendMessage = result?.crdb_message || '';

@@ -63,10 +63,12 @@ export async function fetchPayments() {
   return handleResponse(res);
 }
 
-export async function createMandate(payload) {
+export async function createMandate(payload, authToken) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
   const res = await fetch(`${API_BASE_URL}/api/mandates`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
