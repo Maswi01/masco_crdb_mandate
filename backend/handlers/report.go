@@ -29,6 +29,7 @@ type MandateReport struct {
 	BranchName        *string    `json:"branch_name,omitempty"`
 }
 
+type PaymentReport struct {
 	ID            int        `json:"id"`
 	MandateID     int        `json:"mandate_id"`
 	Amount        float64    `json:"amount"`
