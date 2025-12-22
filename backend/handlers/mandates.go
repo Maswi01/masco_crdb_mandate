@@ -39,11 +39,18 @@ type MandatesHandler struct {
 ========================================================= */
 
 func convertDDMMYYYYToISO(d string) string {
+	// Try dd/MM/yyyy
 	t, err := time.Parse("02/01/2006", d)
-	if err != nil {
-		return d
+	if err == nil {
+		return t.Format("2006-01-02")
 	}
-	return t.Format("2006-01-02")
+	// Try dd-MM-yyyy
+	t, err = time.Parse("02-01-2006", d)
+	if err == nil {
+		return t.Format("2006-01-02")
+	}
+	// If already yyyy-MM-dd or invalid, return as is
+	return d
 }
 
 /* =========================================================
