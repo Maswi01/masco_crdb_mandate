@@ -60,6 +60,9 @@ func convertDDMMYYYYToISO(d string) string {
 type Mandate struct {
 	ID                int       `json:"id"`
 	CustomerID        int       `json:"customer_id"`
+	CustomerName      string    `json:"customer_name"`
+	CheckNumber       string    `json:"check_number"`
+	BranchName        string    `json:"branch_name"`
 	TotalAmount       float64   `json:"total_amount"`
 	InstallmentAmount float64   `json:"installment_amount"`
 	StartDate         string    `json:"start_date"`
@@ -72,11 +75,13 @@ type Mandate struct {
 
 func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(`
-		SELECT id, customer_id, total_amount, installment_amount,
-		       start_date, end_date, frequency, frequency_type,
-		       status, created_at
-		FROM mandates
-		ORDER BY created_at DESC
+		SELECT m.id, m.customer_id, c.surname, m.bill_details, c.branch_name,
+			   m.total_amount, m.installment_amount,
+			   m.start_date, m.end_date, m.frequency, m.frequency_type,
+			   m.status, m.created_at
+		FROM mandates m
+		LEFT JOIN customers c ON m.customer_id = c.id
+		ORDER BY m.created_at DESC
 	`)
 	if err != nil {
 		http.Error(w, "failed to fetch mandates", http.StatusInternalServerError)
@@ -90,6 +95,9 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&m.ID,
 			&m.CustomerID,
+			&m.CustomerName,
+			&m.CheckNumber,
+			&m.BranchName,
 			&m.TotalAmount,
 			&m.InstallmentAmount,
 			&m.StartDate,
