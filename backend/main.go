@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"masco_crdb_backend/handlers"
+	"masco_crdb_backend/config"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -30,7 +31,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 func main() {
-	cfg := LoadConfig()
+		cfg := config.LoadConfig()
 
 	db, err := OpenDB(cfg)
 	if err != nil {
