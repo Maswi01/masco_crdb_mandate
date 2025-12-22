@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+	"fmt"
 )
 // ReportHandler handles report-related endpoints
 type ReportHandler struct {
