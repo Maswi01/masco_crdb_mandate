@@ -468,7 +468,6 @@ export function Reports() {
                     } else if (mandate.created_at instanceof Date) {
                       createdAt = mandate.created_at.toISOString().slice(0, 10);
                     } else if (mandate.created_at && mandate.created_at.seconds) {
-                      // Handle Firestore Timestamp-like objects
                       createdAt = new Date(mandate.created_at.seconds * 1000).toISOString().slice(0, 10);
                     }
                   }
@@ -476,9 +475,11 @@ export function Reports() {
                     <tr key={mandate.id}>
                       <td className="px-6 py-4 text-sm">{index + 1}</td>
                       <td className="px-6 py-4 text-sm">
-                        {mandate.customer_name || mandate.customerName || 'Customer'}
+                        {mandate.customer_name || mandate.customerName || ''}
                       </td>
-                      <td className="px-6 py-4 text-sm">{mandate.check_number || mandate.checkNumber || ''}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {mandate.check_number || mandate.checkNumber || ''}
+                      </td>
                       <td className="px-6 py-4 text-sm">
                         {mandate.branchName || mandate.branch_name || mandate.branch || ''}
                       </td>
