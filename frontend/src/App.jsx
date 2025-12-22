@@ -29,7 +29,11 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  const handleLogin = (userData) => { setUser(userData); setIsAuthenticated(true); };
+  const handleLogin = (userData) => {
+    setUser(userData);
+    setIsAuthenticated(true);
+    if (userData.token) setAuthToken(userData.token);
+  };
   const handleLogout = () => { setIsAuthenticated(false); setUser(null); };
 
   React.useEffect(() => {
