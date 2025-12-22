@@ -288,18 +288,6 @@ func loadJWTSecret(db *sql.DB) string {
 	return cfg.JWTSecret
 }
 
-	       // Debug: log what is being inserted
-	       fmt.Printf("[MANDATE INSERT] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, request_id=%v\n",
-		       req.CustomerID,
-		       req.TotalAmount,
-		       req.InstallmentAmount,
-		       convertDDMMYYYYToISO(req.StartDate),
-		       convertDDMMYYYYToISO(req.EndDate),
-		       req.Frequency,
-		       req.FrequencyType,
-		       requestID,
-	       )
-
 		   _, err = h.DB.Exec(`
 			   INSERT INTO mandates (
 				   customer_id, total_amount, installment_amount,
