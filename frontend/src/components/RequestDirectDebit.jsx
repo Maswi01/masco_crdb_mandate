@@ -185,9 +185,9 @@ export function RequestDirectDebit() {
         setSubmitting(false);
       } else {
         await Swal.fire({
-          icon: 'info',
-          title: 'Mandate processed',
-          text: backendMessage || 'Mandate was processed; please check the mandates list for status.',
+          icon: 'success',
+          title: 'Mandate successfully created',
+          text: backendMessage || '',
         });
         setStep('select');
         setSelectedCustomer(null);

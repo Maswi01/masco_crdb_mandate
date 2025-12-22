@@ -367,15 +367,20 @@ export function Reports() {
             placeholder="Type to filter mandates and payments"
           />
         </div>
-        {(fromDate || toDate) && (
-          <button
-            type="button"
-            onClick={() => { setFromDate(''); setToDate(''); }}
-            className="ml-auto text-xs px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-          >
-            Clear dates
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setFromDate('');
+            setToDate('');
+            setBranchFilter('all');
+            setSearchTerm('');
+            setMandateFilter('all');
+            setPaymentFilter('all');
+          }}
+          className="ml-auto text-xs px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          Clear filters
+        </button>
       </div>
 
       <div className="flex gap-6 border-b border-gray-200 dark:border-gray-700">
@@ -446,56 +451,74 @@ export function Reports() {
                     Frequency
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
+                    Created At
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                     Status
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {filteredMandates.map((mandate, index) => (
-                  <tr key={mandate.id}>
-                    <td className="px-6 py-4 text-sm">{index + 1}</td>
-                    <td className="px-6 py-4 text-sm">
-                      {mandate.customer_name || mandate.customerName || 'Customer'}
-                    </td>
-                    <td className="px-6 py-4 text-sm">{mandate.check_number || mandate.checkNumber || ''}</td>
-                    <td className="px-6 py-4 text-sm">
-                      {mandate.branchName || mandate.branch_name || mandate.branch || ''}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      TZS {Number(mandate.installmentAmount ?? mandate.installment_amount ?? 0).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      TZS {Number(mandate.totalAmount ?? mandate.total_amount ?? 0).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      {(() => {
-                        const summary = mandatePaymentSummary[mandate.id];
-                        const paid = summary ? summary.paid : 0;
-                        return `TZS ${Number(paid).toLocaleString()}`;
-                      })()}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      {(() => {
-                        const summary = mandatePaymentSummary[mandate.id];
-                        const remaining = summary ? summary.remaining : Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
-                        return `TZS ${Number(remaining).toLocaleString()}`;
-                      })()}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      {mandate.frequency}{' '}
-                      {(mandate.frequencyType || mandate.frequency_type || '').toUpperCase()}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusClass(
-                          mandate.status
-                        )}`}
-                      >
-                        {mandate.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {filteredMandates.map((mandate, index) => {
+                  // Format created_at as yyyy-MM-dd
+                  let createdAt = '';
+                  if (mandate.created_at) {
+                    if (typeof mandate.created_at === 'string') {
+                      createdAt = mandate.created_at.slice(0, 10);
+                    } else if (mandate.created_at instanceof Date) {
+                      createdAt = mandate.created_at.toISOString().slice(0, 10);
+                    } else if (mandate.created_at && mandate.created_at.seconds) {
+                      // Handle Firestore Timestamp-like objects
+                      createdAt = new Date(mandate.created_at.seconds * 1000).toISOString().slice(0, 10);
+                    }
+                  }
+                  return (
+                    <tr key={mandate.id}>
+                      <td className="px-6 py-4 text-sm">{index + 1}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {mandate.customer_name || mandate.customerName || 'Customer'}
+                      </td>
+                      <td className="px-6 py-4 text-sm">{mandate.check_number || mandate.checkNumber || ''}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {mandate.branchName || mandate.branch_name || mandate.branch || ''}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        TZS {Number(mandate.installmentAmount ?? mandate.installment_amount ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        TZS {Number(mandate.totalAmount ?? mandate.total_amount ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {(() => {
+                          const summary = mandatePaymentSummary[mandate.id];
+                          const paid = summary ? summary.paid : 0;
+                          return `TZS ${Number(paid).toLocaleString()}`;
+                        })()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {(() => {
+                          const summary = mandatePaymentSummary[mandate.id];
+                          const remaining = summary ? summary.remaining : Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
+                          return `TZS ${Number(remaining).toLocaleString()}`;
+                        })()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {mandate.frequency}{' '}
+                        {(mandate.frequencyType || mandate.frequency_type || '').toUpperCase()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">{createdAt}</td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusClass(
+                            mandate.status
+                          )}`}
+                        >
+                          {mandate.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {filteredMandates.length > 0 && (
                   <tr className="bg-gray-50 dark:bg-gray-900">
                     <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
