@@ -255,7 +255,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 			customer_id, total_amount, installment_amount,
 			start_date, end_date, frequency, frequency_type,
 			bill_details, status, created_by, created_at, request_id
-		) VALUES (?,?,?,?,?,?,?,?,?,'Waiting Approval',?,NOW(),?)
+		) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
 	`,
 		req.CustomerID,
 		req.TotalAmount,
@@ -265,6 +265,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		req.Frequency,
 		req.FrequencyType,
 		req.BillDetails,
+		"Waiting Approval",
 		userID,
 		requestID,
 	)
