@@ -16,6 +16,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/google/uuid"
+
+	masco_crdb_backend "masco_crdb_backend"
 )
 
 // Global TokenManager instance
@@ -284,7 +286,7 @@ func loadJWTSecret(db *sql.DB) string {
 	// If you have a global config, use that instead of DB
 	// Here, we just call LoadConfig from config.go
 	// You may want to optimize this to avoid loading config on every request
-	cfg := LoadConfig()
+	cfg := masco_crdb_backend.LoadConfig()
 	return cfg.JWTSecret
 }
 
