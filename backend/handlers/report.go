@@ -1,4 +1,13 @@
 type ReportHandler struct {
+	package handlers
+
+	import (
+		"database/sql"
+		"encoding/json"
+		"net/http"
+		"time"
+	)
+
 	DB *sql.DB
 }
 package handlers
