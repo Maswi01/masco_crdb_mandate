@@ -287,37 +287,6 @@ func loadJWTSecret(db *sql.DB) string {
 	cfg := LoadConfig()
 	return cfg.JWTSecret
 }
-
-		   _, err = h.DB.Exec(`
-			   INSERT INTO mandates (
-				   customer_id, total_amount, installment_amount,
-				   start_date, end_date, frequency, frequency_type,
-				   bill_details, status, created_by, created_at, request_id
-			   ) VALUES (?,?,?,?,?,?,?,?,?,'Waiting Approval',?,NOW(),?)
-		   `,
-			   req.CustomerID,
-			   req.TotalAmount,
-			   req.InstallmentAmount,
-			   convertDDMMYYYYToISO(req.StartDate),
-			   convertDDMMYYYYToISO(req.EndDate),
-			   req.Frequency,
-			   req.FrequencyType,
-			   req.BillDetails,
-			   userID,
-			   requestID,
-		   )
-
-	       if err != nil {
-		       fmt.Printf("[MANDATE INSERT ERROR] %v\n", err)
-		       http.Error(w, "db insert failed", http.StatusInternalServerError)
-		       return
-	       }
-
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"status":     "SUCCESS",
-		"request_id": requestID,
-	})
 }
 
 /* =========================================================
