@@ -1,16 +1,17 @@
+
+package handlers
+
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"time"
+)
 // ReportHandler handles report-related endpoints
 type ReportHandler struct {
 	DB *sql.DB
 }
-
-package handlers
-
-import (
-    "database/sql"
-    "encoding/json"
-    "net/http"
-    "time"
-)
 
 type MandateReport struct {
 	ID                int        `json:"id"`
