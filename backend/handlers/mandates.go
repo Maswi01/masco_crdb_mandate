@@ -60,9 +60,6 @@ func convertDDMMYYYYToISO(d string) string {
 type Mandate struct {
 	ID                int       `json:"id"`
 	CustomerID        int       `json:"customer_id"`
-	CustomerName      string    `json:"customer_name"`
-	CheckNumber       string    `json:"check_number"`
-	BranchName        string    `json:"branch_name"`
 	TotalAmount       float64   `json:"total_amount"`
 	InstallmentAmount float64   `json:"installment_amount"`
 	StartDate         string    `json:"start_date"`
@@ -71,17 +68,19 @@ type Mandate struct {
 	FrequencyType     string    `json:"frequency_type"`
 	Status            string    `json:"status"`
 	CreatedAt         time.Time `json:"created_at"`
+	CustomerName      *string   `json:"customer_name,omitempty"`
+	CheckNumber       *string   `json:"check_number,omitempty"`
+	BranchName        *string   `json:"branch_name,omitempty"`
 }
 
 func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		SELECT m.id, m.customer_id,
-			   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-			   c.check_number, c.branch_name,
-			   m.total_amount, m.installment_amount,
+		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
 			   m.start_date, m.end_date, m.frequency, m.frequency_type,
-			   m.status, m.created_at
+			   m.status, m.created_at,
+			   CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
+			   c.check_number, c.branch_name
 		FROM mandates m
 		LEFT JOIN customers c ON m.customer_id = c.id
 		ORDER BY m.created_at DESC
@@ -99,9 +98,6 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&m.ID,
 			&m.CustomerID,
-			&m.CustomerName,
-			&m.CheckNumber,
-			&m.BranchName,
 			&m.TotalAmount,
 			&m.InstallmentAmount,
 			&m.StartDate,
@@ -110,6 +106,9 @@ func (h *MandatesHandler) ListMandates(w http.ResponseWriter, r *http.Request) {
 			&m.FrequencyType,
 			&m.Status,
 			&m.CreatedAt,
+			&m.CustomerName,
+			&m.CheckNumber,
+			&m.BranchName,
 		); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
