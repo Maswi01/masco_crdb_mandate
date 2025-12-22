@@ -108,7 +108,7 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	rows, err := h.DB.Query(`
-		 SELECT p.id, p.mandate_id, p.amount, p.payment_date, p.status,
+		 SELECT p.id, p.mandate_id, p.amount, p.payment_date AS paid_at, p.status,
 			 CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
 			 c.check_number, b.branch_name
 		 FROM payments p
