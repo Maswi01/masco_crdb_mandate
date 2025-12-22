@@ -113,12 +113,31 @@ type CreateMandateRequest struct {
 	PhoneNumber       string  `json:"phone_number"`
 	DebitAccount      string  `json:"debit_account"`
 	BillDetails       string  `json:"bill_details"`
+	CreatedBy         int     `json:"created_by"` // Optionally allow frontend to supply, but will override from JWT
 }
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
 	var req CreateMandateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+	// Extract user id from JWT
+	userID := 0
+	authHeader := r.Header.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+		token, _ := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
+			return []byte("your_jwt_secret_here"), nil // Replace with actual secret
+		})
+		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
+			if sub, ok := claims["sub"].(float64); ok {
+				userID = int(sub)
+			}
+		}
+	}
+	if userID == 0 {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return
 	}
 
@@ -215,27 +234,43 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	_, err = h.DB.Exec(`
-		INSERT INTO mandates (
-			customer_id, total_amount, installment_amount,
-			start_date, end_date, frequency, frequency_type,
-			status, created_at, request_id
-		) VALUES (?,?,?,?,?,?,?,'Waiting Approval',NOW(),?)
-	`,
-		req.CustomerID,
-		req.TotalAmount,
-		req.InstallmentAmount,
-		convertDDMMYYYYToISO(req.StartDate),
-		convertDDMMYYYYToISO(req.EndDate),
-		req.Frequency,
-		req.FrequencyType,
-		requestID,
-	)
 
-	if err != nil {
-		http.Error(w, "db insert failed", http.StatusInternalServerError)
-		return
-	}
+	       // Debug: log what is being inserted
+	       fmt.Printf("[MANDATE INSERT] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, request_id=%v\n",
+		       req.CustomerID,
+		       req.TotalAmount,
+		       req.InstallmentAmount,
+		       convertDDMMYYYYToISO(req.StartDate),
+		       convertDDMMYYYYToISO(req.EndDate),
+		       req.Frequency,
+		       req.FrequencyType,
+		       requestID,
+	       )
+
+		   _, err = h.DB.Exec(`
+			   INSERT INTO mandates (
+				   customer_id, total_amount, installment_amount,
+				   start_date, end_date, frequency, frequency_type,
+				   bill_details, status, created_by, created_at, request_id
+			   ) VALUES (?,?,?,?,?,?,?,?,?,'Waiting Approval',?,NOW(),?)
+		   `,
+			   req.CustomerID,
+			   req.TotalAmount,
+			   req.InstallmentAmount,
+			   convertDDMMYYYYToISO(req.StartDate),
+			   convertDDMMYYYYToISO(req.EndDate),
+			   req.Frequency,
+			   req.FrequencyType,
+			   req.BillDetails,
+			   userID,
+			   requestID,
+		   )
+
+	       if err != nil {
+		       fmt.Printf("[MANDATE INSERT ERROR] %v\n", err)
+		       http.Error(w, "db insert failed", http.StatusInternalServerError)
+		       return
+	       }
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
