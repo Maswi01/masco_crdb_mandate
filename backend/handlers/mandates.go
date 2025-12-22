@@ -144,7 +144,140 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-// Helper to load JWT secret from config
+	cfg := loadCRDBConfig(h.DB)
+	requestID := uuid.New().String()
+
+	// Use last 4 digits of debit account for checksum
+	debitLast4 := req.DebitAccount
+	if len(debitLast4) > 4 {
+		debitLast4 = debitLast4[len(debitLast4)-4:]
+	}
+	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
+	hash := sha256.Sum256([]byte(inputForHashing))
+	checksum := hex.EncodeToString(hash[:])
+
+	// Use struct with PascalCase JSON tags to match CRDB API
+	type crdbMandateRequest struct {
+		PartnerId         string `json:"PartnerId"`
+		Checksum          string `json:"Checksum"`
+		PhoneNumber       string `json:"PhoneNumber"`
+		DebitAccount      string `json:"DebitAccount"`
+		TotalAmount       string `json:"TotalAmount"`
+		InstallmentAmount string `json:"InstallmentAmount"`
+		StartDate         string `json:"StartDate"`
+		EndDate           string `json:"EndDate"`
+		Frequency         string `json:"Frequency"`
+		FrequencyType     string `json:"FrequencyType"`
+		BillDetails       string `json:"BillDetails"`
+	}
+	payload := crdbMandateRequest{
+		PartnerId:         cfg.PartnerID,
+		Checksum:          checksum,
+		PhoneNumber:       req.PhoneNumber,
+		DebitAccount:      req.DebitAccount,
+		TotalAmount:       fmt.Sprintf("%.2f", req.TotalAmount),
+		InstallmentAmount: fmt.Sprintf("%.2f", req.InstallmentAmount),
+		StartDate:         req.StartDate,
+		EndDate:           req.EndDate,
+		Frequency:         fmt.Sprintf("%d", req.Frequency),
+		FrequencyType:     req.FrequencyType,
+		BillDetails:       req.BillDetails,
+	}
+	body, _ := json.Marshal(payload)
+
+	httpReq, _ := http.NewRequest(
+		http.MethodPost,
+		cfg.SimbankingEP,
+		bytes.NewBuffer(body),
+	)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	token, err := tokenManager.GetToken()
+	if err != nil {
+		http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
+		return
+	}
+	httpReq.Header.Set("Authorization", "Bearer "+token)
+	httpReq.Header.Set("RequestId", requestID)
+	httpReq.Header.Set("AppVersion", "3.0.0")
+	httpReq.Header.Set("AppId", "INTERNET")
+	httpReq.Header.Set("Channel", "IB")
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	rawResp, _ := io.ReadAll(resp.Body)
+
+	// Build curl command for frontend display
+	curlCmd := fmt.Sprintf(
+		"curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
+		cfg.SimbankingEP,
+		token,
+		requestID,
+		string(body),
+	)
+	appendCrdbCallLog(crdbCallLog{
+		Time:        time.Now(),
+		URL:         cfg.SimbankingEP,
+		Checksum:    checksum,
+		RequestBody: string(body),
+		Curl:        curlCmd,
+		HTTPStatus:  resp.StatusCode,
+		RawResponse: string(rawResp),
+	})
+
+	if resp.StatusCode != http.StatusOK {
+		http.Error(w, "CRDB rejected mandate", http.StatusBadRequest)
+		return
+	}
+
+	// Debug: log what is being inserted
+	fmt.Printf("[MANDATE INSERT] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, request_id=%v\n",
+		req.CustomerID,
+		req.TotalAmount,
+		req.InstallmentAmount,
+		convertDDMMYYYYToISO(req.StartDate),
+		convertDDMMYYYYToISO(req.EndDate),
+		req.Frequency,
+		req.FrequencyType,
+		requestID,
+	)
+
+	_, err = h.DB.Exec(`
+		INSERT INTO mandates (
+			customer_id, total_amount, installment_amount,
+			start_date, end_date, frequency, frequency_type,
+			bill_details, status, created_by, created_at, request_id
+		) VALUES (?,?,?,?,?,?,?,?,?,'Waiting Approval',?,NOW(),?)
+	`,
+		req.CustomerID,
+		req.TotalAmount,
+		req.InstallmentAmount,
+		convertDDMMYYYYToISO(req.StartDate),
+		convertDDMMYYYYToISO(req.EndDate),
+		req.Frequency,
+		req.FrequencyType,
+		req.BillDetails,
+		userID,
+		requestID,
+	)
+
+	if err != nil {
+		fmt.Printf("[MANDATE INSERT ERROR] %v\n", err)
+		http.Error(w, "db insert failed", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"status":     "SUCCESS",
+		"request_id": requestID,
+	})
 }
 
 func loadJWTSecret(db *sql.DB) string {
