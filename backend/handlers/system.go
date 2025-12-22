@@ -259,25 +259,27 @@ func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request
 // tunnels from `ipsec status` output. It only reports tunnels that the
 // backend can actually see, so there are no fake Masco/masco entries.
 func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel {
-	lines := strings.Split(out, "\n")
-	if byName == nil {
-		byName = make(map[string]*IPsecTunnel)
-	}
+		lines := strings.Split(out, "\n")
+		if byName == nil {
+			byName = make(map[string]*IPsecTunnel)
+		}
 
-		       for _, raw := range lines {
-			       line := strings.TrimSpace(raw)
-			       if line == "" {
-				       continue
-			       }
+		var lastConnName string
 
-			       // Match connection name lines (e.g. crdb-prod: ...)
-			       if idx := strings.Index(line, ":"); idx > 0 {
-				       name := strings.TrimSpace(line[:idx])
-				       lastConnName = name
-				       t := byName[name]
-				       if t == nil {
-					       t = &IPsecTunnel{ID: name, Name: name}
-					       byName[name] = t
+		for _, raw := range lines {
+			line := strings.TrimSpace(raw)
+			if line == "" {
+				continue
+			}
+
+			// Match connection name lines (e.g. crdb-prod: ...)
+			if idx := strings.Index(line, ":"); idx > 0 {
+				name := strings.TrimSpace(line[:idx])
+				lastConnName = name
+				t := byName[name]
+				if t == nil {
+					t = &IPsecTunnel{ID: name, Name: name}
+					byName[name] = t
 				       }
 
 				       // Local/remote address lines

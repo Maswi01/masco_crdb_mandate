@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+	"strings"
+	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/google/uuid"
 )
