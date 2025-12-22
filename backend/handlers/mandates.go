@@ -25,25 +25,25 @@ var tokenManager = NewTokenManager()
 
 /* =========================================================
    TYPES & HANDLER
-========================================================= */
-
-type MandatesHandler struct {
-	DB *sql.DB
-
-	liquidationPending map[int]time.Time
-	liquidationMu      sync.Mutex
-}
-
 /* =========================================================
-   HELPERS
+   LIST MANDATES
 ========================================================= */
 
-func convertDDMMYYYYToISO(d string) string {
-	// Try dd/MM/yyyy
-	t, err := time.Parse("02/01/2006", d)
-	if err == nil {
-		return t.Format("2006-01-02")
 	}
+	ID                int       `json:"id"`
+	CustomerID        int       `json:"customer_id"`
+	TotalAmount       float64   `json:"total_amount"`
+	InstallmentAmount float64   `json:"installment_amount"`
+	StartDate         string    `json:"start_date"`
+	EndDate           string    `json:"end_date"`
+	Frequency         int       `json:"frequency"`
+	FrequencyType     string    `json:"frequency_type"`
+	Status            string    `json:"status"`
+	CreatedAt         time.Time `json:"created_at"`
+	CustomerName      *string   `json:"customer_name,omitempty"`
+	CheckNumber       *string   `json:"check_number,omitempty"`
+	BranchName        *string   `json:"branch_name,omitempty"`
+}
 	// Try dd-MM-yyyy
 	t, err = time.Parse("02-01-2006", d)
 	if err == nil {
