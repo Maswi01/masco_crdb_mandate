@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"masco_crdb_mandate/backend/config"
+	"masco_crdb_backend/backend/config"
 )
 
 // Global TokenManager instance
