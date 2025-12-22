@@ -124,13 +124,14 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "invalid payload", http.StatusBadRequest)
 		return
 	}
-	// Extract user id from JWT
+	// Extract user id from JWT using secret from config
 	userID := 0
 	authHeader := r.Header.Get("Authorization")
+	jwtSecret := loadJWTSecret(h.DB)
 	if strings.HasPrefix(authHeader, "Bearer ") {
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 		token, _ := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
-			return []byte("your_jwt_secret_here"), nil // Replace with actual secret
+			return []byte(jwtSecret), nil
 		})
 		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
 			if sub, ok := claims["sub"].(float64); ok {
@@ -142,6 +143,17 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
 		return
 	}
+
+// Helper to load JWT secret from config
+}
+
+func loadJWTSecret(db *sql.DB) string {
+	// If you have a global config, use that instead of DB
+	// Here, we just call LoadConfig from config.go
+	// You may want to optimize this to avoid loading config on every request
+	cfg := LoadConfig()
+	return cfg.JWTSecret
+}
 
 	cfg := loadCRDBConfig(h.DB)
 	requestID := uuid.New().String()
