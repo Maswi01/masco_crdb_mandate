@@ -287,57 +287,6 @@ func loadJWTSecret(db *sql.DB) string {
 	cfg := LoadConfig()
 	return cfg.JWTSecret
 }
-
-	cfg := loadCRDBConfig(h.DB)
-	requestID := uuid.New().String()
-
-	// Use last 4 digits of debit account for checksum
-	debitLast4 := req.DebitAccount
-	if len(debitLast4) > 4 {
-		debitLast4 = debitLast4[len(debitLast4)-4:]
-	}
-	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
-	hash := sha256.Sum256([]byte(inputForHashing))
-	checksum := hex.EncodeToString(hash[:])
-
-
-	       // Use struct with PascalCase JSON tags to match CRDB API
-	       type crdbMandateRequest struct {
-		       PartnerId         string `json:"PartnerId"`
-		       Checksum          string `json:"Checksum"`
-		       PhoneNumber       string `json:"PhoneNumber"`
-		       DebitAccount      string `json:"DebitAccount"`
-		       TotalAmount       string `json:"TotalAmount"`
-		       InstallmentAmount string `json:"InstallmentAmount"`
-		       StartDate         string `json:"StartDate"`
-		       EndDate           string `json:"EndDate"`
-		       Frequency         string `json:"Frequency"`
-		       FrequencyType     string `json:"FrequencyType"`
-		       BillDetails       string `json:"BillDetails"`
-	       }
-	       payload := crdbMandateRequest{
-		       PartnerId:         cfg.PartnerID,
-		       Checksum:          checksum,
-		       PhoneNumber:       req.PhoneNumber,
-		       DebitAccount:      req.DebitAccount,
-		       TotalAmount:       fmt.Sprintf("%.2f", req.TotalAmount),
-		       InstallmentAmount: fmt.Sprintf("%.2f", req.InstallmentAmount),
-		       StartDate:         req.StartDate,
-		       EndDate:           req.EndDate,
-		       Frequency:         fmt.Sprintf("%d", req.Frequency),
-		       FrequencyType:     req.FrequencyType,
-		       BillDetails:       req.BillDetails,
-	       }
-	       body, _ := json.Marshal(payload)
-
-	httpReq, _ := http.NewRequest(
-		http.MethodPost,
-		cfg.SimbankingEP,
-		bytes.NewBuffer(body),
-	)
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json")
-	       token, err := tokenManager.GetToken()
 	       if err != nil {
 		       http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
 		       return
