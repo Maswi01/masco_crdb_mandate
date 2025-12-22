@@ -275,12 +275,11 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 			// Match connection name lines (e.g. crdb-prod: ...)
 			if idx := strings.Index(line, ":"); idx > 0 {
 				name := strings.TrimSpace(line[:idx])
-				lastConnName = name
 				t := byName[name]
 				if t == nil {
 					t = &IPsecTunnel{ID: name, Name: name}
 					byName[name] = t
-				       }
+				}
 
 				       // Local/remote address lines
 				       if strings.Contains(line, "local:") {
