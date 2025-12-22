@@ -29,11 +29,10 @@ type MandateReport struct {
 	BranchName        *string    `json:"branch_name,omitempty"`
 }
 
-type PaymentReport struct {
 	ID            int        `json:"id"`
 	MandateID     int        `json:"mandate_id"`
 	Amount        float64    `json:"amount"`
-	PaidAt        *string    `json:"paid_at"`
+	PaymentDate   *string    `json:"payment_date"`
 	Status        string     `json:"status"`
 	CustomerName  *string    `json:"customer_name,omitempty"`
 	CheckNumber   *string    `json:"check_number,omitempty"`
@@ -126,13 +125,13 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 	var out []PaymentReport
 	   for rows.Next() {
 			var p PaymentReport
-			var paidAt sql.NullString
+			var paymentDate sql.NullString
 			var customerName, checkNumber, branchName sql.NullString
 			if err := rows.Scan(
 				&p.ID,
 				&p.MandateID,
 				&p.Amount,
-				&paidAt,
+				&paymentDate,
 				&p.Status,
 				&customerName,
 				&checkNumber,
@@ -142,10 +141,10 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 				_ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
 				return
 			}
-			if paidAt.Valid {
-				p.PaidAt = &paidAt.String
+			if paymentDate.Valid {
+				p.PaymentDate = &paymentDate.String
 			} else {
-				p.PaidAt = nil
+				p.PaymentDate = nil
 			}
 			if customerName.Valid {
 				p.CustomerName = &customerName.String
