@@ -215,14 +215,14 @@ type MandatesHandler struct {
 }
 
 // convertDDMMYYYYToISO converts a date from dd-MM-yyyy to yyyy-MM-dd. If already in yyyy-MM-dd or invalid, returns as is.
+// convertDDMMYYYYToISO converts a date from dd-MM-yyyy to yyyy-MM-dd. If already in yyyy-MM-dd or invalid, returns as is.
 func convertDDMMYYYYToISO(d string) string {
-    t, err := time.Parse("02-01-2006", d)
-    if err == nil {
-	   fmt.Printf("[DEBUG] Logging outbound CRDB call (success) for request_id=%s, status=%d\n", requestID, resp.StatusCode)
-        return t.Format("2006-01-02")
-    }
-    // If already yyyy-MM-dd or invalid, return as is
-    return d
+	t, err := time.Parse("02-01-2006", d)
+	if err == nil {
+		return t.Format("2006-01-02")
+	}
+	// If already yyyy-MM-dd or invalid, return as is
+	return d
 }
 
 // Global TokenManager instance
