@@ -532,11 +532,11 @@ export function SystemPanel() {
                 <div className="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-2">
                   <span>
                     <span className="font-semibold">HTTP:</span>{' '}
-                    {entry.http_status ?? entry.HTTPStatus ?? 0}
+                    {entry.http_status ?? 0}
                   </span>
                   <span>
                     <span className="font-semibold">CRDB:</span>{' '}
-                    {entry.crdb_code ?? entry.CRDBCode ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
+                    {entry.crdb_code ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
                   </span>
                 </div>
                 <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
