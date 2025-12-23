@@ -21,47 +21,82 @@ import (
 
 // RecentCrdbCalls returns the most recent CRDB callbacks for system status UI
 func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
-   // Example: fetch last 20 callbacks from mandates and payments tables
-   type CallbackEntry struct {
-	   ID          int       `json:"id"`
-	   Type        string    `json:"type"`
-	   Reference   int       `json:"reference"`
-	   Status      string    `json:"status"`
-	   RequestId   string    `json:"requestId"`
-	   UpdatedAt   time.Time `json:"updatedAt"`
+   // Outbound requests (from in-memory crdbCallLogs)
+   type OutboundEntry struct {
+	   Time        time.Time `json:"time"`
+	   URL         string    `json:"url"`
+	   Checksum    string    `json:"checksum"`
+	   RequestBody string    `json:"request_body"`
+	   Curl        string    `json:"curl"`
+	   HTTPStatus  int       `json:"http_status"`
+	   CRDBCode    int       `json:"crdb_code"`
+	   CRDBMessage string    `json:"crdb_message"`
+	   RawResponse string    `json:"raw_response"`
+	   Direction   string    `json:"direction"`
    }
 
-   var entries []CallbackEntry
+   // Call logs (outbound)
+   crdbCallLogsMu.Lock()
+   outbound := make([]OutboundEntry, len(crdbCallLogs))
+   for i, log := range crdbCallLogs {
+	   outbound[i] = OutboundEntry{
+		   Time:        log.Time,
+		   URL:         log.URL,
+		   Checksum:    log.Checksum,
+		   RequestBody: log.RequestBody,
+		   Curl:        log.Curl,
+		   HTTPStatus:  log.HTTPStatus,
+		   CRDBCode:    log.CRDBCode,
+		   CRDBMessage: log.CRDBMessage,
+		   RawResponse: log.RawResponse,
+		   Direction:   "outbound",
+	   }
+   }
+   crdbCallLogsMu.Unlock()
 
-   // Mandate callbacks
-   rows, err := h.DB.Query(`SELECT id, 'mandate' as type, crdb_reference, status, request_id, updated_at FROM mandates WHERE crdb_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
+   // Callbacks (from mandates/payments, all rows)
+   type CallbackEntry struct {
+	   ID        int       `json:"id"`
+	   Type      string    `json:"type"`
+	   Reference int       `json:"reference"`
+	   Status    string    `json:"status"`
+	   RequestId string    `json:"requestId"`
+	   UpdatedAt time.Time `json:"updatedAt"`
+	   Direction string    `json:"direction"`
+   }
+   var callbacks []CallbackEntry
+   rows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
    if err == nil {
 	   defer rows.Close()
 	   for rows.Next() {
 		   var e CallbackEntry
 		   if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-			   entries = append(entries, e)
+			   e.Direction = "callback"
+			   callbacks = append(callbacks, e)
 		   }
 	   }
    }
-
-   // Payment callbacks
-   rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, transaction_reference, status, request_id, updated_at FROM payments WHERE transaction_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
+   rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, IFNULL(transaction_reference, 0), status, request_id, updated_at FROM payments ORDER BY updated_at DESC LIMIT 10`)
    if err2 == nil {
 	   defer rows2.Close()
 	   for rows2.Next() {
 		   var e CallbackEntry
 		   if err := rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-			   entries = append(entries, e)
+			   e.Direction = "callback"
+			   callbacks = append(callbacks, e)
 		   }
 	   }
    }
 
-   // Sort by updatedAt descending (if needed)
-   // sort.Slice(entries, func(i, j int) bool { return entries[i].UpdatedAt.After(entries[j].UpdatedAt) })
-
+   // Combine and return both
    w.Header().Set("Content-Type", "application/json")
-   _ = json.NewEncoder(w).Encode(entries)
+   _ = json.NewEncoder(w).Encode(struct {
+	   Outbound  []OutboundEntry  `json:"outbound"`
+	   Callbacks []CallbackEntry  `json:"callbacks"`
+   }{
+	   Outbound:  outbound,
+	   Callbacks: callbacks,
+   })
 }
 
 // Unified CRDB callback handler for both mandate and payment status updates
