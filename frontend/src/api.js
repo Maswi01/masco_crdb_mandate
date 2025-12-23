@@ -75,9 +75,13 @@ export async function createMandate(payload, authToken) {
 }
 
 export async function liquidateMandate(payload) {
+  // Accept optional authToken as second argument
+  let authToken = arguments[1];
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
   const res = await fetch(`${API_BASE_URL}/api/mandates/liquidate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
