@@ -66,6 +66,9 @@ export function LiquidateMandate() {
           startDate: m.start_date || m.startDate,
           endDate: m.end_date || m.endDate,
           status: m.status,
+          phoneNumber: m.phone_number || m.phoneNumber || '',
+          accountNumber: m.debit_account || m.debitAccount || m.account_number || m.accountNumber || '',
+          requestId: m.request_id || m.requestId || '',
         };
       })
       .filter(Boolean)
