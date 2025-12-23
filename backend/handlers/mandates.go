@@ -18,91 +18,57 @@ import (
 	"masco_crdb_backend/config"
 )
 
-// Global variables (declared elsewhere in your codebase)
-// var crdbCallLogs []crdbCallLog
-// var crdbCallLogsMu sync.Mutex
-// var tokenManager TokenManager // your token manager
+// Global CRDB call logs (in-memory, shared)
+var (
+	crdbCallLogs   []crdbCallLog
+	crdbCallLogsMu sync.Mutex
+)
 
-// RecentCrdbCalls returns the most recent CRDB callbacks for system status UI
-func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
-	// Outbound requests (from in-memory crdbCallLogs)
-	type OutboundEntry struct {
-		Time        time.Time `json:"time"`
-		URL         string    `json:"url"`
-		Checksum    string    `json:"checksum"`
-		RequestBody string    `json:"request_body"`
-		Curl        string    `json:"curl"`
-		HTTPStatus  int       `json:"http_status"`
-		CRDBCode    int       `json:"crdb_code"`
-		CRDBMessage string    `json:"crdb_message"`
-		RawResponse string    `json:"raw_response"`
-		Direction   string    `json:"direction"`
-	}
-
-	// Call logs (outbound)
-	crdbCallLogsMu.Lock()
-	outbound := make([]OutboundEntry, len(crdbCallLogs))
-	for i, log := range crdbCallLogs {
-		outbound[i] = OutboundEntry{
-			Time:        log.Time,
-			URL:         log.URL,
-			Checksum:    log.Checksum,
-			RequestBody: log.RequestBody,
-			Curl:        log.Curl,
-			HTTPStatus:  log.HTTPStatus,
-			CRDBCode:    log.CRDBCode,
-			CRDBMessage: log.CRDBMessage,
-			RawResponse: log.RawResponse,
-			Direction:   "outbound",
-		}
-	}
-	crdbCallLogsMu.Unlock()
-
-	// Callbacks (from mandates/payments, all rows)
-	type CallbackEntry struct {
-		ID        int       `json:"id"`
-		Type      string    `json:"type"`
-		Reference int       `json:"reference"`
-		Status    string    `json:"status"`
-		RequestId string    `json:"requestId"`
-		UpdatedAt time.Time `json:"updatedAt"`
-		Direction string    `json:"direction"`
-	}
-	var callbacks []CallbackEntry
-	rows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var e CallbackEntry
-			if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-				e.Direction = "callback"
-				callbacks = append(callbacks, e)
-			}
-		}
-	}
-	rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, IFNULL(transaction_reference, 0), status, request_id, updated_at FROM payments ORDER BY updated_at DESC LIMIT 10`)
-	if err2 == nil {
-		defer rows2.Close()
-		for rows2.Next() {
-			var e CallbackEntry
-			if err := rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-				e.Direction = "callback"
-				callbacks = append(callbacks, e)
-			}
-		}
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(struct {
-		Outbound  []OutboundEntry `json:"outbound"`
-		Callbacks []CallbackEntry `json:"callbacks"`
-	}{
-		Outbound:  outbound,
-		Callbacks: callbacks,
-	})
+// Token manager - replace this with your real implementation (e.g. injected via constructor)
+var tokenManager interface {
+	GetToken() (string, error)
 }
 
-// Unified CRDB callback handler for both mandate and payment status updates
+// Handler struct
+type MandatesHandler struct {
+	DB *sql.DB
+}
+
+// Internal log struct
+type crdbCallLog struct {
+	Time        time.Time
+	URL         string
+	Checksum    string
+	RequestBody string
+	Curl        string
+	HTTPStatus  int
+	CRDBCode    int
+	CRDBMessage string
+	RawResponse string
+}
+
+// Request structs
+type CreateMandateRequest struct {
+	CustomerID        int     `json:"customer_id"`
+	TotalAmount       float64 `json:"total_amount"`
+	InstallmentAmount float64 `json:"installment_amount"`
+	StartDate         string  `json:"start_date"`     // dd-MM-yyyy
+	EndDate           string  `json:"end_date"`       // dd-MM-yyyy
+	Frequency         int     `json:"frequency"`
+	FrequencyType     string  `json:"frequency_type"`
+	PhoneNumber       string  `json:"phone_number"`
+	DebitAccount      string  `json:"debit_account"`
+	BillDetails       string  `json:"bill_details"`
+}
+
+type LiquidateMandateRequest struct {
+	MandateID    int    `json:"mandate_id"`
+	PhoneNumber  string `json:"phone_number"`
+	DebitAccount string `json:"debit_account"`
+	RequestID    string `json:"request_id"`
+}
+
+// CRDB callback types
 type CrdbUnifiedCallback struct {
 	CallbackType string          `json:"callbackType"`
 	RequestId    string          `json:"requestId"`
@@ -125,6 +91,130 @@ type CrdbPaymentStatusData struct {
 	CollectionDate       *string  `json:"collectionDate,omitempty"`
 	TransactionDateTime  *string  `json:"transactionDateTime,omitempty"`
 	Remarks              *string  `json:"remarks,omitempty"`
+}
+
+type CrdbCallbackPayload struct {
+	RequestId string `json:"requestId"`
+	Status    string `json:"status"`
+}
+
+// Helpers
+func convertDDMMYYYYToISO(dateStr string) string {
+	if dateStr == "" {
+		return ""
+	}
+	parts := strings.Split(dateStr, "-")
+	if len(parts) != 3 {
+		return dateStr
+	}
+	day, month, year := parts[0], parts[1], parts[2]
+	if len(day) == 1 {
+		day = "0" + day
+	}
+	if len(month) == 1 {
+		month = "0" + month
+	}
+	return fmt.Sprintf("%s-%s-%s", year, month, day)
+}
+
+func loadJWTSecret(db *sql.DB) string {
+	cfg := config.LoadConfig()
+	return cfg.JWTSecret
+}
+
+func loadCRDBConfig(db *sql.DB) config.CRDBConfig {
+	// Adjust based on your actual config package
+	return config.LoadCRDBConfig() // assuming this exists
+}
+
+func appendCrdbCallLog(log crdbCallLog) {
+	crdbCallLogsMu.Lock()
+	defer crdbCallLogsMu.Unlock()
+	crdbCallLogs = append(crdbCallLogs, log)
+	if len(crdbCallLogs) > 200 {
+		crdbCallLogs = crdbCallLogs[len(crdbCallLogs)-200:]
+	}
+}
+
+// ================================================
+// ENDPOINTS
+// ================================================
+
+// GET /api/crdb/recent-calls (for system status UI)
+func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
+	type OutboundEntry struct {
+		Time        time.Time `json:"time"`
+		URL         string    `json:"url"`
+		Checksum    string    `json:"checksum"`
+		RequestBody string    `json:"request_body"`
+		Curl        string    `json:"curl"`
+		HTTPStatus  int       `json:"http_status"`
+		CRDBCode    int       `json:"crdb_code"`
+		CRDBMessage string    `json:"crdb_message"`
+		RawResponse string    `json:"raw_response"`
+		Direction   string    `json:"direction"`
+	}
+
+	crdbCallLogsMu.Lock()
+	outbound := make([]OutboundEntry, len(crdbCallLogs))
+	for i, log := range crdbCallLogs {
+		outbound[i] = OutboundEntry{
+			Time:        log.Time,
+			URL:         log.URL,
+			Checksum:    log.Checksum,
+			RequestBody: log.RequestBody,
+			Curl:        log.Curl,
+			HTTPStatus:  log.HTTPStatus,
+			CRDBCode:    log.CRDBCode,
+			CRDBMessage: log.CRDBMessage,
+			RawResponse: log.RawResponse,
+			Direction:   "outbound",
+		}
+	}
+	crdbCallLogsMu.Unlock()
+
+	type CallbackEntry struct {
+		ID        int       `json:"id"`
+		Type      string    `json:"type"`
+		Reference int       `json:"reference"`
+		Status    string    `json:"status"`
+		RequestId string    `json:"requestId"`
+		UpdatedAt time.Time `json:"updatedAt"`
+		Direction string    `json:"direction"`
+	}
+
+	var callbacks []CallbackEntry
+
+	rows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var e CallbackEntry
+			rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt)
+			e.Direction = "callback"
+			callbacks = append(callbacks, e)
+		}
+	}
+
+	rows2, err := h.DB.Query(`SELECT id, 'payment' as type, IFNULL(transaction_reference, 0), status, request_id, updated_at FROM payments ORDER BY updated_at DESC LIMIT 10`)
+	if err == nil {
+		defer rows2.Close()
+		for rows2.Next() {
+			var e CallbackEntry
+			rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt)
+			e.Direction = "callback"
+			callbacks = append(callbacks, e)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(struct {
+		Outbound  []OutboundEntry `json:"outbound"`
+		Callbacks []CallbackEntry `json:"callbacks"`
+	}{
+		Outbound:  outbound,
+		Callbacks: callbacks,
+	})
 }
 
 // POST /api/crdb/callback
@@ -154,12 +244,11 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		} else {
 			respMsg = "Mandate not found for update"
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		json.NewEncoder(w).Encode(map[string]any{
 			"requestId":  cb.RequestId,
 			"receivedAt": time.Now(),
 			"message":    respMsg,
 		})
-		return
 
 	case "PAYMENT_STATUS":
 		var data CrdbPaymentStatusData
@@ -177,13 +266,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			status = "Insufficient Amount"
 		}
 		res, err := h.DB.Exec(`UPDATE payments SET status = ?, amount = IFNULL(?, amount), payment_date = IFNULL(?, payment_date), transaction_reference = IFNULL(?, transaction_reference), failure_reason = IFNULL(?, failure_reason), processed_at = NOW() WHERE id = ?`,
-			status,
-			data.Amount,
-			data.CollectionDate,
-			data.TransactionReference,
-			data.Remarks,
-			data.Reference,
-		)
+			status, data.Amount, data.CollectionDate, data.TransactionReference, data.Remarks, data.Reference)
 		if err != nil {
 			http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
 			return
@@ -196,26 +279,26 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
 			respMsg = "Payment record not found for update"
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		json.NewEncoder(w).Encode(map[string]any{
 			"requestId":  cb.RequestId,
 			"receivedAt": time.Now(),
 			"message":    respMsg,
 		})
-		return
 
 	default:
-		http.Error(w, "unknown callback type: "+cb.CallbackType, http.StatusBadRequest)
-		return
+		http.Error(w, "unknown callback type", http.StatusBadRequest)
 	}
 }
 
+// POST /api/mandates
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
 	var req CreateMandateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid payload", http.StatusBadRequest)
 		return
 	}
-	// Extract user id from JWT
+
+	// JWT auth
 	userID := 0
 	authHeader := r.Header.Get("Authorization")
 	jwtSecret := loadJWTSecret(h.DB)
@@ -238,7 +321,6 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	cfg := loadCRDBConfig(h.DB)
 	requestID := uuid.New().String()
 
-	// Checksum
 	debitLast4 := req.DebitAccount
 	if len(debitLast4) > 4 {
 		debitLast4 = debitLast4[len(debitLast4)-4:]
@@ -260,6 +342,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		FrequencyType     string `json:"FrequencyType"`
 		BillDetails       string `json:"BillDetails"`
 	}
+
 	payload := crdbMandateRequest{
 		PartnerId:         cfg.PartnerID,
 		Checksum:          checksum,
@@ -299,11 +382,11 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	rawResp, _ := io.ReadAll(resp.Body)
 
-	// Build curl command
 	curlCmd := fmt.Sprintf(
 		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
-		cfg.SimbankingEP, token, requestID, string(body),
+		cfg.SimbankingEP, token, requestID, strings.ReplaceAll(string(body), "'", "'\\''"),
 	)
+
 	appendCrdbCallLog(crdbCallLog{
 		Time:        time.Now(),
 		URL:         cfg.SimbankingEP,
@@ -317,20 +400,17 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	if resp.StatusCode != http.StatusOK {
 		var crdbErr struct {
 			ResponseHeader struct {
-				StatusCode    int                    `json:"StatusCode"`
-				StatusMessage string                 `json:"StatusMessage"`
-				StatusDesc    string                 `json:"StatusDesc"`
-				ErrorCode     string                 `json:"ErrorCode"`
 				ErrorMessage  string                 `json:"ErrorMessage"`
 				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
 			} `json:"ResponseHeader"`
 		}
 		msg := "CRDB rejected mandate"
-		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
+		if json.Unmarshal(rawResp, &crdbErr) == nil {
 			if crdbErr.ResponseHeader.ErrorMessage != "" {
 				msg = crdbErr.ResponseHeader.ErrorMessage
 			}
-			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+			// simplistic metadata handling
+			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
 				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
 					if s, ok := v.(string); ok && s != "" {
 						msg += ": " + s
@@ -342,11 +422,6 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-
-	fmt.Printf("[MANDATE INSERT] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, request_id=%v\n",
-		req.CustomerID, req.TotalAmount, req.InstallmentAmount,
-		convertDDMMYYYYToISO(req.StartDate), convertDDMMYYYYToISO(req.EndDate),
-		req.Frequency, req.FrequencyType, requestID)
 
 	_, err = h.DB.Exec(`
 		INSERT INTO mandates (
@@ -366,28 +441,13 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	json.NewEncoder(w).Encode(map[string]any{
 		"status":     "SUCCESS",
 		"request_id": requestID,
 	})
 }
 
-func loadJWTSecret(db *sql.DB) string {
-	cfg := config.LoadConfig()
-	return cfg.JWTSecret
-}
-
-/* =========================================================
-   LIQUIDATE MANDATE
-========================================================= */
-
-type LiquidateMandateRequest struct {
-	MandateID    int    `json:"mandate_id"`
-	PhoneNumber  string `json:"phone_number"`
-	DebitAccount string `json:"debit_account"`
-	RequestID    string `json:"request_id"`
-}
-
+// POST /api/mandates/liquidate
 func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Request) {
 	var req LiquidateMandateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -401,7 +461,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	var customerID int
 	var originalRequestID string
-	err := h.DB.QueryRow("SELECT customer_id, request_id FROM mandates WHERE id = ?", req.MandateID).Scan(&customerID, &originalRequestID)
+	err := h.DB.QueryRow("SELECT customer_id, request_id FROM mandates WHERE id = ?", req.MandateID).
+		Scan(&customerID, &originalRequestID)
 	if err != nil {
 		http.Error(w, "Invalid mandate_id or mandate not found", http.StatusBadRequest)
 		return
@@ -425,7 +486,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		BillDetails:       "Liquidation",
 	}
 
-	requestID := originalRequestID
+	requestID := originalRequestID // Reuse original request ID
 
 	// JWT auth (same as CreateMandate)
 	userID := 0
@@ -448,6 +509,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	cfg := loadCRDBConfig(h.DB)
+
 	debitLast4 := liquidationReq.DebitAccount
 	if len(debitLast4) > 4 {
 		debitLast4 = debitLast4[len(debitLast4)-4:]
@@ -469,6 +531,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		FrequencyType     string `json:"FrequencyType"`
 		BillDetails       string `json:"BillDetails"`
 	}
+
 	payload := crdbMandateRequest{
 		PartnerId:         cfg.PartnerID,
 		Checksum:          checksum,
@@ -511,20 +574,16 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	if resp.StatusCode != http.StatusOK {
 		var crdbErr struct {
 			ResponseHeader struct {
-				StatusCode    int                    `json:"StatusCode"`
-				StatusMessage string                 `json:"StatusMessage"`
-				StatusDesc    string                 `json:"StatusDesc"`
-				ErrorCode     string                 `json:"ErrorCode"`
 				ErrorMessage  string                 `json:"ErrorMessage"`
 				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
 			} `json:"ResponseHeader"`
 		}
 		msg := "CRDB rejected liquidation"
-		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
+		if json.Unmarshal(rawResp, &crdbErr) == nil {
 			if crdbErr.ResponseHeader.ErrorMessage != "" {
 				msg = crdbErr.ResponseHeader.ErrorMessage
 			}
-			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
 				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
 					if s, ok := v.(string); ok && s != "" {
 						msg += ": " + s
@@ -539,8 +598,9 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	curlCmd := fmt.Sprintf(
 		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
-		cfg.SimbankingEP, token, requestID, string(body),
+		cfg.SimbankingEP, token, requestID, strings.ReplaceAll(string(body), "'", "'\\''"),
 	)
+
 	appendCrdbCallLog(crdbCallLog{
 		Time:        time.Now(),
 		URL:         cfg.SimbankingEP,
@@ -559,21 +619,13 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	json.NewEncoder(w).Encode(map[string]any{
 		"status":     "SUCCESS",
 		"request_id": requestID,
 	})
 }
 
-/* =========================================================
-   LEGACY CRDB CALLBACK (kept for backward compatibility)
-========================================================= */
-
-type CrdbCallbackPayload struct {
-	RequestId string `json:"requestId"`
-	Status    string `json:"status"`
-}
-
+// Legacy callback (if still needed)
 func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 	var payload CrdbCallbackPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -584,13 +636,12 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 	if payload.RequestId != "" {
 		_, err := h.DB.Exec(`UPDATE mandates SET status = 'Active' WHERE request_id = ?`, payload.RequestId)
 		if err != nil {
-			fmt.Printf("[CRDB CALLBACK UPDATE ERROR] %v\n", err)
 			http.Error(w, "db update failed", http.StatusInternalServerError)
 			return
 		}
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	json.NewEncoder(w).Encode(map[string]any{
 		"ok":         true,
 		"requestId":  payload.RequestId,
 		"receivedAt": time.Now(),
