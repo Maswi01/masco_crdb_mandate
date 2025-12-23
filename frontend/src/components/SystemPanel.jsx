@@ -512,8 +512,10 @@ export function SystemPanel() {
           <p className="text-xs text-gray-500 dark:text-gray-400">No CRDB calls recorded in this backend instance yet.</p>
         )}
         {crdbOutbound.length > 0 && (
-          <div className="space-y-3 max-h-64 overflow-auto text-xs">
-            {crdbOutbound.map((entry, idx) => (
+          <>
+            {console.log('crdbOutbound debug:', crdbOutbound)}
+            <div className="space-y-3 max-h-64 overflow-auto text-xs">
+              {crdbOutbound.map((entry, idx) => (
               <article
                 key={idx}
                 className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900 space-y-1"
