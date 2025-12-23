@@ -391,30 +391,12 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Insert new liquidation mandate in DB
-	_, err = h.DB.Exec(`
-		INSERT INTO mandates (
-			customer_id, total_amount, installment_amount,
-			start_date, end_date, frequency, frequency_type,
-			bill_details, status, created_by, created_at, request_id
-		) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
-	`,
-		liquidationReq.CustomerID,
-		0,
-		0,
-		liquidationReq.StartDate,
-		liquidationReq.EndDate,
-		1,
-		"DAILY",
-		liquidationReq.BillDetails,
-		"Waiting Approval",
-		userID,
-		requestID, // Use the original request ID from the mandate
-	)
 
+	// Update the status of the existing mandate to 'Cancelled'
+	_, err = h.DB.Exec(`UPDATE mandates SET status = 'Cancelled' WHERE request_id = ?`, requestID)
 	if err != nil {
-		fmt.Printf("[LIQUIDATION INSERT ERROR] %v\n", err)
-		http.Error(w, "db insert failed", http.StatusInternalServerError)
+		fmt.Printf("[LIQUIDATION UPDATE ERROR] %v\n", err)
+		http.Error(w, "db update failed", http.StatusInternalServerError)
 		return
 	}
 
