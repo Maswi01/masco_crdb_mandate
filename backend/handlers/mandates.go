@@ -241,22 +241,186 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "invalid payload", http.StatusBadRequest)
 		return
 	}
-
 	if req.MandateID == 0 {
 		http.Error(w, "mandate_id required", http.StatusBadRequest)
 		return
 	}
 
-	h.liquidationMu.Lock()
-	if h.liquidationPending == nil {
-		h.liquidationPending = make(map[int]time.Time)
+	// Fetch the mandate to be liquidated
+	var (
+		customerID int
+		phoneNumber, debitAccount, billDetails, frequencyType, status string
+	)
+	err := h.DB.QueryRow(`SELECT customer_id, phone_number, debit_account, bill_details, frequency_type, status FROM mandates WHERE id = ?`, req.MandateID).Scan(&customerID, &phoneNumber, &debitAccount, &billDetails, &frequencyType, &status)
+	if err != nil {
+		http.Error(w, "mandate not found", http.StatusNotFound)
+		return
 	}
-	h.liquidationPending[req.MandateID] = time.Now()
-	h.liquidationMu.Unlock()
 
+	if status != "Active" && status != "Waiting Approval" {
+		http.Error(w, "only active or waiting approval mandates can be liquidated", http.StatusBadRequest)
+		return
+	}
+
+	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start today, end tomorrow)
+	today := time.Now().Format("2006-01-02")
+	tomorrow := time.Now().Add(24 * time.Hour).Format("2006-01-02")
+
+	liquidationReq := CreateMandateRequest{
+		CustomerID:        customerID,
+		TotalAmount:       0,
+		InstallmentAmount: 0,
+		StartDate:         today,
+		EndDate:           tomorrow,
+		Frequency:         1,
+		FrequencyType:     "DAILY",
+		PhoneNumber:       phoneNumber,
+		DebitAccount:      debitAccount,
+		BillDetails:       billDetails + " (Liquidation)",
+		CreatedBy:         0, // will be set from JWT below
+	}
+
+	// Extract user id from JWT (same as CreateMandate)
+	userID := 0
+	authHeader := r.Header.Get("Authorization")
+	jwtSecret := loadJWTSecret(h.DB)
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+		token, _ := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
+			return []byte(jwtSecret), nil
+		})
+		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
+			if sub, ok := claims["sub"].(float64); ok {
+				userID = int(sub)
+			}
+		}
+	}
+	if userID == 0 {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+
+	// Prepare CRDB request (reuse logic from CreateMandate)
+	cfg := loadCRDBConfig(h.DB)
+	requestID := uuid.New().String()
+	debitLast4 := liquidationReq.DebitAccount
+	if len(debitLast4) > 4 {
+		debitLast4 = debitLast4[len(debitLast4)-4:]
+	}
+	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
+	hash := sha256.Sum256([]byte(inputForHashing))
+	checksum := hex.EncodeToString(hash[:])
+
+	type crdbMandateRequest struct {
+		PartnerId         string `json:"PartnerId"`
+		Checksum          string `json:"Checksum"`
+		PhoneNumber       string `json:"PhoneNumber"`
+		DebitAccount      string `json:"DebitAccount"`
+		TotalAmount       string `json:"TotalAmount"`
+		InstallmentAmount string `json:"InstallmentAmount"`
+		StartDate         string `json:"StartDate"`
+		EndDate           string `json:"EndDate"`
+		Frequency         string `json:"Frequency"`
+		FrequencyType     string `json:"FrequencyType"`
+		BillDetails       string `json:"BillDetails"`
+	}
+	payload := crdbMandateRequest{
+		PartnerId:         cfg.PartnerID,
+		Checksum:          checksum,
+		PhoneNumber:       liquidationReq.PhoneNumber,
+		DebitAccount:      liquidationReq.DebitAccount,
+		TotalAmount:       "0.00",
+		InstallmentAmount: "0.00",
+		StartDate:         liquidationReq.StartDate,
+		EndDate:           liquidationReq.EndDate,
+		Frequency:         "1",
+		FrequencyType:     "DAILY",
+		BillDetails:       liquidationReq.BillDetails,
+	}
+	body, _ := json.Marshal(payload)
+
+	httpReq, _ := http.NewRequest(
+		http.MethodPost,
+		cfg.SimbankingEP,
+		bytes.NewBuffer(body),
+	)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	token, err := tokenManager.GetToken()
+	if err != nil {
+		http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
+		return
+	}
+	httpReq.Header.Set("Authorization", "Bearer "+token)
+	httpReq.Header.Set("RequestId", requestID)
+	httpReq.Header.Set("AppVersion", "3.0.0")
+	httpReq.Header.Set("AppId", "INTERNET")
+	httpReq.Header.Set("Channel", "IB")
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	rawResp, _ := io.ReadAll(resp.Body)
+
+	// Build curl command for frontend display
+	curlCmd := fmt.Sprintf(
+		"curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
+		cfg.SimbankingEP,
+		token,
+		requestID,
+		string(body),
+	)
+	appendCrdbCallLog(crdbCallLog{
+		Time:        time.Now(),
+		URL:         cfg.SimbankingEP,
+		Checksum:    checksum,
+		RequestBody: string(body),
+		Curl:        curlCmd,
+		HTTPStatus:  resp.StatusCode,
+		RawResponse: string(rawResp),
+	})
+
+	if resp.StatusCode != http.StatusOK {
+		http.Error(w, "CRDB rejected liquidation", http.StatusBadRequest)
+		return
+	}
+
+	// Insert new liquidation mandate in DB
+	_, err = h.DB.Exec(`
+		INSERT INTO mandates (
+			customer_id, total_amount, installment_amount,
+			start_date, end_date, frequency, frequency_type,
+			bill_details, status, created_by, created_at, request_id
+		) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
+	`,
+		liquidationReq.CustomerID,
+		0,
+		0,
+		liquidationReq.StartDate,
+		liquidationReq.EndDate,
+		1,
+		"DAILY",
+		liquidationReq.BillDetails,
+		"Waiting Approval",
+		userID,
+		requestID,
+	)
+
+	if err != nil {
+		fmt.Printf("[LIQUIDATION INSERT ERROR] %v\n", err)
+		http.Error(w, "db insert failed", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":      true,
-		"message": "liquidation request received",
+		"status":     "SUCCESS",
+		"request_id": requestID,
 	})
 }
 
