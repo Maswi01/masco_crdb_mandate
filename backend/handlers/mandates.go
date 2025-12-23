@@ -356,7 +356,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 				msg = crdbErr.ResponseHeader.ErrorMessage
 			}
 			// If ErrorMetadata has a value, append it
-			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
 				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
 					if s, ok := v.(string); ok && s != "" {
 						msg += ": " + s
@@ -414,7 +414,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func loadJWTSecret(db *sql.DB) string {
+func loadJWTSecret(_ *sql.DB) string {
 	// If you have a global config, use that instead of DB
 	// Here, we just call LoadConfig from config.go
 	// You may want to optimize this to avoid loading config on every request
@@ -459,17 +459,15 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	startDate := today.Format("02-01-2006")
 	endDate := tomorrow.Format("02-01-2006")
 
-	liquidationReq := CreateMandateRequest{
-		CustomerID:        customerID,
-		TotalAmount:       0,
-		InstallmentAmount: 0,
-		StartDate:         startDate,
-		EndDate:           endDate,
-		Frequency:         1,
-		FrequencyType:     "DAILY",
-		PhoneNumber:       req.PhoneNumber,
-		DebitAccount:      req.DebitAccount,
-		BillDetails:       "Liquidation", // Optionally fill from frontend or fetch if needed
+	// Only use needed fields for hashing and payload
+	liquidationReq := struct {
+		PhoneNumber  string
+		DebitAccount string
+		BillDetails  string
+	}{
+		PhoneNumber:  req.PhoneNumber,
+		DebitAccount: req.DebitAccount,
+		BillDetails:  "Liquidation",
 	}
 
 	requestID := originalRequestID // Use original mandate's request ID
@@ -581,7 +579,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 				msg = crdbErr.ResponseHeader.ErrorMessage
 			}
 			// If ErrorMetadata has a value, append it
-			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
 				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
 					if s, ok := v.(string); ok && s != "" {
 						msg += ": " + s

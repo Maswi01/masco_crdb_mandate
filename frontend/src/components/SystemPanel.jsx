@@ -512,7 +512,7 @@ export function SystemPanel() {
           <p className="text-xs text-gray-500 dark:text-gray-400">No CRDB calls recorded in this backend instance yet.</p>
         )}
         {crdbOutbound.length > 0 && (
-          <>
+          <React.Fragment>
             {console.log('crdbOutbound debug:', crdbOutbound)}
             <div className="space-y-3 max-h-64 overflow-auto text-xs">
               {crdbOutbound.map((entry, idx) => (
@@ -551,7 +551,8 @@ export function SystemPanel() {
                 )}
               </article>
             ))}
-          </div>
+            </div>
+          </React.Fragment>
         )}
       </section>
 
