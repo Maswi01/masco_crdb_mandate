@@ -104,15 +104,33 @@ export function SystemPanel() {
           setIpsecError(ipsec.error);
         }
 
-        if (Array.isArray(crdb) && !crdb.error) {
-          setCrdbOutbound(crdb.outbound || []);
-          setCrdbCallbacks(crdb.callbacks || []);
+        // Debug log for crdb and its shape
+        // eslint-disable-next-line no-console
+        console.log('fetchCrdbCalls() result:', crdb);
+        if (crdb && typeof crdb === 'object' && !crdb.error) {
+          // Defensive: handle both array and object
+          if (Array.isArray(crdb.outbound)) {
+            setCrdbOutbound(crdb.outbound);
+          } else if (Array.isArray(crdb)) {
+            setCrdbOutbound(crdb);
+          } else {
+            setCrdbOutbound([]);
+          }
+          if (Array.isArray(crdb.callbacks)) {
+            setCrdbCallbacks(crdb.callbacks);
+          } else {
+            setCrdbCallbacks([]);
+          }
           setCrdbError('');
         } else if (crdb && crdb.error) {
           setCrdbError(crdb.error);
+        } else {
+          setCrdbOutbound([]);
+          setCrdbCallbacks([]);
         }
-      } catch {
-        // Already handled per-call above
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Error loading CRDB status:', err);
       } finally {
         setCrdbLoading(false);
       }
