@@ -5,7 +5,7 @@ import { fetchMandates, liquidateMandate } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function LiquidateMandate() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [step, setStep] = useState('select'); // 'select' | 'confirm'
@@ -122,7 +122,7 @@ export function LiquidateMandate() {
         request_id: selectedMandate.requestId || selectedMandate.mandateId,
         reason: 'Mandate liquidation',
         requested_by: user?.email || 'system',
-      }, user?.authToken);
+      }, authToken);
 
       Swal.fire({
         icon: 'success',
