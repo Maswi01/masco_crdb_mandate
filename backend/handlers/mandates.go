@@ -1,22 +1,6 @@
 
 package handlers
 
-import (
-   "bytes"
-   "crypto/sha256"
-   "database/sql"
-   "encoding/hex"
-   "encoding/json"
-   "fmt"
-   "io"
-   "net/http"
-   "sync"
-   "time"
-   "strings"
-   "github.com/golang-jwt/jwt/v5"
-   "github.com/google/uuid"
-   "masco_crdb_backend/config"
-)
 
 // RecentCrdbCalls returns the most recent CRDB callbacks for system status UI
 func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
