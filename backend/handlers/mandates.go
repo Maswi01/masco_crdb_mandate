@@ -170,7 +170,33 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	})
 
 	if resp.StatusCode != http.StatusOK {
-		http.Error(w, "CRDB rejected mandate", http.StatusBadRequest)
+		// Try to parse JSON error from CRDB
+		var crdbErr struct {
+			ResponseHeader struct {
+				StatusCode    int                    `json:"StatusCode"`
+				StatusMessage string                 `json:"StatusMessage"`
+				StatusDesc    string                 `json:"StatusDesc"`
+				ErrorCode     string                 `json:"ErrorCode"`
+				ErrorMessage  string                 `json:"ErrorMessage"`
+				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
+			} `json:"ResponseHeader"`
+		}
+		msg := "CRDB rejected mandate"
+		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
+			if crdbErr.ResponseHeader.ErrorMessage != "" {
+				msg = crdbErr.ResponseHeader.ErrorMessage
+			}
+			// If ErrorMetadata has a value, append it
+			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
+					if s, ok := v.(string); ok && s != "" {
+						msg += ": " + s
+						break
+					}
+				}
+			}
+		}
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 
@@ -367,6 +393,38 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	defer resp.Body.Close()
 
 	rawResp, _ := io.ReadAll(resp.Body)
+
+	// Try to parse CRDB error details if not 200
+	if resp.StatusCode != http.StatusOK {
+		// Try to parse JSON error from CRDB
+		var crdbErr struct {
+			ResponseHeader struct {
+				StatusCode    int                    `json:"StatusCode"`
+				StatusMessage string                 `json:"StatusMessage"`
+				StatusDesc    string                 `json:"StatusDesc"`
+				ErrorCode     string                 `json:"ErrorCode"`
+				ErrorMessage  string                 `json:"ErrorMessage"`
+				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
+			} `json:"ResponseHeader"`
+		}
+		msg := "CRDB rejected liquidation"
+		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
+			if crdbErr.ResponseHeader.ErrorMessage != "" {
+				msg = crdbErr.ResponseHeader.ErrorMessage
+			}
+			// If ErrorMetadata has a value, append it
+			if crdbErr.ResponseHeader.ErrorMetadata != nil && len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
+				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
+					if s, ok := v.(string); ok && s != "" {
+						msg += ": " + s
+						break
+					}
+				}
+			}
+		}
+		http.Error(w, msg, http.StatusBadRequest)
+		return
+	}
 
 	// Build curl command for frontend display
 	curlCmd := fmt.Sprintf(

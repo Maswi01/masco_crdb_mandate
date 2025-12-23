@@ -160,8 +160,20 @@ export function LiquidateMandate() {
       let title = 'Error';
       let text = 'Failed to submit liquidation request. Please try again.';
 
-      if (typeof err?.message === 'string' && err.message.trim()) {
-        text = err.message;
+      // Try to extract backend error message (may be JSON or plain text)
+      if (err && err.message) {
+        try {
+          // Try to parse as JSON
+          const parsed = JSON.parse(err.message);
+          if (parsed && parsed.error) {
+            text = parsed.error;
+          } else if (typeof parsed === 'string') {
+            text = parsed;
+          }
+        } catch (e) {
+          // Not JSON, use as plain text
+          text = err.message;
+        }
       }
 
       Swal.fire({

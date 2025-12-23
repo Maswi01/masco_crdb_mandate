@@ -217,12 +217,11 @@ export function RequestDirectDebit() {
         try {
           const parsed = JSON.parse(err.message);
           if (parsed && typeof parsed === 'object') {
-            if (parsed.error === 'CRDB mandate creation failed') {
-              title = 'CRDB rejected mandate';
-              text = parsed.crdb_message || 'Mandate was not accepted by CRDB.';
-            } else if (parsed.error) {
+            if (parsed.error) {
               text = parsed.error;
             }
+          } else if (typeof parsed === 'string') {
+            text = parsed;
           }
         } catch (e) {
           // not JSON, fall back to raw message (e.g. network/502)
