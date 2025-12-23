@@ -600,6 +600,7 @@ export function SystemPanel() {
                   <th className="px-2 py-1 text-left">Type</th>
                   <th className="px-2 py-1 text-left">Reference</th>
                   <th className="px-2 py-1 text-left">Status</th>
+                  <th className="px-2 py-1 text-left">Amount</th>
                   <th className="px-2 py-1 text-left">Request ID</th>
                   <th className="px-2 py-1 text-left">Updated</th>
                 </tr>
@@ -610,6 +611,10 @@ export function SystemPanel() {
                     <td className="px-2 py-1">{cb.type}</td>
                     <td className="px-2 py-1">{cb.reference}</td>
                     <td className="px-2 py-1">{cb.status}</td>
+                    <td className="px-2 py-1">
+                      {/* Show amount for payment callbacks if present */}
+                      {cb.type === 'payment' && cb.amount !== undefined ? cb.amount : ''}
+                    </td>
                     <td className="px-2 py-1">{cb.requestId}</td>
                     <td className="px-2 py-1">{new Date(cb.updatedAt).toLocaleString()}</td>
                   </tr>
