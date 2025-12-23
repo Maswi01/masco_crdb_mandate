@@ -197,15 +197,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		   "message":    respMsg,
 	   })
 	   return
-   }
-	   fmt.Printf("[DEBUG] About to send CRDB request for mandate request_id=%s\n", requestID)
-   default:
-	   resp, err := client.Do(httpReq)
-	   if err != nil {
-		   fmt.Printf("[DEBUG] CRDB request failed for request_id=%s: %v\n", requestID, err)
-	   return
-   }
-}
+	}
 
 // MandatesHandler handles mandate-related endpoints
 type MandatesHandler struct {
