@@ -381,20 +381,22 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		requestID,
 	)
 
+	// Ensure frequencyType is always lowercased to match enum
+	freqType := strings.ToLower(req.FrequencyType)
 	_, err = h.DB.Exec(`
-		INSERT INTO mandates (
-			customer_id, total_amount, installment_amount,
-			start_date, end_date, frequency, frequency_type,
-			bill_details, status, created_by, created_at, request_id
-		) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
-	`,
+		       INSERT INTO mandates (
+			       customer_id, total_amount, installment_amount,
+			       start_date, end_date, frequency, frequency_type,
+			       bill_details, status, created_by, created_at, request_id
+		       ) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
+	       `,
 		req.CustomerID,
 		req.TotalAmount,
 		req.InstallmentAmount,
 		convertDDMMYYYYToISO(req.StartDate),
 		convertDDMMYYYYToISO(req.EndDate),
 		req.Frequency,
-		req.FrequencyType,
+		freqType,
 		req.BillDetails,
 		"Waiting Approval",
 		userID,
