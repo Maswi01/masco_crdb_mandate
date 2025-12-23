@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"masco_crdb_backend/handlers"
 	"masco_crdb_backend/config"
+	"masco_crdb_backend/handlers"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -31,7 +31,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 func main() {
-		cfg := config.LoadConfig()
+	cfg := config.LoadConfig()
 
 	db, err := OpenDB(cfg)
 	if err != nil {
@@ -47,7 +47,10 @@ func main() {
 
 	authHandler := &handlers.AuthHandler{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
 	customersHandler := &handlers.CustomersHandler{DB: db}
-	mandatesHandler := &handlers.MandatesHandler{DB: db}
+	mandatesHandler := &handlers.MandatesHandler{
+		DB:           db,
+		TokenManager: handlers.NewTokenManager(),
+	}
 	reportHandler := &handlers.ReportHandler{DB: db}
 	usersHandler := &handlers.UsersHandler{DB: db}
 	settingsHandler := &handlers.SettingsHandler{DB: db}
