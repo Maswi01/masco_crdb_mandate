@@ -150,13 +150,13 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	   } else {
 		   respMsg = "Mandate not found for update"
 	   }
-	   _ = json.NewEncoder(w).Encode(map[string]any{
-		   "requestId":  cb.RequestId,
-		   "receivedAt": time.Now(),
-		   "message":    respMsg,
-	   })
-	   return
-   }
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"requestId":  cb.RequestId,
+		"receivedAt": time.Now(),
+		"message":    respMsg,
+	})
+	return
+}
    case "PAYMENT_STATUS": {
 	   var data CrdbPaymentStatusData
 	   if err := json.Unmarshal(cb.Data, &data); err != nil {
