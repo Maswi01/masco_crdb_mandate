@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, SlidersHorizontal } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls, fetchRecentCrdbCallbacks } from '../api';
+import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
 
 export function SystemPanel() {
   const { user, authToken, setAuthToken } = useApp();
@@ -27,10 +27,6 @@ export function SystemPanel() {
   const [crdbCallbacks, setCrdbCallbacks] = useState([]);
   const [crdbError, setCrdbError] = useState('');
   const [crdbLoading, setCrdbLoading] = useState(false);
-
-  const [recentCallbacks, setRecentCallbacks] = useState([]);
-  const [callbacksLoading, setCallbacksLoading] = useState(false);
-  const [callbacksError, setCallbacksError] = useState('');
 
   const [opsLogs, setOpsLogs] = useState([]);
 
@@ -123,18 +119,6 @@ export function SystemPanel() {
     };
 
     loadDetailStatus();
-  }, [canManageDeveloperSettings]);
-
-  useEffect(() => {
-    if (!canManageDeveloperSettings) return;
-    setCallbacksLoading(true);
-    fetchRecentCrdbCallbacks()
-      .then((data) => {
-        setRecentCallbacks(Array.isArray(data) ? data : []);
-        setCallbacksError('');
-      })
-      .catch((err) => setCallbacksError(err.message || 'Failed to load recent callbacks'))
-      .finally(() => setCallbacksLoading(false));
   }, [canManageDeveloperSettings]);
 
   const handleSaveCrdbSettings = async (e) => {
