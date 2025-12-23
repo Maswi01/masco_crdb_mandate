@@ -88,7 +88,31 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	   }
    }
 
-   // Combine and return both
+	var resp *http.Response
+	var errDo error
+	var rawResp []byte
+	resp, errDo = client.Do(httpReq)
+	if errDo != nil {
+		// Log the outbound attempt even if request fails
+		curlCmd := fmt.Sprintf(
+			"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
+			cfg.SimbankingEP,
+			token,
+			requestID,
+			string(body),
+		)
+		appendCrdbCallLog(crdbCallLog{
+			Time:        time.Now(),
+			URL:         cfg.SimbankingEP,
+			Checksum:    checksum,
+			RequestBody: string(body),
+			Curl:        curlCmd,
+			HTTPStatus:  0,
+			RawResponse: errDo.Error(),
+		})
+		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		return
+	}
    w.Header().Set("Content-Type", "application/json")
    _ = json.NewEncoder(w).Encode(struct {
 	   Outbound  []OutboundEntry  `json:"outbound"`
@@ -133,63 +157,76 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
    }
 
    switch cb.CallbackType {
-   case "REQUEST_STATUS":
-	   // Mandate approval/rejection/cancellation
+   case "REQUEST_STATUS": {
 	   var data CrdbMandateStatusData
 	   if err := json.Unmarshal(cb.Data, &data); err != nil {
 		   http.Error(w, "invalid mandate status data", http.StatusBadRequest)
 		   return
-		}
-		// Idempotent: always set status to latest from CRDB
-		_, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
-		if err != nil {
-			fmt.Printf("[CRDB CALLBACK MANDATE UPDATE ERROR] %v\n", err)
-			http.Error(w, "db update failed", http.StatusInternalServerError)
-			return
-		}
-	case "PAYMENT_STATUS":
-		// Payment status update
-		var data CrdbPaymentStatusData
-		if err := json.Unmarshal(cb.Data, &data); err != nil {
-			http.Error(w, "invalid payment status data", http.StatusBadRequest)
-			return
-		}
-		// Map CRDB status to DB status
-		status := "Failed"
-		switch strings.ToLower(cb.Status) {
-		case "success":
-			status = "Successful"
-		case "failed":
-			status = "Failed"
-		case "insufficient_amount":
-			status = "Insufficient Amount"
-		}
-		// Idempotent: update or insert payment record by reference
-		// Try update first
-		res, err := h.DB.Exec(`UPDATE payments SET status = ?, amount = IFNULL(?, amount), payment_date = IFNULL(?, payment_date), transaction_reference = IFNULL(?, transaction_reference), failure_reason = IFNULL(?, failure_reason), processed_at = NOW() WHERE id = ?`,
-			status,
-			data.Amount,
-			data.CollectionDate,
-			data.TransactionReference,
-			data.Remarks,
-			data.Reference,
-		)
-		rows, _ := res.RowsAffected()
-		if err != nil || rows == 0 {
-			// If not found, insert (optional, or just log)
-			// For now, just log if not found
-			fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
-		}
-	default:
-		http.Error(w, "unknown callbackType", http.StatusBadRequest)
-		return
-	}
-
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":         true,
-		"requestId":  cb.RequestId,
-		"receivedAt": time.Now(),
-	})
+	   }
+	   res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
+	   if err != nil {
+		   http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
+		   return
+	   }
+	   rows, _ := res.RowsAffected()
+	   var respMsg string
+	   if rows > 0 {
+		   respMsg = "Mandate status updated to " + data.Status
+	   } else {
+		   respMsg = "Mandate not found for update"
+	   }
+	   _ = json.NewEncoder(w).Encode(map[string]any{
+		   "requestId":  cb.RequestId,
+		   "receivedAt": time.Now(),
+		   "message":    respMsg,
+	   })
+	   return
+   }
+   case "PAYMENT_STATUS": {
+	   var data CrdbPaymentStatusData
+	   if err := json.Unmarshal(cb.Data, &data); err != nil {
+		   http.Error(w, "invalid payment status data", http.StatusBadRequest)
+		   return
+	   }
+	   status := "Failed"
+	   switch strings.ToLower(cb.Status) {
+	   case "success":
+		   status = "Successful"
+	   case "failed":
+		   status = "Failed"
+	   case "insufficient_amount":
+		   status = "Insufficient Amount"
+	   }
+	   res, err := h.DB.Exec(`UPDATE payments SET status = ?, amount = IFNULL(?, amount), payment_date = IFNULL(?, payment_date), transaction_reference = IFNULL(?, transaction_reference), failure_reason = IFNULL(?, failure_reason), processed_at = NOW() WHERE id = ?`,
+		   status,
+		   data.Amount,
+		   data.CollectionDate,
+		   data.TransactionReference,
+		   data.Remarks,
+		   data.Reference,
+	   )
+	   rows, _ := res.RowsAffected()
+	   var respMsg string
+	   if err != nil {
+		   http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
+		   return
+	   } else if rows > 0 {
+		   respMsg = "Payment status updated to " + status
+	   } else {
+		   fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
+		   respMsg = "Payment record not found for update"
+	   }
+	   _ = json.NewEncoder(w).Encode(map[string]any{
+		   "requestId":  cb.RequestId,
+		   "receivedAt": time.Now(),
+		   "message":    respMsg,
+	   })
+	   return
+   }
+   default:
+	   http.Error(w, "unknown callbackType", http.StatusBadRequest)
+	   return
+   }
 }
 
 // MandatesHandler handles mandate-related endpoints
