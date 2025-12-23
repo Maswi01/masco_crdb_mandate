@@ -23,7 +23,8 @@ export function SystemPanel() {
   const [ipsecStatus, setIpsecStatus] = useState(null);
   const [ipsecError, setIpsecError] = useState('');
 
-  const [crdbCalls, setCrdbCalls] = useState([]);
+  const [crdbOutbound, setCrdbOutbound] = useState([]);
+  const [crdbCallbacks, setCrdbCallbacks] = useState([]);
   const [crdbError, setCrdbError] = useState('');
   const [crdbLoading, setCrdbLoading] = useState(false);
 
@@ -108,7 +109,8 @@ export function SystemPanel() {
         }
 
         if (Array.isArray(crdb) && !crdb.error) {
-          setCrdbCalls(crdb);
+          setCrdbOutbound(crdb.outbound || []);
+          setCrdbCallbacks(crdb.callbacks || []);
           setCrdbError('');
         } else if (crdb && crdb.error) {
           setCrdbError(crdb.error);
@@ -522,12 +524,12 @@ export function SystemPanel() {
         {crdbError && (
           <p className="text-xs text-red-500">{crdbError}</p>
         )}
-        {!crdbError && crdbCalls.length === 0 && !crdbLoading && (
+        {!crdbError && crdbOutbound.length === 0 && !crdbLoading && (
           <p className="text-xs text-gray-500 dark:text-gray-400">No CRDB calls recorded in this backend instance yet.</p>
         )}
-        {crdbCalls.length > 0 && (
+        {crdbOutbound.length > 0 && (
           <div className="space-y-3 max-h-64 overflow-auto text-xs">
-            {crdbCalls.map((entry, idx) => (
+            {crdbOutbound.map((entry, idx) => (
               <article
                 key={idx}
                 className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900 space-y-1"
@@ -537,7 +539,7 @@ export function SystemPanel() {
                     {entry.url}
                   </span>
                   <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {entry.time}
+                    {new Date(entry.time).toLocaleString()}
                   </span>
                 </div>
                 <div className="text-[11px] text-gray-600 dark:text-gray-300">
@@ -546,11 +548,11 @@ export function SystemPanel() {
                 <div className="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-2">
                   <span>
                     <span className="font-semibold">HTTP:</span>{' '}
-                    {entry.http_status ?? 0}
+                    {entry.http_status ?? entry.HTTPStatus ?? 0}
                   </span>
                   <span>
                     <span className="font-semibold">CRDB:</span>{' '}
-                    {entry.crdb_code ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
+                    {entry.crdb_code ?? entry.CRDBCode ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
                   </span>
                 </div>
                 <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
@@ -576,16 +578,16 @@ export function SystemPanel() {
         <p className="text-xs text-gray-600 dark:text-gray-400">
           Most recent inbound callbacks from CRDB for mandates and payments.
         </p>
-        {callbacksLoading && (
+        {crdbLoading && (
           <p className="text-xs text-gray-500 dark:text-gray-400">Loading recent callbacks...</p>
         )}
-        {callbacksError && (
-          <p className="text-xs text-red-500">{callbacksError}</p>
+        {crdbError && (
+          <p className="text-xs text-red-500">{crdbError}</p>
         )}
-        {!callbacksError && recentCallbacks.length === 0 && !callbacksLoading && (
+        {!crdbError && crdbCallbacks.length === 0 && !crdbLoading && (
           <p className="text-xs text-gray-500 dark:text-gray-400">No callbacks recorded yet.</p>
         )}
-        {recentCallbacks.length > 0 && (
+        {crdbCallbacks.length > 0 && (
           <div className="overflow-x-auto">
             <table className="min-w-full text-xs border border-gray-200 dark:border-gray-700 rounded-lg">
               <thead>
@@ -598,7 +600,7 @@ export function SystemPanel() {
                 </tr>
               </thead>
               <tbody>
-                {recentCallbacks.map((cb, idx) => (
+                {crdbCallbacks.map((cb, idx) => (
                   <tr key={idx} className="border-t border-gray-200 dark:border-gray-700">
                     <td className="px-2 py-1">{cb.type}</td>
                     <td className="px-2 py-1">{cb.reference}</td>
