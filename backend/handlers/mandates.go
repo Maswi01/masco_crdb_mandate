@@ -1,48 +1,67 @@
+
+package handlers
+
+import (
+   "bytes"
+   "crypto/sha256"
+   "database/sql"
+   "encoding/hex"
+   "encoding/json"
+   "fmt"
+   "io"
+   "net/http"
+   "sync"
+   "time"
+   "strings"
+   "github.com/golang-jwt/jwt/v5"
+   "github.com/google/uuid"
+   "masco_crdb_backend/config"
+)
+
 // RecentCrdbCalls returns the most recent CRDB callbacks for system status UI
 func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
-	// Example: fetch last 20 callbacks from mandates and payments tables
-	type CallbackEntry struct {
-		ID          int       `json:"id"`
-		Type        string    `json:"type"`
-		Reference   int       `json:"reference"`
-		Status      string    `json:"status"`
-		RequestId   string    `json:"requestId"`
-		UpdatedAt   time.Time `json:"updatedAt"`
-	}
+   // Example: fetch last 20 callbacks from mandates and payments tables
+   type CallbackEntry struct {
+	   ID          int       `json:"id"`
+	   Type        string    `json:"type"`
+	   Reference   int       `json:"reference"`
+	   Status      string    `json:"status"`
+	   RequestId   string    `json:"requestId"`
+	   UpdatedAt   time.Time `json:"updatedAt"`
+   }
 
-	var entries []CallbackEntry
+   var entries []CallbackEntry
 
-	// Mandate callbacks
-	rows, err := h.DB.Query(`SELECT id, 'mandate' as type, crdb_reference, status, request_id, updated_at FROM mandates WHERE crdb_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var e CallbackEntry
-			if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-				entries = append(entries, e)
-			}
-		}
-	}
+   // Mandate callbacks
+   rows, err := h.DB.Query(`SELECT id, 'mandate' as type, crdb_reference, status, request_id, updated_at FROM mandates WHERE crdb_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
+   if err == nil {
+	   defer rows.Close()
+	   for rows.Next() {
+		   var e CallbackEntry
+		   if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
+			   entries = append(entries, e)
+		   }
+	   }
+   }
 
-	// Payment callbacks
-	rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, transaction_reference, status, request_id, updated_at FROM payments WHERE transaction_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
-	if err2 == nil {
-		defer rows2.Close()
-		for rows2.Next() {
-			var e CallbackEntry
-			if err := rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
-				entries = append(entries, e)
-			}
-		}
-	}
+   // Payment callbacks
+   rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, transaction_reference, status, request_id, updated_at FROM payments WHERE transaction_reference IS NOT NULL ORDER BY updated_at DESC LIMIT 10`)
+   if err2 == nil {
+	   defer rows2.Close()
+	   for rows2.Next() {
+		   var e CallbackEntry
+		   if err := rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
+			   entries = append(entries, e)
+		   }
+	   }
+   }
 
-	// Sort by updatedAt descending (if needed)
-	// sort.Slice(entries, func(i, j int) bool { return entries[i].UpdatedAt.After(entries[j].UpdatedAt) })
+   // Sort by updatedAt descending (if needed)
+   // sort.Slice(entries, func(i, j int) bool { return entries[i].UpdatedAt.After(entries[j].UpdatedAt) })
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(entries)
+   w.Header().Set("Content-Type", "application/json")
+   _ = json.NewEncoder(w).Encode(entries)
 }
-package handlers
 
 import (
 	"bytes"
