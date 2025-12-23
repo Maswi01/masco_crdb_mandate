@@ -108,22 +108,13 @@ export function SystemPanel() {
         // eslint-disable-next-line no-console
         console.log('fetchCrdbCalls() result:', crdb);
         if (crdb && typeof crdb === 'object' && !crdb.error) {
-          // Defensive: handle both array and object
-          if (Array.isArray(crdb.outbound)) {
-            setCrdbOutbound(crdb.outbound);
-          } else if (Array.isArray(crdb)) {
-            setCrdbOutbound(crdb);
-          } else {
-            setCrdbOutbound([]);
-          }
-          if (Array.isArray(crdb.callbacks)) {
-            setCrdbCallbacks(crdb.callbacks);
-          } else {
-            setCrdbCallbacks([]);
-          }
+          setCrdbOutbound(Array.isArray(crdb.outbound) ? crdb.outbound : []);
+          setCrdbCallbacks(Array.isArray(crdb.callbacks) ? crdb.callbacks : []);
           setCrdbError('');
         } else if (crdb && crdb.error) {
           setCrdbError(crdb.error);
+          setCrdbOutbound([]);
+          setCrdbCallbacks([]);
         } else {
           setCrdbOutbound([]);
           setCrdbCallbacks([]);
