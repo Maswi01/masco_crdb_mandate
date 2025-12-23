@@ -42,8 +42,8 @@ export function LiquidateMandate() {
     });
 
     return base
-      // only active mandates can be liquidated
-      .filter((m) => m.status === 'Active')
+      // only active or waiting approval mandates can be liquidated
+      .filter((m) => m.status === 'Active' || m.status === 'Waiting Approval')
       .map((m) => {
         const customerName =
           m.customer_name ||
