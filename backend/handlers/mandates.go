@@ -277,6 +277,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		FrequencyType     string `json:"FrequencyType"`
 		BillDetails       string `json:"BillDetails"`
 	}
+	// Convert startDate and endDate to ISO format for DB
+	startDateISO := convertDDMMYYYYToISO(req.StartDate)
+	endDateISO := convertDDMMYYYYToISO(req.EndDate)
 	payload := crdbMandateRequest{
 		PartnerId:         cfg.PartnerID,
 		Checksum:          checksum,
@@ -374,8 +377,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		req.CustomerID,
 		req.TotalAmount,
 		req.InstallmentAmount,
-		convertDDMMYYYYToISO(req.StartDate),
-		convertDDMMYYYYToISO(req.EndDate),
+		startDateISO,
+		endDateISO,
 		req.Frequency,
 		req.FrequencyType,
 		requestID,
@@ -387,8 +390,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		req.CustomerID,
 		req.TotalAmount,
 		req.InstallmentAmount,
-		convertDDMMYYYYToISO(req.StartDate),
-		convertDDMMYYYYToISO(req.EndDate),
+		startDateISO,
+		endDateISO,
 		req.Frequency,
 		freqType,
 		req.BillDetails,
@@ -397,17 +400,17 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		requestID,
 	)
 	_, err = h.DB.Exec(`
-		       INSERT INTO mandates (
-			       customer_id, total_amount, installment_amount,
-			       start_date, end_date, frequency, frequency_type,
-			       bill_details, status, created_by, created_at, request_id
-		       ) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
-	       `,
+			      INSERT INTO mandates (
+				      customer_id, total_amount, installment_amount,
+				      start_date, end_date, frequency, frequency_type,
+				      bill_details, status, created_by, created_at, request_id
+			      ) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?)
+		      `,
 		req.CustomerID,
 		req.TotalAmount,
 		req.InstallmentAmount,
-		convertDDMMYYYYToISO(req.StartDate),
-		convertDDMMYYYYToISO(req.EndDate),
+		startDateISO,
+		endDateISO,
 		req.Frequency,
 		freqType,
 		req.BillDetails,
