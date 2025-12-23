@@ -249,9 +249,12 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start tomorrow, end the day after tomorrow)
-	tomorrow := time.Now().Add(24 * time.Hour).Format("2006-01-02")
-	dayAfterTomorrow := time.Now().Add(48 * time.Hour).Format("2006-01-02")
+	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start today, end tomorrow)
+	today := time.Now()
+	tomorrow := today.Add(24 * time.Hour)
+	// Format as dd-MM-yyyy for CRDB
+	startDate := today.Format("02-01-2006")
+	endDate := tomorrow.Format("02-01-2006")
 
 	// Assume mandate exists and required fields are provided by frontend/UI
 	// You may want to fetch more details if needed, but skip existence check
@@ -260,8 +263,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		CustomerID:        req.MandateID, // If you need customer_id, frontend should send it or fetch here
 		TotalAmount:       0,
 		InstallmentAmount: 0,
-		StartDate:         tomorrow,
-		EndDate:           dayAfterTomorrow,
+		StartDate:         startDate,
+		EndDate:           endDate,
 		Frequency:         1,
 		FrequencyType:     "DAILY",
 		PhoneNumber:       req.PhoneNumber,
@@ -323,8 +326,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		DebitAccount:      liquidationReq.DebitAccount,
 		TotalAmount:       "0.00",
 		InstallmentAmount: "0.00",
-		StartDate:         liquidationReq.StartDate,
-		EndDate:           liquidationReq.EndDate,
+		StartDate:         startDate,
+		EndDate:           endDate,
 		Frequency:         "1",
 		FrequencyType:     "DAILY",
 		BillDetails:       liquidationReq.BillDetails,

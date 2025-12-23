@@ -86,8 +86,14 @@ export function LiquidateMandate() {
   const today = new Date();
   const tomorrow = new Date();
   tomorrow.setDate(today.getDate() + 1);
-  const dayAfterTomorrow = new Date();
-  dayAfterTomorrow.setDate(today.getDate() + 2);
+
+  // Format as dd-MM-yyyy for CRDB
+  const formatCrdbDate = (d) => {
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}-${month}-${year}`;
+  };
 
   const formatDate = (d) => d.toISOString().slice(0, 10);
 
@@ -180,7 +186,7 @@ export function LiquidateMandate() {
       <p className="text-sm text-gray-600 dark:text-gray-400 max-w-3xl">
         Liquidation here means sending a <span className="font-semibold">new request</span> for an existing mandate with
         zero amount, effectively terminating it. The system will automatically set the amount to 0, frequency to DAILY
-        with frequency 1, start date to <span className="font-semibold">tomorrow</span> and end date to <span className="font-semibold">the day after tomorrow</span>.
+        with frequency 1, start date to <span className="font-semibold">today</span> and end date to <span className="font-semibold">tomorrow</span> (dates sent as dd-MM-yyyy).
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -359,11 +365,11 @@ export function LiquidateMandate() {
                     </div>
                     <div>
                       <div className="text-gray-500 text-[11px]">Start date</div>
-                      <div>{formatDate(tomorrow)}</div>
+                      <div>{formatCrdbDate(today)}</div>
                     </div>
                     <div>
                       <div className="text-gray-500 text-[11px]">End date</div>
-                      <div>{formatDate(dayAfterTomorrow)}</div>
+                      <div>{formatCrdbDate(tomorrow)}</div>
                     </div>
                   </div>
 
