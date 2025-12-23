@@ -199,44 +199,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	   return
 	}
 
-// MandatesHandler handles mandate-related endpoints
-type MandatesHandler struct {
-    DB *sql.DB
-    liquidationMu sync.Mutex
-    liquidationPending map[int]time.Time
-}
 
-// convertDDMMYYYYToISO converts a date from dd-MM-yyyy to yyyy-MM-dd. If already in yyyy-MM-dd or invalid, returns as is.
-// convertDDMMYYYYToISO converts a date from dd-MM-yyyy to yyyy-MM-dd. If already in yyyy-MM-dd or invalid, returns as is.
-func convertDDMMYYYYToISO(d string) string {
-	t, err := time.Parse("02-01-2006", d)
-	if err == nil {
-		return t.Format("2006-01-02")
-	}
-	// If already yyyy-MM-dd or invalid, return as is
-	return d
-}
-
-// Global TokenManager instance
-var tokenManager = NewTokenManager()
-
-/* =========================================================
-   CREATE MANDATE
-========================================================= */
-
-type CreateMandateRequest struct {
-	CustomerID        int     `json:"customer_id"`
-	TotalAmount       float64 `json:"total_amount"`
-	InstallmentAmount float64 `json:"installment_amount"`
-	StartDate         string  `json:"start_date"`
-	EndDate           string  `json:"end_date"`
-	Frequency         int     `json:"frequency"`
-	FrequencyType     string  `json:"frequency_type"`
-	PhoneNumber       string  `json:"phone_number"`
-	DebitAccount      string  `json:"debit_account"`
-	BillDetails       string  `json:"bill_details"`
-	CreatedBy         int     `json:"created_by"` // Optionally allow frontend to supply, but will override from JWT
-}
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
 	var req CreateMandateRequest
