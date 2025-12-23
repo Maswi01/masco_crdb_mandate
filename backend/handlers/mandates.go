@@ -294,7 +294,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	// Prepare CRDB request (reuse logic from CreateMandate)
 	cfg := loadCRDBConfig(h.DB)
-	requestID := uuid.New().String()
+	requestID = uuid.New().String()
 	debitLast4 := liquidationReq.DebitAccount
 	if len(debitLast4) > 4 {
 		debitLast4 = debitLast4[len(debitLast4)-4:]
