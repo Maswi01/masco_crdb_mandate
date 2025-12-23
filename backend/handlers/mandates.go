@@ -583,9 +583,9 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	   _ = json.NewEncoder(w).Encode(map[string]any{
-		   "ok":         true,
-		   "requestId":  cb.RequestId,
-		   "receivedAt": time.Now(),
-	   })
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok":         true,
+		"requestId":  payload.RequestId,
+		"receivedAt": time.Now(),
+	})
 	}
