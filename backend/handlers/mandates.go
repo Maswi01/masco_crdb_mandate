@@ -198,8 +198,11 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	   })
 	   return
    }
+	   fmt.Printf("[DEBUG] About to send CRDB request for mandate request_id=%s\n", requestID)
    default:
-	   http.Error(w, "unknown callbackType", http.StatusBadRequest)
+	   resp, err := client.Do(httpReq)
+	   if err != nil {
+		   fmt.Printf("[DEBUG] CRDB request failed for request_id=%s: %v\n", requestID, err)
 	   return
    }
 }
@@ -215,6 +218,7 @@ type MandatesHandler struct {
 func convertDDMMYYYYToISO(d string) string {
     t, err := time.Parse("02-01-2006", d)
     if err == nil {
+	   fmt.Printf("[DEBUG] Logging outbound CRDB call (success) for request_id=%s, status=%d\n", requestID, resp.StatusCode)
         return t.Format("2006-01-02")
     }
     // If already yyyy-MM-dd or invalid, return as is
