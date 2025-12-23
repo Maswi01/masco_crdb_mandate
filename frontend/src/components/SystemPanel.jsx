@@ -513,44 +513,53 @@ export function SystemPanel() {
         )}
         {crdbOutbound.length > 0 && (
           <React.Fragment>
-            {console.log('crdbOutbound debug:', crdbOutbound)}
+            {(() => {
+              // Extra debug output for troubleshooting
+              // eslint-disable-next-line no-console
+              console.log('crdbOutbound debug:', crdbOutbound);
+              if (crdbOutbound.some(e => !('curl' in e))) {
+                // eslint-disable-next-line no-console
+                console.warn('Some crdbOutbound entries missing curl field:', crdbOutbound);
+              }
+              return null;
+            })()}
             <div className="space-y-3 max-h-64 overflow-auto text-xs">
               {crdbOutbound.map((entry, idx) => (
-              <article
-                key={idx}
-                className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900 space-y-1"
-              >
-                <div className="flex justify-between items-center gap-2">
-                  <span className="font-semibold text-gray-800 dark:text-gray-100 truncate max-w-xs">
-                    {entry.url}
-                  </span>
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {new Date(entry.time).toLocaleString()}
-                  </span>
-                </div>
-                <div className="text-[11px] text-gray-600 dark:text-gray-300">
-                  <span className="font-semibold">Checksum:</span> {entry.checksum}
-                </div>
-                <div className="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-2">
-                  <span>
-                    <span className="font-semibold">HTTP:</span>{' '}
-                    {entry.http_status ?? 0}
-                  </span>
-                  <span>
-                    <span className="font-semibold">CRDB:</span>{' '}
-                    {entry.crdb_code ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
-                  </span>
-                </div>
-                <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
-                  {entry.curl}
-                </pre>
-                {entry.raw_response && (
-                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2">
-                    {entry.raw_response}
+                <article
+                  key={idx}
+                  className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900 space-y-1"
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-semibold text-gray-800 dark:text-gray-100 truncate max-w-xs">
+                      {entry.url}
+                    </span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {new Date(entry.time).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-600 dark:text-gray-300">
+                    <span className="font-semibold">Checksum:</span> {entry.checksum}
+                  </div>
+                  <div className="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-2">
+                    <span>
+                      <span className="font-semibold">HTTP:</span>{' '}
+                      {entry.http_status ?? entry.HTTPStatus ?? 0}
+                    </span>
+                    <span>
+                      <span className="font-semibold">CRDB:</span>{' '}
+                      {entry.crdb_code ?? entry.CRDBCode ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
+                    </span>
+                  </div>
+                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
+                    {entry.curl || entry.Curl || '[no curl command recorded]'}
                   </pre>
-                )}
-              </article>
-            ))}
+                  {entry.raw_response && (
+                    <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2">
+                      {entry.raw_response}
+                    </pre>
+                  )}
+                </article>
+              ))}
             </div>
           </React.Fragment>
         )}

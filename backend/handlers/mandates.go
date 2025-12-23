@@ -383,6 +383,19 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Ensure frequencyType is always lowercased to match enum
 	freqType := strings.ToLower(req.FrequencyType)
+	fmt.Printf("[MANDATE INSERT DEBUG] customer_id=%v, total_amount=%v, installment_amount=%v, start_date=%v, end_date=%v, frequency=%v, frequency_type=%v, bill_details=%v, status=%v, created_by=%v, request_id=%v\n",
+		req.CustomerID,
+		req.TotalAmount,
+		req.InstallmentAmount,
+		convertDDMMYYYYToISO(req.StartDate),
+		convertDDMMYYYYToISO(req.EndDate),
+		req.Frequency,
+		freqType,
+		req.BillDetails,
+		"Waiting Approval",
+		userID,
+		requestID,
+	)
 	_, err = h.DB.Exec(`
 		       INSERT INTO mandates (
 			       customer_id, total_amount, installment_amount,
@@ -404,7 +417,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	)
 
 	if err != nil {
-		fmt.Printf("[MANDATE INSERT ERROR] %v\n", err)
+		fmt.Printf("[MANDATE INSERT SQL ERROR] %v\n", err)
 		http.Error(w, "db insert failed", http.StatusInternalServerError)
 		return
 	}
