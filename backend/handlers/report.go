@@ -27,6 +27,8 @@ type MandateReport struct {
 	CustomerName      *string    `json:"customer_name,omitempty"`
 	CheckNumber       *string    `json:"check_number,omitempty"`
 	BranchName        *string    `json:"branch_name,omitempty"`
+	PhoneNumber       *string    `json:"phone_number,omitempty"`
+	AccountNumber     *string    `json:"account_number,omitempty"`
 }
 
 type PaymentReport struct {
@@ -41,67 +43,80 @@ type PaymentReport struct {
 }
 
 func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	rows, err := h.DB.Query(`
-		 SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
-			 m.start_date, m.end_date, m.frequency, m.frequency_type,
-			 m.status, m.created_at,
-			 CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
-			 c.check_number, b.branch_name
-		 FROM mandates m
-		 LEFT JOIN customers c ON m.customer_id = c.id
-		 LEFT JOIN branches b ON c.branch_id = b.id
-		 ORDER BY m.created_at DESC
-	`)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch mandates"})
-		return
-	}
-	defer rows.Close()
+       w.Header().Set("Content-Type", "application/json")
+       rows, err := h.DB.Query(`
+		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
+			m.start_date, m.end_date, m.frequency, m.frequency_type,
+			m.status, m.created_at,
+			CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
+			c.check_number, b.branch_name, c.phone_number, c.account_number
+		FROM mandates m
+		LEFT JOIN customers c ON m.customer_id = c.id
+		LEFT JOIN branches b ON c.branch_id = b.id
+		ORDER BY m.created_at DESC
+       `)
+       if err != nil {
+	       w.WriteHeader(http.StatusInternalServerError)
+	       _ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch mandates"})
+	       return
+       }
+       defer rows.Close()
 
-	var out []MandateReport
-	   for rows.Next() {
-		   var m MandateReport
-		   var customerName, checkNumber, branchName sql.NullString
-		   if err := rows.Scan(
-			   &m.ID,
-			   &m.CustomerID,
-			   &m.TotalAmount,
-			   &m.InstallmentAmount,
-			   &m.StartDate,
-			   &m.EndDate,
-			   &m.Frequency,
-			   &m.FrequencyType,
-			   &m.Status,
-			   &m.CreatedAt,
-			   &customerName,
-			   &checkNumber,
-			   &branchName,
-		   ); err != nil {
-			   w.WriteHeader(http.StatusInternalServerError)
-			   _ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
-			   return
-		   }
-		   if customerName.Valid {
-			   m.CustomerName = &customerName.String
-		   } else {
-			   m.CustomerName = nil
-		   }
-		   if checkNumber.Valid {
-			   m.CheckNumber = &checkNumber.String
-		   } else {
-			   m.CheckNumber = nil
-		   }
-		   if branchName.Valid {
-			   m.BranchName = &branchName.String
-		   } else {
-			   m.BranchName = nil
-		   }
-		   out = append(out, m)
-	   }
+       var out []MandateReport
+	  for rows.Next() {
+		  var m MandateReport
+		  var customerName, checkNumber, branchName sql.NullString
+		  var phoneNumber, accountNumber sql.NullString
+		  if err := rows.Scan(
+			  &m.ID,
+			  &m.CustomerID,
+			  &m.TotalAmount,
+			  &m.InstallmentAmount,
+			  &m.StartDate,
+			  &m.EndDate,
+			  &m.Frequency,
+			  &m.FrequencyType,
+			  &m.Status,
+			  &m.CreatedAt,
+			  &customerName,
+			  &checkNumber,
+			  &branchName,
+			  &phoneNumber,
+			  &accountNumber,
+		  ); err != nil {
+			  w.WriteHeader(http.StatusInternalServerError)
+			  _ = json.NewEncoder(w).Encode(map[string]string{"error": "scan error"})
+			  return
+		  }
+		  if customerName.Valid {
+			  m.CustomerName = &customerName.String
+		  } else {
+			  m.CustomerName = nil
+		  }
+		  if checkNumber.Valid {
+			  m.CheckNumber = &checkNumber.String
+		  } else {
+			  m.CheckNumber = nil
+		  }
+		  if branchName.Valid {
+			  m.BranchName = &branchName.String
+		  } else {
+			  m.BranchName = nil
+		  }
+		  if phoneNumber.Valid {
+			  m.PhoneNumber = &phoneNumber.String
+		  } else {
+			  m.PhoneNumber = nil
+		  }
+		  if accountNumber.Valid {
+			  m.AccountNumber = &accountNumber.String
+		  } else {
+			  m.AccountNumber = nil
+		  }
+		  out = append(out, m)
+	  }
 
-	_ = json.NewEncoder(w).Encode(out)
+       _ = json.NewEncoder(w).Encode(out)
 }
 
 func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
