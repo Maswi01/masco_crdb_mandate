@@ -86,6 +86,8 @@ export function LiquidateMandate() {
   const today = new Date();
   const tomorrow = new Date();
   tomorrow.setDate(today.getDate() + 1);
+  const dayAfterTomorrow = new Date();
+  dayAfterTomorrow.setDate(today.getDate() + 2);
 
   const formatDate = (d) => d.toISOString().slice(0, 10);
 
@@ -178,7 +180,7 @@ export function LiquidateMandate() {
       <p className="text-sm text-gray-600 dark:text-gray-400 max-w-3xl">
         Liquidation here means sending a <span className="font-semibold">new request</span> for an existing mandate with
         zero amount, effectively terminating it. The system will automatically set the amount to 0, frequency to DAILY
-        with frequency 1, start date to today and end date to tomorrow.
+        with frequency 1, start date to <span className="font-semibold">tomorrow</span> and end date to <span className="font-semibold">the day after tomorrow</span>.
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -357,11 +359,11 @@ export function LiquidateMandate() {
                     </div>
                     <div>
                       <div className="text-gray-500 text-[11px]">Start date</div>
-                      <div>{formatDate(today)}</div>
+                      <div>{formatDate(tomorrow)}</div>
                     </div>
                     <div>
                       <div className="text-gray-500 text-[11px]">End date</div>
-                      <div>{formatDate(tomorrow)}</div>
+                      <div>{formatDate(dayAfterTomorrow)}</div>
                     </div>
                   </div>
 
