@@ -1,3 +1,5 @@
+package handlers
+
 // Unified CRDB callback handler for both mandate and payment status updates
 type CrdbUnifiedCallback struct {
 	CallbackType string          `json:"callbackType"`
