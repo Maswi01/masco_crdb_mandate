@@ -191,15 +191,13 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		   fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
 		   respMsg = "Payment record not found for update"
 	   }
-	   _ = json.NewEncoder(w).Encode(map[string]any{
-		   "requestId":  cb.RequestId,
-		   "receivedAt": time.Now(),
-		   "message":    respMsg,
-	   })
-	   return
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"requestId":  cb.RequestId,
+		"receivedAt": time.Now(),
+		"message":    respMsg,
+	})
+	return
 	}
-
-
 
 func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) {
 	var req CreateMandateRequest
