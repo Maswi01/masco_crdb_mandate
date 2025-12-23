@@ -249,9 +249,9 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start today, end tomorrow)
-	today := time.Now().Format("2006-01-02")
+	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start tomorrow, end the day after tomorrow)
 	tomorrow := time.Now().Add(24 * time.Hour).Format("2006-01-02")
+	dayAfterTomorrow := time.Now().Add(48 * time.Hour).Format("2006-01-02")
 
 	// Assume mandate exists and required fields are provided by frontend/UI
 	// You may want to fetch more details if needed, but skip existence check
@@ -260,8 +260,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		CustomerID:        req.MandateID, // If you need customer_id, frontend should send it or fetch here
 		TotalAmount:       0,
 		InstallmentAmount: 0,
-		StartDate:         today,
-		EndDate:           tomorrow,
+		StartDate:         tomorrow,
+		EndDate:           dayAfterTomorrow,
 		Frequency:         1,
 		FrequencyType:     "DAILY",
 		PhoneNumber:       req.PhoneNumber,
