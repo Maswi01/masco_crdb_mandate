@@ -117,9 +117,12 @@ export function LiquidateMandate() {
     try {
       await liquidateMandate({
         mandate_id: selectedMandate.id,
+        phone_number: selectedMandate.phoneNumber || selectedMandate.phone_number,
+        debit_account: selectedMandate.accountNumber || selectedMandate.account_number,
+        request_id: selectedMandate.requestId || selectedMandate.mandateId,
         reason: 'Mandate liquidation',
         requested_by: user?.email || 'system',
-      });
+      }, user?.authToken);
 
       Swal.fire({
         icon: 'success',
