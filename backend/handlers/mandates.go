@@ -270,7 +270,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		CreatedBy:         0, // will be set from JWT below
 	}
 
-	requestID = req.RequestID // Use original mandate's request ID, do not generate new one
+	requestID := req.RequestID // Use original mandate's request ID, do not generate new one
 
 	// Extract user id from JWT (same as CreateMandate)
 	userID := 0
