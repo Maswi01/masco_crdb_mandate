@@ -88,31 +88,6 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	   }
    }
 
-	var resp *http.Response
-	var errDo error
-	var rawResp []byte
-	resp, errDo = client.Do(httpReq)
-	if errDo != nil {
-		// Log the outbound attempt even if request fails
-		curlCmd := fmt.Sprintf(
-			"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
-			cfg.SimbankingEP,
-			token,
-			requestID,
-			string(body),
-		)
-		appendCrdbCallLog(crdbCallLog{
-			Time:        time.Now(),
-			URL:         cfg.SimbankingEP,
-			Checksum:    checksum,
-			RequestBody: string(body),
-			Curl:        curlCmd,
-			HTTPStatus:  0,
-			RawResponse: errDo.Error(),
-		})
-		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
-		return
-	}
    w.Header().Set("Content-Type", "application/json")
    _ = json.NewEncoder(w).Encode(struct {
 	   Outbound  []OutboundEntry  `json:"outbound"`
