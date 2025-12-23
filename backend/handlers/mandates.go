@@ -3,7 +3,7 @@ package handlers
 
 
 import (
-   "bytes"
+   case "REQUEST_STATUS": {
    "crypto/sha256"
    "database/sql"
    "encoding/hex"
@@ -27,6 +27,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	   URL         string    `json:"url"`
 	   Checksum    string    `json:"checksum"`
 	   RequestBody string    `json:"request_body"`
+   }
 	   Curl        string    `json:"curl"`
 	   HTTPStatus  int       `json:"http_status"`
 	   CRDBCode    int       `json:"crdb_code"`
