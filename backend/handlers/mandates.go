@@ -1,3 +1,95 @@
+// Unified CRDB callback handler for both mandate and payment status updates
+type CrdbUnifiedCallback struct {
+	CallbackType string          `json:"callbackType"`
+	RequestId    string          `json:"requestId"`
+	Status       string          `json:"status"`
+	Data         json.RawMessage `json:"data"`
+}
+
+type CrdbMandateStatusData struct {
+	Reference int    `json:"reference"`
+	Status    string `json:"status"`
+}
+
+type CrdbPaymentStatusData struct {
+	Reference            int      `json:"reference"`
+	PhoneNumber          *string  `json:"phoneNumber,omitempty"`
+	AccountNumber        *string  `json:"accountNumber,omitempty"`
+	Amount               *float64 `json:"amount,omitempty"`
+	TransferResponse     *string  `json:"transferResponse,omitempty"`
+	TransactionReference *string  `json:"transactionReference,omitempty"`
+	CollectionDate       *string  `json:"collectionDate,omitempty"`
+	TransactionDateTime  *string  `json:"transactionDateTime,omitempty"`
+	Remarks              *string  `json:"remarks,omitempty"`
+}
+
+// POST /api/crdb/callback
+func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Request) {
+	var cb CrdbUnifiedCallback
+	if err := json.NewDecoder(r.Body).Decode(&cb); err != nil {
+		http.Error(w, "invalid callback payload", http.StatusBadRequest)
+		return
+	}
+
+	switch cb.CallbackType {
+	case "REQUEST_STATUS":
+		// Mandate approval/rejection/cancellation
+		var data CrdbMandateStatusData
+		if err := json.Unmarshal(cb.Data, &data); err != nil {
+			http.Error(w, "invalid mandate status data", http.StatusBadRequest)
+			return
+		}
+		// Idempotent: always set status to latest from CRDB
+		_, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
+		if err != nil {
+			fmt.Printf("[CRDB CALLBACK MANDATE UPDATE ERROR] %v\n", err)
+			http.Error(w, "db update failed", http.StatusInternalServerError)
+			return
+		}
+	case "PAYMENT_STATUS":
+		// Payment status update
+		var data CrdbPaymentStatusData
+		if err := json.Unmarshal(cb.Data, &data); err != nil {
+			http.Error(w, "invalid payment status data", http.StatusBadRequest)
+			return
+		}
+		// Map CRDB status to DB status
+		status := "Failed"
+		switch strings.ToLower(cb.Status) {
+		case "success":
+			status = "Successful"
+		case "failed":
+			status = "Failed"
+		case "insufficient_amount":
+			status = "Insufficient Amount"
+		}
+		// Idempotent: update or insert payment record by reference
+		// Try update first
+		res, err := h.DB.Exec(`UPDATE payments SET status = ?, amount = IFNULL(?, amount), payment_date = IFNULL(?, payment_date), transaction_reference = IFNULL(?, transaction_reference), failure_reason = IFNULL(?, failure_reason), processed_at = NOW() WHERE id = ?`,
+			status,
+			data.Amount,
+			data.CollectionDate,
+			data.TransactionReference,
+			data.Remarks,
+			data.Reference,
+		)
+		rows, _ := res.RowsAffected()
+		if err != nil || rows == 0 {
+			// If not found, insert (optional, or just log)
+			// For now, just log if not found
+			fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
+		}
+	default:
+		http.Error(w, "unknown callbackType", http.StatusBadRequest)
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok":         true,
+		"requestId":  cb.RequestId,
+		"receivedAt": time.Now(),
+	})
+}
 
 package handlers
 
@@ -481,7 +573,16 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extend logic later (approve/reject/update mandate)
+	// If requestId is present, update mandate status to 'Active'
+	if payload.RequestId != "" {
+		_, err := h.DB.Exec(`UPDATE mandates SET status = 'Active' WHERE request_id = ?`, payload.RequestId)
+		if err != nil {
+			fmt.Printf("[CRDB CALLBACK UPDATE ERROR] %v\n", err)
+			http.Error(w, "db update failed", http.StatusInternalServerError)
+			return
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok":         true,
 		"requestId":  payload.RequestId,
