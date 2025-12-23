@@ -249,18 +249,23 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start today, end tomorrow)
+	// Fetch customer_id and request_id from the mandate record using the provided mandate_id
+	var customerID int
+	var originalRequestID string
+	err := h.DB.QueryRow("SELECT customer_id, request_id FROM mandates WHERE id = ?", req.MandateID).Scan(&customerID, &originalRequestID)
+	if err != nil {
+		http.Error(w, "Invalid mandate_id or mandate not found", http.StatusBadRequest)
+		return
+	}
+
 	today := time.Now()
 	tomorrow := today.Add(24 * time.Hour)
 	// Format as dd-MM-yyyy for CRDB
 	startDate := today.Format("02-01-2006")
 	endDate := tomorrow.Format("02-01-2006")
 
-	// Assume mandate exists and required fields are provided by frontend/UI
-	// You may want to fetch more details if needed, but skip existence check
-	// Expect frontend to send phone_number, debit_account, and request_id
 	liquidationReq := CreateMandateRequest{
-		CustomerID:        req.MandateID, // If you need customer_id, frontend should send it or fetch here
+		CustomerID:        customerID,
 		TotalAmount:       0,
 		InstallmentAmount: 0,
 		StartDate:         startDate,
@@ -273,7 +278,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		CreatedBy:         0, // will be set from JWT below
 	}
 
-	requestID := req.RequestID // Use original mandate's request ID, do not generate new one
+	requestID := originalRequestID // Use original mandate's request ID
 
 	// Extract user id from JWT (same as CreateMandate)
 	userID := 0
@@ -404,7 +409,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		liquidationReq.BillDetails,
 		"Waiting Approval",
 		userID,
-		req.RequestID, // Use the original request ID from the frontend
+		requestID, // Use the original request ID from the mandate
 	)
 
 	if err != nil {
