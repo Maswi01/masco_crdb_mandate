@@ -137,8 +137,8 @@ export function LiquidateMandate() {
 
       Swal.fire({
         icon: 'success',
-			title: 'Liquidation request sent',
-			text: 'Liquidation request accepted; wait for bank/customer approval.',
+        title: 'Mandate successfully cancelled',
+        text: '',
       });
       setSelectedId(null);
       setStep('select');
