@@ -1,5 +1,20 @@
 package handlers
 
+import (
+	 "bytes"
+	 "crypto/sha256"
+	 "database/sql"
+	 "encoding/hex"
+	 "encoding/json"
+	 "fmt"
+	 "io"
+	 "net/http"
+	 "sync"
+	 "time"
+	 "strings"
+	 "github.com/golang-jwt/jwt/v5"
+)
+
 // Unified CRDB callback handler for both mandate and payment status updates
 type CrdbUnifiedCallback struct {
 	CallbackType string          `json:"callbackType"`
@@ -27,19 +42,19 @@ type CrdbPaymentStatusData struct {
 
 // POST /api/crdb/callback
 func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Request) {
-	var cb CrdbUnifiedCallback
-	if err := json.NewDecoder(r.Body).Decode(&cb); err != nil {
-		http.Error(w, "invalid callback payload", http.StatusBadRequest)
-		return
-	}
+   var cb CrdbUnifiedCallback
+   if err := json.NewDecoder(r.Body).Decode(&cb); err != nil {
+	   http.Error(w, "invalid callback payload", http.StatusBadRequest)
+	   return
+   }
 
-	switch cb.CallbackType {
-	case "REQUEST_STATUS":
-		// Mandate approval/rejection/cancellation
-		var data CrdbMandateStatusData
-		if err := json.Unmarshal(cb.Data, &data); err != nil {
-			http.Error(w, "invalid mandate status data", http.StatusBadRequest)
-			return
+   switch cb.CallbackType {
+   case "REQUEST_STATUS":
+	   // Mandate approval/rejection/cancellation
+	   var data CrdbMandateStatusData
+	   if err := json.Unmarshal(cb.Data, &data); err != nil {
+		   http.Error(w, "invalid mandate status data", http.StatusBadRequest)
+		   return
 		}
 		// Idempotent: always set status to latest from CRDB
 		_, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
@@ -585,21 +600,9 @@ func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":         true,
-		"requestId":  payload.RequestId,
-		"receivedAt": time.Now(),
-	})
-}
-
-/* =========================================================
-   RECENT CRDB CALLS
-========================================================= */
-
-func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
-	crdbCallLogsMu.Lock()
-	defer crdbCallLogsMu.Unlock()
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(crdbCallLogs)
-}
+	   _ = json.NewEncoder(w).Encode(map[string]any{
+		   "ok":         true,
+		   "requestId":  cb.RequestId,
+		   "receivedAt": time.Now(),
+	   })
+	}
