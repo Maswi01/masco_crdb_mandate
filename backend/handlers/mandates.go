@@ -297,7 +297,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	// Prepare CRDB request (reuse logic from CreateMandate)
 	cfg := loadCRDBConfig(h.DB)
-	requestID = uuid.New().String()
+	// Use the original request ID from the frontend, do not generate a new one
+	// requestID is already set from req.RequestID above
 	debitLast4 := liquidationReq.DebitAccount
 	if len(debitLast4) > 4 {
 		debitLast4 = debitLast4[len(debitLast4)-4:]
@@ -403,7 +404,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		liquidationReq.BillDetails,
 		"Waiting Approval",
 		userID,
-		requestID,
+		req.RequestID, // Use the original request ID from the frontend
 	)
 
 	if err != nil {
