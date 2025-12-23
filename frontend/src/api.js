@@ -224,3 +224,8 @@ export async function fetchCrdbCalls() {
   const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
   return handleResponse(res);
 }
+
+export async function fetchRecentCrdbCallbacks() {
+  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
+  return handleResponse(res);
+}

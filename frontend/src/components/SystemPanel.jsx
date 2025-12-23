@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, SlidersHorizontal } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
+import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls, fetchRecentCrdbCallbacks } from '../api';
 
 export function SystemPanel() {
   const { user, authToken, setAuthToken } = useApp();
@@ -26,6 +26,10 @@ export function SystemPanel() {
   const [crdbCalls, setCrdbCalls] = useState([]);
   const [crdbError, setCrdbError] = useState('');
   const [crdbLoading, setCrdbLoading] = useState(false);
+
+  const [recentCallbacks, setRecentCallbacks] = useState([]);
+  const [callbacksLoading, setCallbacksLoading] = useState(false);
+  const [callbacksError, setCallbacksError] = useState('');
 
   const [opsLogs, setOpsLogs] = useState([]);
 
@@ -117,6 +121,18 @@ export function SystemPanel() {
     };
 
     loadDetailStatus();
+  }, [canManageDeveloperSettings]);
+
+  useEffect(() => {
+    if (!canManageDeveloperSettings) return;
+    setCallbacksLoading(true);
+    fetchRecentCrdbCallbacks()
+      .then((data) => {
+        setRecentCallbacks(Array.isArray(data) ? data : []);
+        setCallbacksError('');
+      })
+      .catch((err) => setCallbacksError(err.message || 'Failed to load recent callbacks'))
+      .finally(() => setCallbacksLoading(false));
   }, [canManageDeveloperSettings]);
 
   const handleSaveCrdbSettings = async (e) => {
@@ -547,6 +563,52 @@ export function SystemPanel() {
                 )}
               </article>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* Recent CRDB Callbacks */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Server className="w-4 h-4 text-indigo-600" />
+          Recent CRDB Callbacks
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          Most recent inbound callbacks from CRDB for mandates and payments.
+        </p>
+        {callbacksLoading && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">Loading recent callbacks...</p>
+        )}
+        {callbacksError && (
+          <p className="text-xs text-red-500">{callbacksError}</p>
+        )}
+        {!callbacksError && recentCallbacks.length === 0 && !callbacksLoading && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">No callbacks recorded yet.</p>
+        )}
+        {recentCallbacks.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs border border-gray-200 dark:border-gray-700 rounded-lg">
+              <thead>
+                <tr className="bg-gray-100 dark:bg-gray-900">
+                  <th className="px-2 py-1 text-left">Type</th>
+                  <th className="px-2 py-1 text-left">Reference</th>
+                  <th className="px-2 py-1 text-left">Status</th>
+                  <th className="px-2 py-1 text-left">Request ID</th>
+                  <th className="px-2 py-1 text-left">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentCallbacks.map((cb, idx) => (
+                  <tr key={idx} className="border-t border-gray-200 dark:border-gray-700">
+                    <td className="px-2 py-1">{cb.type}</td>
+                    <td className="px-2 py-1">{cb.reference}</td>
+                    <td className="px-2 py-1">{cb.status}</td>
+                    <td className="px-2 py-1">{cb.requestId}</td>
+                    <td className="px-2 py-1">{new Date(cb.updatedAt).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
