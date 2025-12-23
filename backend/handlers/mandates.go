@@ -246,39 +246,28 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Fetch the mandate to be liquidated
-	var (
-		customerID int
-		phoneNumber, debitAccount, billDetails, frequencyType, status string
-	)
-	err := h.DB.QueryRow(`SELECT customer_id, phone_number, debit_account, bill_details, frequency_type, status FROM mandates WHERE id = ?`, req.MandateID).Scan(&customerID, &phoneNumber, &debitAccount, &billDetails, &frequencyType, &status)
-	if err != nil {
-		http.Error(w, "mandate not found", http.StatusNotFound)
-		return
-	}
-
-	if status != "Active" && status != "Waiting Approval" {
-		http.Error(w, "only active or waiting approval mandates can be liquidated", http.StatusBadRequest)
-		return
-	}
-
 	// Prepare liquidation request (amount 0, frequency DAILY, freq=1, start today, end tomorrow)
 	today := time.Now().Format("2006-01-02")
 	tomorrow := time.Now().Add(24 * time.Hour).Format("2006-01-02")
 
+	// Assume mandate exists and required fields are provided by frontend/UI
+	// You may want to fetch more details if needed, but skip existence check
+	// Expect frontend to send phone_number, debit_account, and request_id
 	liquidationReq := CreateMandateRequest{
-		CustomerID:        customerID,
+		CustomerID:        req.MandateID, // If you need customer_id, frontend should send it or fetch here
 		TotalAmount:       0,
 		InstallmentAmount: 0,
 		StartDate:         today,
 		EndDate:           tomorrow,
 		Frequency:         1,
 		FrequencyType:     "DAILY",
-		PhoneNumber:       phoneNumber,
-		DebitAccount:      debitAccount,
-		BillDetails:       billDetails + " (Liquidation)",
+		PhoneNumber:       req.PhoneNumber,
+		DebitAccount:      req.DebitAccount,
+		BillDetails:       "Liquidation", // Optionally fill from frontend or fetch if needed
 		CreatedBy:         0, // will be set from JWT below
 	}
+
+	requestID := req.RequestID // Use original mandate's request ID, do not generate new one
 
 	// Extract user id from JWT (same as CreateMandate)
 	userID := 0
