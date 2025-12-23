@@ -108,25 +108,6 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	})
 }
 
-package handlers
-
-import (
-    "bytes"
-    "crypto/sha256"
-    "database/sql"
-    "encoding/hex"
-    "encoding/json"
-    "fmt"
-    "io"
-    "net/http"
-    "sync"
-    "time"
-    "strings"
-    "github.com/golang-jwt/jwt/v5"
-    "github.com/google/uuid"
-    "masco_crdb_backend/config"
-)
-
 // MandatesHandler handles mandate-related endpoints
 type MandatesHandler struct {
     DB *sql.DB
