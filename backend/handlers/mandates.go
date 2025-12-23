@@ -39,9 +39,15 @@ type CreateMandateRequest struct {
 
 // convertDDMMYYYYToISO converts DD/MM/YYYY to YYYY-MM-DD (stub)
 func convertDDMMYYYYToISO(date string) string {
-	// TODO: Implement actual conversion
-	if len(date) == 10 && date[2] == '/' && date[5] == '/' {
-		return date[6:] + "-" + date[3:5] + "-" + date[0:2]
+	// Support both DD/MM/YYYY and DD-MM-YYYY
+	if len(date) == 10 {
+		if date[2] == '/' && date[5] == '/' {
+			// DD/MM/YYYY
+			return date[6:] + "-" + date[3:5] + "-" + date[0:2]
+		} else if date[2] == '-' && date[5] == '-' {
+			// DD-MM-YYYY
+			return date[6:] + "-" + date[3:5] + "-" + date[0:2]
+		}
 	}
 	return date
 }
