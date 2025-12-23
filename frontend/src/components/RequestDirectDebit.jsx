@@ -145,16 +145,16 @@ export function RequestDirectDebit() {
       };
 
       const result = await createMandate({
-        customer_id: selectedCustomer.id,
-        total_amount: Number(totalAmount.replace(/,/g, '')),
-        installment_amount: Number(installmentAmount.replace(/,/g, '')),
-        start_date: formatDate(startDate),
-        end_date: formatDate(endDate),
+        customerId: selectedCustomer.id,
+        totalAmount: Number(totalAmount.replace(/,/g, '')),
+        installmentAmount: Number(installmentAmount.replace(/,/g, '')),
+        startDate: formatDate(startDate),
+        endDate: formatDate(endDate),
         frequency: Number(frequency),
-        frequency_type: frequencyType.toUpperCase(),
-        bill_details: formData.billDetails,
-        phone_number: formData.phoneNumber,
-        debit_account: formData.accountNumber,
+        frequencyType: frequencyType.toUpperCase(),
+        billDetails: formData.billDetails,
+        phoneNumber: formData.phoneNumber,
+        debitAccount: formData.accountNumber,
       }, authToken);
 
       const status = result?.status;
