@@ -222,9 +222,25 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			http.Error(w, "invalid payment status data", http.StatusBadRequest)
 			return
 		}
+		
+		// Check if mandate exists and is Active
+		var mandateID int
+		var mandateStatus string
+		err := h.DB.QueryRow(`SELECT id, status FROM mandates WHERE request_id = ?`, cb.RequestId).Scan(&mandateID, &mandateStatus)
+		if err != nil {
+			http.Error(w, "Mandate not found for request_id: "+cb.RequestId, http.StatusBadRequest)
+			return
+		}
+		
+		if mandateStatus != "Active" {
+			http.Error(w, "Mandate is not Active (status: "+mandateStatus+")", http.StatusBadRequest)
+			return
+		}
+		
 		// Log callback
 		h.logCallback("payment", cb.RequestId, data.Reference, cb.Status, data.Remarks, data.Amount, data.TransactionReference, cb.Data)
 
+		// Normalize status
 		status := "Failed"
 		switch strings.ToLower(cb.Status) {
 		case "success":
@@ -234,28 +250,30 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		case "insufficient_amount":
 			status = "Insufficient Amount"
 		}
-		res, err := h.DB.Exec(`UPDATE payments SET status = ?, amount = IFNULL(?, amount), payment_date = IFNULL(?, payment_date), transaction_reference = IFNULL(?, transaction_reference), failure_reason = IFNULL(?, failure_reason), processed_at = NOW() WHERE id = ?`,
-			status,
+		
+		// INSERT new payment record
+		res, err := h.DB.Exec(`
+			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, collection_date, processed_at, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
+		`,
+			mandateID,
 			data.Amount,
-			data.CollectionDate,
+			status,
 			data.TransactionReference,
 			data.Remarks,
-			data.Reference)
-		rows, _ := res.RowsAffected()
-		var respMsg string
+			data.CollectionDate)
+			
 		if err != nil {
-			http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
+			http.Error(w, "Failed to create payment record: "+err.Error(), http.StatusInternalServerError)
 			return
-		} else if rows > 0 {
-			respMsg = "Payment status updated to " + status
-		} else {
-			fmt.Printf("[CRDB CALLBACK PAYMENT NOT FOUND] reference=%v\n", data.Reference)
-			respMsg = "Payment record not found for update"
 		}
+		
+		paymentID, _ := res.LastInsertId()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"requestId":  cb.RequestId,
 			"receivedAt": time.Now(),
-			"message":    respMsg,
+			"message":    "Payment created with status: " + status,
+			"paymentId":  paymentID,
 		})
 		return
 	}
