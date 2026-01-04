@@ -356,7 +356,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Build curl command for frontend display
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
@@ -630,7 +630,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	// Build curl command for frontend display
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
