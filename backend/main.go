@@ -67,6 +67,7 @@ func main() {
 	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
 	r.Post("/api/crdb/callback", mandatesHandler.CrdbUnifiedCallback)
 	r.Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
+	r.Get("/api/crdb/callback-logs", mandatesHandler.GetCallbackLogs)
 	r.Get("/api/payments", reportHandler.ListPaymentsReport)
 
 	// Users management endpoints

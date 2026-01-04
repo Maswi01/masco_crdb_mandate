@@ -10,6 +10,7 @@ import (
 	"io"
 	"masco_crdb_backend/config"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,6 +171,9 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				http.Error(w, "invalid mandate status data", http.StatusBadRequest)
 				return
 			}
+			// Log callback
+			h.logCallback("mandate", cb.RequestId, data.Reference, data.Status, nil, nil, nil, cb.Data)
+
 			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
 			if err != nil {
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
@@ -195,6 +199,9 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			http.Error(w, "invalid payment status data", http.StatusBadRequest)
 			return
 		}
+		// Log callback
+		h.logCallback("payment", cb.RequestId, data.Reference, cb.Status, data.Remarks, data.Amount, data.TransactionReference, cb.Data)
+
 		status := "Failed"
 		switch strings.ToLower(cb.Status) {
 		case "success":
@@ -652,4 +659,138 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		"status":     "SUCCESS",
 		"request_id": requestID,
 	})
+}
+
+/* =========================================================
+   CALLBACK AUDIT LOG
+========================================================= */
+
+type CallbackLogEntry struct {
+	ID                   int      `json:"id"`
+	CallbackType         string   `json:"callback_type"`
+	RequestId            string   `json:"request_id"`
+	Reference            int      `json:"reference"`
+	Status               string   `json:"status"`
+	Amount               *float64 `json:"amount"`
+	TransactionReference *string  `json:"transaction_reference"`
+	FailureReason        *string  `json:"failure_reason"`
+	RawCallback          string   `json:"raw_callback"`
+	ReceivedAt           string   `json:"received_at"`
+}
+
+type CallbackLogsResponse struct {
+	Total int                `json:"total"`
+	Logs  []CallbackLogEntry `json:"logs"`
+}
+
+func (h *MandatesHandler) GetCallbackLogs(w http.ResponseWriter, r *http.Request) {
+	// Parse query parameters
+	callbackType := r.URL.Query().Get("type")   // 'mandate', 'payment', or empty for all
+	status := r.URL.Query().Get("status")       // 'success', 'failed', or empty for all
+	startDate := r.URL.Query().Get("startDate") // YYYY-MM-DD
+	endDate := r.URL.Query().Get("endDate")     // YYYY-MM-DD
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 200 {
+			limit = parsed
+		}
+	}
+	offset := 0
+	if o := r.URL.Query().Get("offset"); o != "" {
+		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
+			offset = parsed
+		}
+	}
+
+	// Build WHERE clause
+	var whereConditions []string
+	var args []interface{}
+
+	if callbackType != "" && (callbackType == "mandate" || callbackType == "payment") {
+		whereConditions = append(whereConditions, "callback_type = ?")
+		args = append(args, callbackType)
+	}
+
+	if status != "" {
+		whereConditions = append(whereConditions, "status = ?")
+		args = append(args, status)
+	}
+
+	if startDate != "" {
+		whereConditions = append(whereConditions, "DATE(received_at) >= ?")
+		args = append(args, startDate)
+	}
+
+	if endDate != "" {
+		whereConditions = append(whereConditions, "DATE(received_at) <= ?")
+		args = append(args, endDate)
+	}
+
+	whereClause := ""
+	if len(whereConditions) > 0 {
+		whereClause = "WHERE " + strings.Join(whereConditions, " AND ")
+	}
+
+	// Get total count
+	countQuery := "SELECT COUNT(*) FROM callback_logs " + whereClause
+	var total int
+	if err := h.DB.QueryRow(countQuery, args...).Scan(&total); err != nil {
+		http.Error(w, "failed to get callback logs count", http.StatusInternalServerError)
+		return
+	}
+
+	// Get paginated logs
+	query := `
+		SELECT id, callback_type, request_id, reference, status, amount, transaction_reference, failure_reason, raw_callback, received_at
+		FROM callback_logs
+		` + whereClause + `
+		ORDER BY received_at DESC
+		LIMIT ? OFFSET ?
+	`
+	args = append(args, limit, offset)
+
+	rows, err := h.DB.Query(query, args...)
+	if err != nil {
+		http.Error(w, "failed to query callback logs", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	var logs []CallbackLogEntry
+	for rows.Next() {
+		var entry CallbackLogEntry
+		if err := rows.Scan(&entry.ID, &entry.CallbackType, &entry.RequestId, &entry.Reference, &entry.Status, &entry.Amount, &entry.TransactionReference, &entry.FailureReason, &entry.RawCallback, &entry.ReceivedAt); err == nil {
+			logs = append(logs, entry)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(CallbackLogsResponse{
+		Total: total,
+		Logs:  logs,
+	})
+}
+
+// Log callback to audit table
+func (h *MandatesHandler) logCallback(callbackType string, requestId string, reference int, status string, remarks *string, amount *float64, txnRef *string, rawData []byte) {
+	failureReason := ""
+	if remarks != nil {
+		failureReason = *remarks
+	}
+	amountVal := 0.0
+	if amount != nil {
+		amountVal = *amount
+	}
+	txnRefVal := ""
+	if txnRef != nil {
+		txnRefVal = *txnRef
+	}
+
+	_, err := h.DB.Exec(`
+		INSERT INTO callback_logs (callback_type, request_id, reference, status, amount, transaction_reference, failure_reason, raw_callback)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, callbackType, requestId, reference, status, amountVal, txnRefVal, failureReason, string(rawData))
+	if err != nil {
+		fmt.Printf("[CALLBACK LOG ERROR] %v\n", err)
+	}
 }

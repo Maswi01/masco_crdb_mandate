@@ -122,6 +122,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 <Server className="w-4 h-4" /> System Status
               </button>
               <button
+                id="nav_callback_audit"
+                name="nav_callback_audit"
+                type="button"
+                onClick={() => setCurrentPage('callbackAuditLog')}
+                className={itemClasses('callbackAuditLog')}
+              >
+                <FileText className="w-4 h-4" /> Callback Audit Log
+              </button>
+              <button
                 id="nav_ipsec_tunnels"
                 name="nav_ipsec_tunnels"
                 type="button"
@@ -317,6 +326,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               className={itemClasses('systemPanel')}
             >
               <Server className="w-4 h-4" /> System Status
+            </button>
+            <button
+              id="nav_callback_audit_mobile"
+              name="nav_callback_audit_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('callbackAuditLog');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('callbackAuditLog')}
+            >
+              <FileText className="w-4 h-4" /> Callback Audit Log
             </button>
             <button
               id="nav_ipsec_tunnels_mobile"

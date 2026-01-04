@@ -18,6 +18,7 @@ import { ServerTerminal } from './components/ServerTerminal';
 import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
 import { CustomerReports } from './components/CustomerReports';
+import CallbackAuditLog from './components/CallbackAuditLog';
 
 
 export default function App() {
@@ -96,6 +97,7 @@ export default function App() {
               {currentPage === 'systemPanel' && <SystemPanel />}
               {currentPage === 'ipsecTunnels' && <IpsecTunnels />}
               {currentPage === 'serverTerminal' && <ServerTerminal />}
+              {currentPage === 'callbackAuditLog' && <CallbackAuditLog />}
             </div>
           </div>
         </div>
