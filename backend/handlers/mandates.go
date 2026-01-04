@@ -180,10 +180,24 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				http.Error(w, "invalid mandate status data", http.StatusBadRequest)
 				return
 			}
-			// Log callback
+
+			// Normalize status to match database ENUM values
+			status := "Waiting Approval"
+			switch strings.ToLower(data.Status) {
+			case "approved", "success", "successful":
+				status = "Approved"
+			case "rejected", "failed":
+				status = "Rejected"
+			case "cancelled", "canceled":
+				status = "Cancelled"
+			default:
+				status = "Waiting Approval"
+			}
+
+			// Log callback with original status from CRDB
 			h.logCallback("mandate", cb.RequestId, data.Reference, data.Status, nil, nil, nil, cb.Data)
 
-			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, data.Status, data.Reference, cb.RequestId)
+			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, data.Reference, cb.RequestId)
 			if err != nil {
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
 				return
@@ -191,7 +205,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			rows, _ := res.RowsAffected()
 			var respMsg string
 			if rows > 0 {
-				respMsg = "Mandate status updated to " + data.Status
+				respMsg = "Mandate status updated to " + status
 			} else {
 				respMsg = "Mandate not found for update"
 			}
