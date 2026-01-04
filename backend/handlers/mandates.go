@@ -182,9 +182,26 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				return
 			}
 
+			// Check current mandate status
+			var currentStatus string
+			err := h.DB.QueryRow(`SELECT status FROM mandates WHERE request_id = ?`, cb.RequestId).Scan(&currentStatus)
+			if err != nil && err != sql.ErrNoRows {
+				http.Error(w, "Database error: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+
+			// If mandate is Active, only accept cancellation callbacks
+			callbackStatus := strings.ToLower(data.Status)
+			if currentStatus == "Active" {
+				if callbackStatus != "cancelled" && callbackStatus != "canceled" {
+					http.Error(w, "Active mandate can only receive cancellation callbacks", http.StatusBadRequest)
+					return
+				}
+			}
+
 			// Normalize status to match database ENUM values
 			status := "Waiting Approval"
-			switch strings.ToLower(data.Status) {
+			switch callbackStatus {
 			case "approved", "success", "successful":
 				status = "Active"
 			case "rejected", "failed":
