@@ -71,7 +71,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	// Query outbound requests from database
 	var outbound []OutboundEntry
 	rows, err := h.DB.Query(`
-		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response
+		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, crdb_token
 		FROM crdb_requests_logs
 		ORDER BY created_at DESC
 		LIMIT 50
@@ -80,15 +80,20 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		for rows.Next() {
 			var e OutboundEntry
-			var requestBody, rawResponse sql.NullString
-			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse); err == nil {
+			var requestBody, rawResponse, crdbToken sql.NullString
+			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse, &crdbToken); err == nil {
 				e.RequestBody = requestBody.String
 				e.RawResponse = rawResponse.String
 				e.Direction = "outbound"
 				// Build curl command for frontend display with all CRDB headers
+				tokenValue := "[CRDB_TOKEN]"
+				if crdbToken.Valid && crdbToken.String != "" {
+					tokenValue = crdbToken.String
+				}
 				e.Curl = fmt.Sprintf(
-					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer [CRDB_TOKEN]' \\\n  -H 'RequestId: [REQUEST_ID]' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
+					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: [REQUEST_ID]' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
 					e.URL,
+					tokenValue,
 					e.RequestBody,
 				)
 				outbound = append(outbound, e)
@@ -407,7 +412,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 			errorMsg = "CRDB rejected mandate"
 		}
 	}
-	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg)
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, token)
 
 	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected mandate"
@@ -681,7 +686,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 			errorMsg = "CRDB rejected liquidation"
 		}
 	}
-	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg)
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, token)
 
 	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected liquidation"
@@ -851,11 +856,11 @@ func (h *MandatesHandler) logCallback(callbackType string, requestId string, ref
 }
 
 // Log outbound CRDB request to database
-func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string) {
+func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string, token string) {
 	_, err := h.DB.Exec(`
-		INSERT INTO crdb_requests_logs (request_id, url, checksum, http_status, crdb_code, crdb_message, request_body, raw_response, error_message)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, requestId, url, checksum, httpStatus, crdbCode, crdbMessage, string(requestBody), string(rawResponse), errorMsg)
+		INSERT INTO crdb_requests_logs (request_id, url, checksum, http_status, crdb_code, crdb_message, request_body, raw_response, error_message, crdb_token)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, requestId, url, checksum, httpStatus, crdbCode, crdbMessage, string(requestBody), string(rawResponse), errorMsg, token)
 	if err != nil {
 		fmt.Printf("[OUTBOUND REQUEST LOG ERROR] %v\n", err)
 	}
