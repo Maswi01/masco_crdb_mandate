@@ -130,10 +130,12 @@ export default function CallbackAuditLog() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">All Status</option>
-                <option value="Successful">Successful</option>
-                <option value="Failed">Failed</option>
-                <option value="Insufficient Amount">Insufficient Amount</option>
-                <option value="Active">Active</option>
+                <option value="APPROVED">Approved (Mandate)</option>
+                <option value="REJECTED">Rejected (Mandate)</option>
+                <option value="CANCELLED">Cancelled (Mandate)</option>
+                <option value="success">Successful (Payment)</option>
+                <option value="failed">Failed (Payment)</option>
+                <option value="insufficient_amount">Insufficient Amount (Payment)</option>
               </select>
             </div>
 
