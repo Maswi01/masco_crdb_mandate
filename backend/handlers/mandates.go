@@ -253,7 +253,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 
 		// INSERT new payment record
 		res, err := h.DB.Exec(`
-			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, collection_date, processed_at, created_at)
+			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, payment_date, processed_at, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
 		`,
 			mandateID,
