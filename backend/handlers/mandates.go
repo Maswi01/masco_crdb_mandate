@@ -85,9 +85,9 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 				e.RequestBody = requestBody.String
 				e.RawResponse = rawResponse.String
 				e.Direction = "outbound"
-				// Build curl command for frontend display
+				// Build curl command for frontend display with all CRDB headers
 				e.Curl = fmt.Sprintf(
-					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -d '%s'",
+					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer [CRDB_TOKEN]' \\\n  -H 'RequestId: [REQUEST_ID]' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
 					e.URL,
 					e.RequestBody,
 				)
