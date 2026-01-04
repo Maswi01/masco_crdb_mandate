@@ -222,7 +222,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			http.Error(w, "invalid payment status data", http.StatusBadRequest)
 			return
 		}
-		
+
 		// Check if mandate exists and is Active
 		var mandateID int
 		var mandateStatus string
@@ -231,12 +231,12 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			http.Error(w, "Mandate not found for request_id: "+cb.RequestId, http.StatusBadRequest)
 			return
 		}
-		
+
 		if mandateStatus != "Active" {
 			http.Error(w, "Mandate is not Active (status: "+mandateStatus+")", http.StatusBadRequest)
 			return
 		}
-		
+
 		// Log callback
 		h.logCallback("payment", cb.RequestId, data.Reference, cb.Status, data.Remarks, data.Amount, data.TransactionReference, cb.Data)
 
@@ -250,7 +250,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		case "insufficient_amount":
 			status = "Insufficient Amount"
 		}
-		
+
 		// INSERT new payment record
 		res, err := h.DB.Exec(`
 			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, collection_date, processed_at, created_at)
@@ -262,12 +262,12 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			data.TransactionReference,
 			data.Remarks,
 			data.CollectionDate)
-			
+
 		if err != nil {
 			http.Error(w, "Failed to create payment record: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		
+
 		paymentID, _ := res.LastInsertId()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"requestId":  cb.RequestId,
