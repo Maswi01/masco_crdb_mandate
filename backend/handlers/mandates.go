@@ -53,7 +53,7 @@ func convertDDMMYYYYToISO(date string) string {
 	return date
 }
 func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request) {
-	// Outbound requests (from in-memory crdbCallLogs)
+	// Outbound requests (from database crdb_requests_logs)
 	type OutboundEntry struct {
 		Time        time.Time `json:"time"`
 		URL         string    `json:"url"`
@@ -67,24 +67,33 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		Direction   string    `json:"direction"`
 	}
 
-	// Call logs (outbound)
-	crdbCallLogsMu.Lock()
-	outbound := make([]OutboundEntry, len(crdbCallLogs))
-	for i, log := range crdbCallLogs {
-		outbound[i] = OutboundEntry{
-			Time:        log.Time,
-			URL:         log.URL,
-			Checksum:    log.Checksum,
-			RequestBody: log.RequestBody,
-			Curl:        log.Curl,
-			HTTPStatus:  log.HTTPStatus,
-			CRDBCode:    log.CRDBCode,
-			CRDBMessage: log.CRDBMessage,
-			RawResponse: log.RawResponse,
-			Direction:   "outbound",
+	// Query outbound requests from database
+	var outbound []OutboundEntry
+	rows, err := h.DB.Query(`
+		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response
+		FROM crdb_requests_logs
+		ORDER BY created_at DESC
+		LIMIT 50
+	`)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var e OutboundEntry
+			var requestBody, rawResponse sql.NullString
+			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse); err == nil {
+				e.RequestBody = requestBody.String
+				e.RawResponse = rawResponse.String
+				e.Direction = "outbound"
+				// Build curl command for frontend display
+				e.Curl = fmt.Sprintf(
+					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -d '%s'",
+					e.URL,
+					e.RequestBody,
+				)
+				outbound = append(outbound, e)
+			}
 		}
 	}
-	crdbCallLogsMu.Unlock()
 
 	// Callbacks (from mandates/payments, all rows)
 	type CallbackEntry struct {
@@ -97,10 +106,10 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		Direction string    `json:"direction"`
 	}
 	var callbacks []CallbackEntry
-	rows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
+	callbackRows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
 	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
+		defer callbackRows.Close()
+		for callbackRows.Next() {
 			var e CallbackEntry
 			if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
 				e.Direction = "callback"
@@ -354,30 +363,49 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		RawResponse: string(rawResp),
 	})
 
-	if resp.StatusCode != http.StatusOK {
-		// Try to parse JSON error from CRDB
-		var crdbErr struct {
-			ResponseHeader struct {
-				StatusCode    int                    `json:"StatusCode"`
-				StatusMessage string                 `json:"StatusMessage"`
-				StatusDesc    string                 `json:"StatusDesc"`
-				ErrorCode     string                 `json:"ErrorCode"`
-				ErrorMessage  string                 `json:"ErrorMessage"`
-				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
-			} `json:"ResponseHeader"`
+	// Parse CRDB response to extract code and message for database logging
+	var crdbResp struct {
+		ResponseHeader struct {
+			StatusCode    int                    `json:"StatusCode"`
+			StatusMessage string                 `json:"StatusMessage"`
+			StatusDesc    string                 `json:"StatusDesc"`
+			ErrorCode     string                 `json:"ErrorCode"`
+			ErrorMessage  string                 `json:"ErrorMessage"`
+			ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
+		} `json:"ResponseHeader"`
+	}
+	crdbCode := 0
+	crdbMessage := ""
+	errorMsg := ""
+	if err := json.Unmarshal(rawResp, &crdbResp); err == nil {
+		crdbCode = crdbResp.ResponseHeader.StatusCode
+		if crdbResp.ResponseHeader.StatusMessage != "" {
+			crdbMessage = crdbResp.ResponseHeader.StatusMessage
+		} else if crdbResp.ResponseHeader.ErrorMessage != "" {
+			crdbMessage = crdbResp.ResponseHeader.ErrorMessage
 		}
+	}
+
+	// Log to database
+	if resp.StatusCode != http.StatusOK {
+		errorMsg = crdbMessage
+		if errorMsg == "" {
+			errorMsg = "CRDB rejected mandate"
+		}
+	}
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg)
+
+	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected mandate"
-		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
-			if crdbErr.ResponseHeader.ErrorMessage != "" {
-				msg = crdbErr.ResponseHeader.ErrorMessage
-			}
-			// If ErrorMetadata has a value, append it
-			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
-				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
-					if s, ok := v.(string); ok && s != "" {
-						msg += ": " + s
-						break
-					}
+		if crdbMessage != "" {
+			msg = crdbMessage
+		}
+		// If ErrorMetadata has a value, append it
+		if len(crdbResp.ResponseHeader.ErrorMetadata) > 0 {
+			for _, v := range crdbResp.ResponseHeader.ErrorMetadata {
+				if s, ok := v.(string); ok && s != "" {
+					msg += ": " + s
+					break
 				}
 			}
 		}
@@ -591,38 +619,6 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	rawResp, _ := io.ReadAll(resp.Body)
 
-	// Try to parse CRDB error details if not 200
-	if resp.StatusCode != http.StatusOK {
-		// Try to parse JSON error from CRDB
-		var crdbErr struct {
-			ResponseHeader struct {
-				StatusCode    int                    `json:"StatusCode"`
-				StatusMessage string                 `json:"StatusMessage"`
-				StatusDesc    string                 `json:"StatusDesc"`
-				ErrorCode     string                 `json:"ErrorCode"`
-				ErrorMessage  string                 `json:"ErrorMessage"`
-				ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
-			} `json:"ResponseHeader"`
-		}
-		msg := "CRDB rejected liquidation"
-		if err := json.Unmarshal(rawResp, &crdbErr); err == nil {
-			if crdbErr.ResponseHeader.ErrorMessage != "" {
-				msg = crdbErr.ResponseHeader.ErrorMessage
-			}
-			// If ErrorMetadata has a value, append it
-			if len(crdbErr.ResponseHeader.ErrorMetadata) > 0 {
-				for _, v := range crdbErr.ResponseHeader.ErrorMetadata {
-					if s, ok := v.(string); ok && s != "" {
-						msg += ": " + s
-						break
-					}
-				}
-			}
-		}
-		http.Error(w, msg, http.StatusBadRequest)
-		return
-	}
-
 	// Build curl command for frontend display
 	curlCmd := fmt.Sprintf(
 		"curl -X POST '%s' \\\n+  -H 'Content-Type: application/json' \\\n+  -H 'Accept: application/json' \\\n+  -H 'Authorization: Bearer %s' \\\n+  -H 'RequestId: %s' \\\n+  -H 'AppVersion: 3.0.0' \\\n+  -H 'AppId: INTERNET' \\\n+  -H 'Channel: IB' \\\n+  -d '%s'",
@@ -641,8 +637,53 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		RawResponse: string(rawResp),
 	})
 
+	// Parse CRDB response to extract code and message for database logging
+	var crdbResp struct {
+		ResponseHeader struct {
+			StatusCode    int                    `json:"StatusCode"`
+			StatusMessage string                 `json:"StatusMessage"`
+			StatusDesc    string                 `json:"StatusDesc"`
+			ErrorCode     string                 `json:"ErrorCode"`
+			ErrorMessage  string                 `json:"ErrorMessage"`
+			ErrorMetadata map[string]interface{} `json:"ErrorMetadata"`
+		} `json:"ResponseHeader"`
+	}
+	crdbCode := 0
+	crdbMessage := ""
+	errorMsg := ""
+	if err := json.Unmarshal(rawResp, &crdbResp); err == nil {
+		crdbCode = crdbResp.ResponseHeader.StatusCode
+		if crdbResp.ResponseHeader.StatusMessage != "" {
+			crdbMessage = crdbResp.ResponseHeader.StatusMessage
+		} else if crdbResp.ResponseHeader.ErrorMessage != "" {
+			crdbMessage = crdbResp.ResponseHeader.ErrorMessage
+		}
+	}
+
+	// Log to database
 	if resp.StatusCode != http.StatusOK {
-		http.Error(w, "CRDB rejected liquidation", http.StatusBadRequest)
+		errorMsg = crdbMessage
+		if errorMsg == "" {
+			errorMsg = "CRDB rejected liquidation"
+		}
+	}
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg)
+
+	if resp.StatusCode != http.StatusOK {
+		msg := "CRDB rejected liquidation"
+		if crdbMessage != "" {
+			msg = crdbMessage
+		}
+		// If ErrorMetadata has a value, append it
+		if len(crdbResp.ResponseHeader.ErrorMetadata) > 0 {
+			for _, v := range crdbResp.ResponseHeader.ErrorMetadata {
+				if s, ok := v.(string); ok && s != "" {
+					msg += ": " + s
+					break
+				}
+			}
+		}
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 
@@ -793,4 +834,107 @@ func (h *MandatesHandler) logCallback(callbackType string, requestId string, ref
 	if err != nil {
 		fmt.Printf("[CALLBACK LOG ERROR] %v\n", err)
 	}
+}
+
+// Log outbound CRDB request to database
+func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string) {
+	_, err := h.DB.Exec(`
+		INSERT INTO crdb_requests_logs (request_id, url, checksum, http_status, crdb_code, crdb_message, request_body, raw_response, error_message)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, requestId, url, checksum, httpStatus, crdbCode, crdbMessage, string(requestBody), string(rawResponse), errorMsg)
+	if err != nil {
+		fmt.Printf("[OUTBOUND REQUEST LOG ERROR] %v\n", err)
+	}
+}
+
+// Get CRDB outbound requests logs
+func (h *MandatesHandler) GetOutboundRequestsLogs(w http.ResponseWriter, r *http.Request) {
+	// Parse query parameters
+	httpStatus := r.URL.Query().Get("httpStatus")
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 && parsed <= 200 {
+			limit = parsed
+		}
+	}
+	offset := 0
+	if o := r.URL.Query().Get("offset"); o != "" {
+		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
+			offset = parsed
+		}
+	}
+
+	// Build WHERE clause
+	var whereConditions []string
+	var args []interface{}
+
+	switch httpStatus {
+	case "200":
+		whereConditions = append(whereConditions, "http_status = ?")
+		args = append(args, 200)
+	case "4xx":
+		whereConditions = append(whereConditions, "http_status >= ? AND http_status < ?")
+		args = append(args, 400, 500)
+	case "5xx":
+		whereConditions = append(whereConditions, "http_status >= ?")
+		args = append(args, 500)
+	}
+
+	whereClause := ""
+	if len(whereConditions) > 0 {
+		whereClause = "WHERE " + strings.Join(whereConditions, " AND ")
+	}
+
+	// Get total count
+	countQuery := "SELECT COUNT(*) FROM crdb_requests_logs " + whereClause
+	var total int
+	if err := h.DB.QueryRow(countQuery, args...).Scan(&total); err != nil {
+		http.Error(w, "failed to get requests logs count", http.StatusInternalServerError)
+		return
+	}
+
+	// Get paginated logs
+	query := `
+		SELECT id, request_id, url, checksum, http_status, crdb_code, crdb_message, request_body, raw_response, error_message, created_at
+		FROM crdb_requests_logs
+		` + whereClause + `
+		ORDER BY created_at DESC
+		LIMIT ? OFFSET ?
+	`
+	args = append(args, limit, offset)
+
+	rows, err := h.DB.Query(query, args...)
+	if err != nil {
+		http.Error(w, "failed to query requests logs", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	type OutboundRequestLog struct {
+		ID           int    `json:"id"`
+		RequestId    string `json:"request_id"`
+		URL          string `json:"url"`
+		Checksum     string `json:"checksum"`
+		HTTPStatus   int    `json:"http_status"`
+		CRDBCode     int    `json:"crdb_code"`
+		CRDBMessage  string `json:"crdb_message"`
+		RequestBody  string `json:"request_body"`
+		RawResponse  string `json:"raw_response"`
+		ErrorMessage string `json:"error_message"`
+		CreatedAt    string `json:"created_at"`
+	}
+
+	var logs []OutboundRequestLog
+	for rows.Next() {
+		var entry OutboundRequestLog
+		if err := rows.Scan(&entry.ID, &entry.RequestId, &entry.URL, &entry.Checksum, &entry.HTTPStatus, &entry.CRDBCode, &entry.CRDBMessage, &entry.RequestBody, &entry.RawResponse, &entry.ErrorMessage, &entry.CreatedAt); err == nil {
+			logs = append(logs, entry)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"total": total,
+		"logs":  logs,
+	})
 }

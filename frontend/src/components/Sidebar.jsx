@@ -122,6 +122,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 <Server className="w-4 h-4" /> System Status
               </button>
               <button
+                id="nav_crdb_requests"
+                name="nav_crdb_requests"
+                type="button"
+                onClick={() => setCurrentPage('crdbRequestsLog')}
+                className={itemClasses('crdbRequestsLog')}
+              >
+                <Activity className="w-4 h-4" /> CRDB Requests Log
+              </button>
+              <button
                 id="nav_callback_audit"
                 name="nav_callback_audit"
                 type="button"
@@ -326,6 +335,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               className={itemClasses('systemPanel')}
             >
               <Server className="w-4 h-4" /> System Status
+            </button>
+            <button
+              id="nav_crdb_requests_mobile"
+              name="nav_crdb_requests_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('crdbRequestsLog');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('crdbRequestsLog')}
+            >
+              <Activity className="w-4 h-4" /> CRDB Requests Log
             </button>
             <button
               id="nav_callback_audit_mobile"
