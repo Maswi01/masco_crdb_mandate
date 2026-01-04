@@ -20,8 +20,9 @@ import (
 
 // MandatesHandler handles mandate-related endpoints
 type MandatesHandler struct {
-	DB           *sql.DB
-	TokenManager *TokenManager
+	DB              *sql.DB
+	TokenManager    *TokenManager
+	PaymentsHandler *PaymentsHandler
 }
 
 // CreateMandateRequest is the payload for creating a mandate
@@ -223,64 +224,21 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			return
 		}
 
-		// Check if mandate exists and is Active
-		var mandateID int
-		var mandateStatus string
-		err := h.DB.QueryRow(`SELECT id, status FROM mandates WHERE request_id = ?`, cb.RequestId).Scan(&mandateID, &mandateStatus)
+		// Delegate to PaymentsHandler
+		err := h.PaymentsHandler.HandlePaymentCallback(cb.RequestId, cb.Status, data, cb.Data, h.logCallback)
 		if err != nil {
-			http.Error(w, "Mandate not found for request_id: "+cb.RequestId, http.StatusBadRequest)
+			if err == sql.ErrNoRows {
+				http.Error(w, "Mandate not found or not Active", http.StatusBadRequest)
+			} else {
+				http.Error(w, "Failed to create payment record: "+err.Error(), http.StatusInternalServerError)
+			}
 			return
 		}
 
-		if mandateStatus != "Active" {
-			http.Error(w, "Mandate is not Active (status: "+mandateStatus+")", http.StatusBadRequest)
-			return
-		}
-
-		// Log callback
-		h.logCallback("payment", cb.RequestId, data.Reference, cb.Status, data.Remarks, data.Amount, data.TransactionReference, cb.Data)
-
-		// Normalize status
-		status := "Failed"
-		switch strings.ToLower(cb.Status) {
-		case "success":
-			status = "Successful"
-		case "failed":
-			status = "Failed"
-		case "insufficient_amount":
-			status = "Insufficient Amount"
-		}
-
-		// Set amount to 0 for failed/insufficient payments
-		amount := data.Amount
-		if status != "Successful" {
-			amount = new(float64)
-			*amount = 0
-		}
-
-		// INSERT new payment record
-		res, err := h.DB.Exec(`
-			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, payment_date, processed_at, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
-		`,
-			mandateID,
-			amount,
-			status,
-			data.TransactionReference,
-			data.Remarks,
-			data.CollectionDate)
-
-		if err != nil {
-			http.Error(w, "Failed to create payment record: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-
-		paymentID, _ := res.LastInsertId()
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"requestId":  cb.RequestId,
 			"receivedAt": time.Now(),
-			"message":    "Payment created with status: " + status,
-			"paymentId":  paymentID,
+			"message":    "Payment created successfully",
 		})
 		return
 	}
@@ -852,7 +810,7 @@ func (h *MandatesHandler) GetCallbackLogs(w http.ResponseWriter, r *http.Request
 }
 
 // Log callback to audit table
-func (h *MandatesHandler) logCallback(callbackType string, requestId string, reference int, status string, remarks *string, amount *float64, txnRef *string, rawData []byte) {
+func (h *MandatesHandler) logCallback(callbackType string, requestId string, reference int, status string, remarks *string, amount *float64, txnRef *string, rawData json.RawMessage) {
 	failureReason := ""
 	if remarks != nil {
 		failureReason = *remarks
