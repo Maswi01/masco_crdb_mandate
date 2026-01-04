@@ -65,7 +65,7 @@ func main() {
 	r.Get("/api/mandates", reportHandler.ListMandatesReport)
 	r.Post("/api/mandates", mandatesHandler.CreateMandate)
 	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
-	r.Post("/api/crdb/callback", mandatesHandler.CrdbCallback)
+	r.Post("/api/crdb/callback", mandatesHandler.CrdbUnifiedCallback)
 	r.Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
 	r.Get("/api/payments", reportHandler.ListPaymentsReport)
 

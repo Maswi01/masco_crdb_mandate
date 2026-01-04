@@ -653,36 +653,3 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		"request_id": requestID,
 	})
 }
-
-/* =========================================================
-   CRDB CALLBACK
-========================================================= */
-
-type CrdbCallbackPayload struct {
-	RequestId string `json:"requestId"`
-	Status    string `json:"status"`
-}
-
-func (h *MandatesHandler) CrdbCallback(w http.ResponseWriter, r *http.Request) {
-	var payload CrdbCallbackPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "invalid callback", http.StatusBadRequest)
-		return
-	}
-
-	// If requestId is present, update mandate status to 'Active'
-	if payload.RequestId != "" {
-		_, err := h.DB.Exec(`UPDATE mandates SET status = 'Active' WHERE request_id = ?`, payload.RequestId)
-		if err != nil {
-			fmt.Printf("[CRDB CALLBACK UPDATE ERROR] %v\n", err)
-			http.Error(w, "db update failed", http.StatusInternalServerError)
-			return
-		}
-	}
-
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":         true,
-		"requestId":  payload.RequestId,
-		"receivedAt": time.Now(),
-	})
-}
