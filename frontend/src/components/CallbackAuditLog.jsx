@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../api';
+import { API_BASE_URL } from '../api';
+import { useApp } from '../context/AppContext';
 
 export default function CallbackAuditLog() {
+  const { authToken } = useApp();
   const [logs, setLogs] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -31,9 +33,16 @@ export default function CallbackAuditLog() {
       params.append('limit', limit);
       params.append('offset', offset);
 
-      const response = await api.get(`/crdb/callback-logs?${params.toString()}`);
-      setLogs(response.data.logs || []);
-      setTotal(response.data.total || 0);
+      const response = await fetch(`${API_BASE_URL}/api/crdb/callback-logs?${params.toString()}`, {
+        headers: {
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) throw new Error('Failed to fetch callback logs');
+      const data = await response.json();
+      setLogs(data.logs || []);
+      setTotal(data.total || 0);
     } catch (error) {
       console.error('Failed to fetch callback logs:', error);
     } finally {
