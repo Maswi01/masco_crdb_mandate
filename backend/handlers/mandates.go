@@ -181,13 +181,11 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				return
 			}
 
-			fmt.Printf("[MANDATE CALLBACK DEBUG] RequestId=%s, Reference=%d, OriginalStatus='%s'\n", cb.RequestId, data.Reference, data.Status)
-
 			// Normalize status to match database ENUM values
 			status := "Waiting Approval"
 			switch strings.ToLower(data.Status) {
 			case "approved", "success", "successful":
-				status = "Approved"
+				status = "Active"
 			case "rejected", "failed":
 				status = "Rejected"
 			case "cancelled", "canceled":
@@ -196,19 +194,15 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				status = "Waiting Approval"
 			}
 
-			fmt.Printf("[MANDATE CALLBACK DEBUG] NormalizedStatus='%s', StatusLength=%d\n", status, len(status))
-
 			// Log callback with original status from CRDB
 			h.logCallback("mandate", cb.RequestId, data.Reference, data.Status, nil, nil, nil, cb.Data)
 
 			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, data.Reference, cb.RequestId)
 			if err != nil {
-				fmt.Printf("[MANDATE CALLBACK ERROR] Failed to update: %v\n", err)
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
 				return
 			}
 			rows, _ := res.RowsAffected()
-			fmt.Printf("[MANDATE CALLBACK DEBUG] RowsAffected=%d\n", rows)
 			var respMsg string
 			if rows > 0 {
 				respMsg = "Mandate status updated to " + status
