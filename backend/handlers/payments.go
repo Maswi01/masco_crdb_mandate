@@ -20,7 +20,8 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 	// Check if mandate exists and is Active
 	var mandateID int
 	var mandateStatus string
-	err := h.DB.QueryRow(`SELECT id, status FROM mandates WHERE request_id = ?`, requestId).Scan(&mandateID, &mandateStatus)
+	var mandateTotalAmount float64
+	err := h.DB.QueryRow(`SELECT id, status, total_amount FROM mandates WHERE request_id = ?`, requestId).Scan(&mandateID, &mandateStatus, &mandateTotalAmount)
 	if err != nil {
 		return err
 	}
@@ -29,8 +30,10 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 		return sql.ErrNoRows // Mandate not active
 	}
 
-	// Log callback
-	logCallback("payment", requestId, data.Reference, status, data.Remarks, data.Amount, data.TransactionReference, rawData)
+	// Check if mandate is already completed
+	if mandateStatus == "Completed" {
+		return sql.ErrNoRows // No more payments allowed
+	}
 
 	// Normalize status
 	paymentStatus := "Failed"
@@ -50,17 +53,70 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 		*amount = 0
 	}
 
+	// For successful payments, validate against mandate balance
+	var finalAmount *float64
+	var shouldCompleteMandate bool
+	const graceTolerance = 1000.0 // 1000 TZS tolerance for rounding errors
+
+	if paymentStatus == "Successful" && amount != nil {
+		// Calculate total already paid (successful payments only)
+		var totalPaid float64
+		err := h.DB.QueryRow(`
+			SELECT COALESCE(SUM(amount), 0) FROM payments 
+			WHERE mandate_id = ? AND status = 'Successful'
+		`, mandateID).Scan(&totalPaid)
+		if err != nil {
+			return err
+		}
+
+		remainingBalance := mandateTotalAmount - totalPaid
+		newTotal := totalPaid + *amount
+
+		// Check if payment would exceed mandate amount beyond tolerance
+		if newTotal > mandateTotalAmount+graceTolerance {
+			return sql.ErrNoRows // Reject overpayment
+		}
+
+		// If payment completes the mandate (within tolerance), cap it and mark as completed
+		if newTotal >= mandateTotalAmount-graceTolerance {
+			// Cap the amount to not exceed total_amount
+			cappedAmount := remainingBalance
+			finalAmount = &cappedAmount
+			shouldCompleteMandate = true
+		} else {
+			finalAmount = amount
+			shouldCompleteMandate = false
+		}
+	} else {
+		finalAmount = amount
+		shouldCompleteMandate = false
+	}
+
+	// Log callback
+	logCallback("payment", requestId, data.Reference, status, data.Remarks, finalAmount, data.TransactionReference, rawData)
+
 	// INSERT new payment record
 	_, err = h.DB.Exec(`
 		INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, payment_date, processed_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
 	`,
 		mandateID,
-		amount,
+		finalAmount,
 		paymentStatus,
 		data.TransactionReference,
 		data.Remarks,
 		data.CollectionDate)
+	if err != nil {
+		return err
+	}
 
-	return err
+	// If mandate should be completed, update its status
+	if shouldCompleteMandate {
+		_, err = h.DB.Exec(`UPDATE mandates SET status = 'Completed' WHERE id = ?`, mandateID)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
