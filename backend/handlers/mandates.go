@@ -251,13 +251,20 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			status = "Insufficient Amount"
 		}
 
+		// Set amount to 0 for failed/insufficient payments
+		amount := data.Amount
+		if status != "Successful" {
+			amount = new(float64)
+			*amount = 0
+		}
+
 		// INSERT new payment record
 		res, err := h.DB.Exec(`
 			INSERT INTO payments (mandate_id, amount, status, transaction_reference, failure_reason, payment_date, processed_at, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
 		`,
 			mandateID,
-			data.Amount,
+			amount,
 			status,
 			data.TransactionReference,
 			data.Remarks,
