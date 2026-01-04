@@ -71,7 +71,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	// Query outbound requests from database
 	var outbound []OutboundEntry
 	rows, err := h.DB.Query(`
-		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, crdb_token
+		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, crdb_token, request_id
 		FROM crdb_requests_logs
 		ORDER BY created_at DESC
 		LIMIT 50
@@ -80,8 +80,8 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		for rows.Next() {
 			var e OutboundEntry
-			var requestBody, rawResponse, crdbToken sql.NullString
-			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse, &crdbToken); err == nil {
+			var requestBody, rawResponse, crdbToken, requestId sql.NullString
+			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse, &crdbToken, &requestId); err == nil {
 				e.RequestBody = requestBody.String
 				e.RawResponse = rawResponse.String
 				e.Direction = "outbound"
@@ -90,10 +90,15 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 				if crdbToken.Valid && crdbToken.String != "" {
 					tokenValue = crdbToken.String
 				}
+				requestIdValue := "[REQUEST_ID]"
+				if requestId.Valid && requestId.String != "" {
+					requestIdValue = requestId.String
+				}
 				e.Curl = fmt.Sprintf(
-					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: [REQUEST_ID]' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
+					"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: INTERNET' \\\n  -H 'Channel: IB' \\\n  -d '%s'",
 					e.URL,
 					tokenValue,
+					requestIdValue,
 					e.RequestBody,
 				)
 				outbound = append(outbound, e)
