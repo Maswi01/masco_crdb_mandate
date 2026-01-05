@@ -1,224 +1,162 @@
 package handlers
-package handlers
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-}	return fmt.Sprintf("%s IN (%s)", columnName, placeholders), args	}		args[i] = b	for i, b := range branches {	args := make([]interface{}, len(branches))		placeholders = placeholders[:len(placeholders)-1] // Remove trailing comma	placeholders := strings.Repeat("?,", len(branches))	// Multiple branches	}		return fmt.Sprintf("%s = ?", columnName), []interface{}{branches[0]}	if len(branches) == 1 {	}		return fmt.Sprintf("%s = ?", columnName), []interface{}{-1}		// No branch access - return impossible condition	if !ok || len(branches) == 0 {	branches, ok := GetUserBranches(r)	}		return "", []interface{}{}	if HasAllBranches(r) {func BuildBranchFilter(r *http.Request, columnName string) (string, []interface{}) {// BuildBranchFilter creates SQL WHERE clause for branch filtering}	return ok && hasAll	hasAll, ok := r.Context().Value(HasAllBranchesKey).(bool)func HasAllBranches(r *http.Request) bool {// HasAllBranches checks if user has access to all branches}	return branches, ok	branches, ok := r.Context().Value(UserBranchesKey).([]int)func GetUserBranches(r *http.Request) ([]int, bool) {// GetUserBranches extracts branch IDs from context}	return permissions, ok	permissions, ok := r.Context().Value(UserPermissionsKey).([]string)func GetUserPermissions(r *http.Request) ([]string, bool) {// GetUserPermissions extracts permissions from context}	return userID, ok	userID, ok := r.Context().Value(UserIDKey).(int)func GetUserID(r *http.Request) (int, bool) {// GetUserID extracts user ID from context}	}		})			next.ServeHTTP(w, r)			}				return				http.Error(w, "forbidden: insufficient permissions", http.StatusForbidden)			if !hasPermission {			}				}					break				if hasPermission {				}					}						break						hasPermission = true					if p == required {				for _, p := range permissions {			for _, required := range requiredPermissions {			hasPermission := false			}				return				http.Error(w, "unauthorized", http.StatusUnauthorized)			if !ok {			permissions, ok := r.Context().Value(UserPermissionsKey).([]string)		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {	return func(next http.Handler) http.Handler {func RequireAnyPermission(requiredPermissions ...string) func(http.Handler) http.Handler {// RequireAnyPermission checks if user has at least one of the required permissions}	}		})			next.ServeHTTP(w, r)			}				return				http.Error(w, "forbidden: insufficient permissions", http.StatusForbidden)			if !hasPermission {			}				}					break					hasPermission = true				if p == permission {			for _, p := range permissions {			hasPermission := false			}				return				http.Error(w, "unauthorized", http.StatusUnauthorized)			if !ok {			permissions, ok := r.Context().Value(UserPermissionsKey).([]string)		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {	return func(next http.Handler) http.Handler {func RequirePermission(permission string) func(http.Handler) http.Handler {// RequirePermission middleware checks if user has required permission}	})		next.ServeHTTP(w, r.WithContext(ctx))		ctx = context.WithValue(ctx, HasAllBranchesKey, hasAllBranches)		ctx = context.WithValue(ctx, UserBranchesKey, branchIDs)		ctx = context.WithValue(ctx, UserPermissionsKey, permissions)		ctx := context.WithValue(r.Context(), UserIDKey, userID)		// Add to context		}			}				}					}						branchIDs = append(branchIDs, int(bid.Int64))					} else {						break						branchIDs = []int{}						hasAllBranches = true					if !bid.Valid {				if branchRows.Scan(&bid) == nil {				var bid sql.NullInt64			for branchRows.Next() {			defer branchRows.Close()		if err == nil {		branchRows, err := m.DB.Query("SELECT branch_id FROM user_branch_access WHERE user_id = ?", userID)		hasAllBranches := false		branchIDs := []int{}		// Load user branch access		}			}				}					permissions = append(permissions, perm)				if permRows.Scan(&perm) == nil {				var perm string			for permRows.Next() {			defer permRows.Close()		if err == nil {		`, userID)			WHERE ur.user_id = ?			INNER JOIN user_roles ur ON rp.role_id = ur.role_id			INNER JOIN role_permissions rp ON p.id = rp.permission_id			FROM permissions p			SELECT DISTINCT p.action		permRows, err := m.DB.Query(`		permissions := []string{}		// Load user permissions from roles		userID := int(userIDFloat)		}			return			http.Error(w, "invalid user id in token", http.StatusUnauthorized)		if !ok {		userIDFloat, ok := claims["sub"].(float64)		}			return			http.Error(w, "invalid token claims", http.StatusUnauthorized)		if !ok {		claims, ok := token.Claims.(jwt.MapClaims)		}			return			http.Error(w, "invalid token", http.StatusUnauthorized)		if err != nil || !token.Valid {		})			return m.JWTSecret, nil			}				return nil, fmt.Errorf("unexpected signing method")			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {		tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))		}			return			http.Error(w, "missing or invalid authorization header", http.StatusUnauthorized)		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {		authHeader := r.Header.Get("Authorization")	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {func (m *AuthMiddleware) Authenticate(next http.Handler) http.Handler {// Authenticate validates JWT and loads user permissions into context}	JWTSecret []byte	DB        *sql.DBtype AuthMiddleware struct {)	HasAllBranchesKey  contextKey = "has_all_branches"	UserBranchesKey    contextKey = "user_branches"	UserPermissionsKey contextKey = "user_permissions"	UserIDKey          contextKey = "user_id"const (type contextKey string)	"github.com/golang-jwt/jwt/v5"	"strings"	"net/http"	"fmt"	"database/sql"	"context"import (
+import (
+"context"
+"database/sql"
+"fmt"
+"net/http"
+"strings"
+
+"github.com/golang-jwt/jwt/v5"
+)
+
+type contextKey string
+
+const (
+UserIDKey          contextKey = "userID"
+UserPermissionsKey contextKey = "userPermissions"
+)
+
+// AuthMiddleware handles authentication and authorization
+type AuthMiddleware struct {
+DB        *sql.DB
+JWTSecret []byte
+}
+
+// RequireAuth validates JWT and loads user permissions into context
+func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
+return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// Extract token from Authorization header
+authHeader := r.Header.Get("Authorization")
+if authHeader == "" {
+http.Error(w, "Missing authorization header", http.StatusUnauthorized)
+return
+}
+
+tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+if tokenString == authHeader {
+http.Error(w, "Invalid authorization header format", http.StatusUnauthorized)
+return
+}
+
+// Parse and validate JWT
+token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+}
+return am.JWTSecret, nil
+})
+
+if err != nil || !token.Valid {
+http.Error(w, "Invalid token", http.StatusUnauthorized)
+return
+}
+
+// Extract user ID from claims
+claims, ok := token.Claims.(jwt.MapClaims)
+if !ok {
+http.Error(w, "Invalid token claims", http.StatusUnauthorized)
+return
+}
+
+userIDFloat, ok := claims["user_id"].(float64)
+if !ok {
+http.Error(w, "Invalid user_id in token", http.StatusUnauthorized)
+return
+}
+userID := int(userIDFloat)
+
+// Load user permissions from database
+query := `
+SELECT DISTINCT p.permission_code
+FROM permissions p
+INNER JOIN role_permissions rp ON p.id = rp.permission_id
+INNER JOIN user_roles ur ON rp.role_id = ur.role_id
+WHERE ur.user_id = ?
+`
+rows, err := am.DB.Query(query, userID)
+if err != nil {
+http.Error(w, "Failed to load permissions", http.StatusInternalServerError)
+return
+}
+defer rows.Close()
+
+var permissions []string
+for rows.Next() {
+var permission string
+if err := rows.Scan(&permission); err != nil {
+http.Error(w, "Failed to scan permissions", http.StatusInternalServerError)
+return
+}
+permissions = append(permissions, permission)
+}
+
+// Store user ID and permissions in context
+ctx := context.WithValue(r.Context(), UserIDKey, userID)
+ctx = context.WithValue(ctx, UserPermissionsKey, permissions)
+
+// Call next handler with updated context
+next.ServeHTTP(w, r.WithContext(ctx))
+})
+}
+
+// RequirePermission checks if user has a specific permission
+func RequirePermission(permission string) func(http.Handler) http.Handler {
+return func(next http.Handler) http.Handler {
+return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+permissions, ok := r.Context().Value(UserPermissionsKey).([]string)
+if !ok {
+http.Error(w, "Unauthorized", http.StatusForbidden)
+return
+}
+
+hasPermission := false
+for _, p := range permissions {
+if p == permission {
+hasPermission = true
+break
+}
+}
+
+if !hasPermission {
+http.Error(w, fmt.Sprintf("Missing required permission: %s", permission), http.StatusForbidden)
+return
+}
+
+next.ServeHTTP(w, r)
+})
+}
+}
+
+// RequireAnyPermission checks if user has any of the specified permissions
+func RequireAnyPermission(permissions ...string) func(http.Handler) http.Handler {
+return func(next http.Handler) http.Handler {
+return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+userPermissions, ok := r.Context().Value(UserPermissionsKey).([]string)
+if !ok {
+http.Error(w, "Unauthorized", http.StatusForbidden)
+return
+}
+
+hasPermission := false
+for _, requiredPerm := range permissions {
+for _, userPerm := range userPermissions {
+if userPerm == requiredPerm {
+hasPermission = true
+break
+}
+}
+if hasPermission {
+break
+}
+}
+
+if !hasPermission {
+http.Error(w, fmt.Sprintf("Missing any of required permissions: %v", permissions), http.StatusForbidden)
+return
+}
+
+next.ServeHTTP(w, r)
+})
+}
+}

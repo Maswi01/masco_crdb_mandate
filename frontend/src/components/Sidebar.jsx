@@ -3,23 +3,13 @@ import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, S
 import { useApp } from '../context/AppContext';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
-  const { user } = useApp();
+  const { user, hasPermission } = useApp();
   const itemClasses = (key) =>
     `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
       currentPage === key
         ? 'bg-indigo-600 text-white'
         : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
     }`;
-
-  const can = (perm) => {
-    // If no permissions are defined, default to showing everything
-    // so the app remains usable in dev or when roles are not yet
-    // configured. Otherwise, enforce permission-based visibility.
-    if (!user || !Array.isArray(user.permissions) || user.permissions.length === 0) {
-      return true;
-    }
-    return user.permissions.includes(perm);
-  };
 
   return (
     <>
@@ -57,7 +47,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <CreditCard className="w-4 h-4" /> Request Debit
         </button>
-        {can('liquidate') && (
+        {hasPermission('mandates.liquidate') && (
           <button
             id="nav_liquidate"
             name="nav_liquidate"
@@ -68,7 +58,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             <FileText className="w-4 h-4" /> Liquidate Mandate
           </button>
         )}
-        {can('view_reports') && (
+        {hasPermission('reports.read') && (
           <>
             <button
               id="nav_customer_reports"
@@ -90,7 +80,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             </button>
           </>
         )}
-      {(can('manage_users') || can('user_registration')) && (
+      {hasPermission('users.manage') && (
 				<button
           id="nav_users"
           name="nav_users"
@@ -101,7 +91,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <Users className="w-4 h-4" /> Users
         </button>
 			)}
-        {can('roles.manage') && (
+        {hasPermission('roles.manage') && (
           <button
             id="nav_roles"
             name="nav_roles"
@@ -121,7 +111,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Building2 className="w-4 h-4" /> Branches
         </button>
-          {can('manage_users') && (
+          {hasPermission('system.read') && (
             <>
               <button
                 id="nav_system_panel"
@@ -251,7 +241,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <CreditCard className="w-4 h-4" /> Request Debit
               </button>
-              {can('liquidate') && (
+              {hasPermission('mandates.liquidate') && (
                 <button
                   id="nav_liquidate_mobile"
                   name="nav_liquidate_mobile"
@@ -265,7 +255,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   <FileText className="w-4 h-4" /> Liquidate Mandate
                 </button>
               )}
-              {can('view_reports') && (
+              {hasPermission('reports.read') && (
                 <>
                   <button
                     id="nav_customer_reports_mobile"
@@ -293,21 +283,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   </button>
                 </>
               )}
-              {can('manage_users') && (
-                <button
-                  id="nav_server_terminal_mobile"
-                  name="nav_server_terminal_mobile"
-                  type="button"
-                  onClick={() => {
-                    setCurrentPage('serverTerminal');
-                    setSidebarOpen(false);
-                  }}
-                  className={itemClasses('serverTerminal')}
-                >
-                  <TerminalSquare className="w-4 h-4" /> Server Terminal
-                </button>
-              )}
-              {(can('manage_users') || can('user_registration')) && (
+              {hasPermission('users.manage') && (
                 <button
                   id="nav_users_mobile"
                   name="nav_users_mobile"
@@ -319,6 +295,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   className={itemClasses('users')}
                 >
                   <Users className="w-4 h-4" /> Users
+                </button>
+              )}
+              {hasPermission('roles.manage') && (
+                <button
+                  id="nav_roles_mobile"
+                  name="nav_roles_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('roles');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('roles')}
+                >
+                  <Shield className="w-4 h-4" /> Roles & Permissions
                 </button>
               )}
               <button
@@ -333,7 +323,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <Building2 className="w-4 h-4" /> Branches
               </button>
-        {can('manage_users') && (
+        {hasPermission('system.read') && (
           <>
             <button
               id="nav_system_panel_mobile"
@@ -382,6 +372,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               className={itemClasses('ipsecTunnels')}
             >
               <Activity className="w-4 h-4" /> IPSec Tunnels
+            </button>
+            <button
+              id="nav_server_terminal_mobile"
+              name="nav_server_terminal_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('serverTerminal');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('serverTerminal')}
+            >
+              <TerminalSquare className="w-4 h-4" /> Server Terminal
             </button>
           </>
         )}

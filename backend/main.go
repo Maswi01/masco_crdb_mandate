@@ -66,7 +66,7 @@ func main() {
 
 	// Protected routes (auth required)
 	r.Group(func(r chi.Router) {
-		r.Use(authMiddleware.Authenticate)
+		r.Use(authMiddleware.RequireAuth)
 
 		r.Post("/api/auth/change-password", authHandler.ChangePassword)
 
