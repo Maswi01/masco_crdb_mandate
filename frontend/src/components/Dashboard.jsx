@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { fetchMandates, fetchPayments } from '../api';
 
 export function Dashboard() {
-  const { user } = useApp(); // currently theme not used visually but keeps hook in place
+  const { user, authToken } = useApp(); // currently theme not used visually but keeps hook in place
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
 
@@ -12,7 +12,7 @@ export function Dashboard() {
     let mounted = true;
     const load = async () => {
       try {
-        const [m, p] = await Promise.all([fetchMandates(), fetchPayments()]);
+        const [m, p] = await Promise.all([fetchMandates(authToken), fetchPayments(authToken)]);
         if (!mounted) return;
         setMandates(m || []);
         setPayments(p || []);
@@ -25,7 +25,7 @@ export function Dashboard() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authToken]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const canViewAllBranches = user?.permissions?.includes('manage_users');

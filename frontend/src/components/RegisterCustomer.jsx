@@ -5,7 +5,7 @@ import { createCustomer, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
-  const { setCurrentPage } = useApp();
+  const { setCurrentPage, authToken } = useApp();
   const [formData, setFormData] = useState({
     firstName: '',
     middleName: '',
@@ -23,7 +23,7 @@ export function RegisterCustomer() {
     const load = async () => {
       try {
         setLoadingBranches(true);
-        const data = await fetchBranches();
+        const data = await fetchBranches(authToken);
         setBranches(data || []);
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -99,7 +99,7 @@ export function RegisterCustomer() {
     };
 
     try {
-      await createCustomer(payload);
+      await createCustomer(payload, authToken);
       Swal.fire({
         icon: 'success',
         title: 'Customer registered',

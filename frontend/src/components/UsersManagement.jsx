@@ -7,7 +7,7 @@ import { fetchUsers, updateUserStatus, resetUserPassword, updateUserPermissions 
 import { useApp } from '../context/AppContext';
 
 export function UsersManagement() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
@@ -28,7 +28,7 @@ export function UsersManagement() {
     const load = async () => {
       try {
         setLoading(true);
-        const data = await fetchUsers();
+        const data = await fetchUsers(authToken);
         setUsers(data || []);
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -57,7 +57,7 @@ export function UsersManagement() {
 
     if (!confirm.isConfirmed) return;
     try {
-      await updateUserStatus(user.id, newStatus);
+      await updateUserStatus(user.id, newStatus, authToken);
       setUsers((prev) =>
         prev.map((u) => (u.id === user.id ? { ...u, status: newStatus } : u))
       );
@@ -84,7 +84,7 @@ export function UsersManagement() {
 
     if (!confirm.isConfirmed) return;
     try {
-      const res = await resetUserPassword(user.id);
+      const res = await resetUserPassword(user.id, authToken);
       Swal.fire({
         icon: 'success',
         title: 'Password reset',

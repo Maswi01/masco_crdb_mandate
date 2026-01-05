@@ -4,7 +4,7 @@ import { fetchCustomers, fetchMandates, fetchPayments } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function CustomerReports() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedMandateId, setSelectedMandateId] = useState(null);
   const [search, setSearch] = useState('');
@@ -15,9 +15,9 @@ export function CustomerReports() {
   const loadCustomerReportsData = async () => {
     try {
       const [c, m, p] = await Promise.all([
-        fetchCustomers(),
-        fetchMandates(),
-        fetchPayments(),
+        fetchCustomers(authToken),
+        fetchMandates(authToken),
+        fetchPayments(authToken),
       ]);
       setCustomers(c || []);
       setMandates(m || []);

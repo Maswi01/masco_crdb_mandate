@@ -45,7 +45,7 @@ function applyGroupOverrides(groups) {
 }
 
 export function IpsecTunnels() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [tunnelGroups, setTunnelGroups] = useState([]);
   const [backendStatus, setBackendStatus] = useState({ output: '', error: '' });
   const [loading, setLoading] = useState(false);
@@ -74,8 +74,8 @@ export function IpsecTunnels() {
       try {
         setLoading(true);
         const [tunnels, raw] = await Promise.all([
-          fetchIpsecTunnels().catch((err) => ({ error: err.message })),
-          fetchIpsecStatus().catch((err) => ({ error: err.message })),
+          fetchIpsecTunnels(authToken).catch((err) => ({ error: err.message })),
+          fetchIpsecStatus(authToken).catch((err) => ({ error: err.message })),
         ]);
 
         if (Array.isArray(tunnels) && !tunnels.error) {
@@ -173,10 +173,10 @@ export function IpsecTunnels() {
                     local_id: editing.localId || '',
                     remote_id: editing.remoteId || '',
                     psk: editing.psk || '',
-                  });
+                  }, authToken);
 
                   if (editing.restartAfterSave) {
-                    await restartIpsec();
+                    await restartIpsec(authToken);
                     Swal.fire({
                       icon: 'success',
                       title: 'Tunnel updated & IPsec restarted',
@@ -190,7 +190,7 @@ export function IpsecTunnels() {
                     });
                   }
 
-                  const updated = await fetchIpsecTunnels().catch(() => null);
+                  const updated = await fetchIpsecTunnels(authToken).catch(() => null);
                   if (Array.isArray(updated) && !updated.error) {
                     setTunnelGroups(applyGroupOverrides(updated));
                   }
@@ -570,7 +570,7 @@ export function IpsecTunnels() {
                         type="button"
                         onClick={async () => {
                           try {
-                            const res = await restartIpsec();
+                            const res = await restartIpsec(authToken);
                             Swal.fire({
                               icon: res.ok ? 'success' : 'warning',
                               title: 'IPsec restart triggered',
@@ -592,7 +592,7 @@ export function IpsecTunnels() {
                         type="button"
                         onClick={async () => {
                           try {
-                            const res = await fetchIpsecTunnelLogs(tunnel.name);
+                            const res = await fetchIpsecTunnelLogs(tunnel.name, authToken);
                             const output = res.output || res.Output || '';
                             Swal.fire({
                               icon: res.ok ? 'info' : 'warning',

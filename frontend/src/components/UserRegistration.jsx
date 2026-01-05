@@ -24,7 +24,7 @@ export function UserRegistration() {
   useEffect(() => {
     const loadBranches = async () => {
       try {
-        const data = await fetchBranches();
+        const data = await fetchBranches(authToken);
         setBranches(data || []);
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -79,7 +79,7 @@ export function UserRegistration() {
     };
 
     setLoading(true);
-    createUser(payload)
+    createUser(payload, authToken)
       .then(() => {
         Swal.fire({
           icon: 'success',

@@ -39,7 +39,9 @@ export function SystemPanel() {
     const fetchSettings = async () => {
       try {
         setSettingsLoading(true);
-        const res = await fetch(`${API_BASE_URL}/api/settings`, {});
+        const res = await fetch(`${API_BASE_URL}/api/settings`, {
+          headers: { 'Authorization': `Bearer ${authToken}` },
+        });
         if (!res.ok) return;
         const data = await res.json();
         const map = {};
@@ -66,7 +68,7 @@ export function SystemPanel() {
       try {
         setSystemLoading(true);
         setSystemError('');
-        const data = await fetchSystemStatus();
+        const data = await fetchSystemStatus(authToken);
         setSystemStatus(data);
       } catch (err) {
         setSystemError(err.message || 'Unable to load backend status');
@@ -85,9 +87,9 @@ export function SystemPanel() {
       try {
         setCrdbLoading(true);
         const [svc, ipsec, crdb] = await Promise.all([
-          fetchServiceStatus().catch((err) => ({ error: err.message })),
-          fetchIpsecStatus().catch((err) => ({ error: err.message })),
-          fetchCrdbCalls().catch((err) => ({ error: err.message })),
+          fetchServiceStatus(authToken).catch((err) => ({ error: err.message })),
+          fetchIpsecStatus(authToken).catch((err) => ({ error: err.message })),
+          fetchCrdbCalls(authToken).catch((err) => ({ error: err.message })),
         ]);
 
         if (svc && !svc.error) {
@@ -179,16 +181,16 @@ export function SystemPanel() {
 
   const handleRestartBackend = async () => {
     try {
-      const res = await restartBackend();
+      const res = await restartBackend(authToken);
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Backend restart triggered',
         text: 'Restart command issued. See System Command Output for details.',
       });
       // Refresh status after restart
-      const data = await fetchSystemStatus();
+      const data = await fetchSystemStatus(authToken);
       setSystemStatus(data);
-      const svc = await fetchServiceStatus();
+      const svc = await fetchServiceStatus(authToken);
       setServiceStatus(svc);
       setOpsLogs((prev) => [
         ...prev,
@@ -221,13 +223,13 @@ export function SystemPanel() {
 
   const handleRestartIpsec = async () => {
     try {
-      const res = await restartIpsec();
+      const res = await restartIpsec(authToken);
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'IPsec restart triggered',
         text: 'Restart command issued. See System Command Output for details.',
       });
-      const ipsec = await fetchIpsecStatus();
+      const ipsec = await fetchIpsecStatus(authToken);
       setIpsecStatus(ipsec);
       setOpsLogs((prev) => [
         ...prev,
@@ -260,7 +262,7 @@ export function SystemPanel() {
 
   const handleDeployBackend = async () => {
     try {
-      const res = await deployBackend();
+      const res = await deployBackend(authToken);
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Backend deploy triggered',
@@ -297,7 +299,7 @@ export function SystemPanel() {
 
   const handleDeployFrontend = async () => {
     try {
-      const res = await deployFrontend();
+      const res = await deployFrontend(authToken);
       Swal.fire({
         icon: res.ok ? 'success' : 'warning',
         title: 'Frontend deploy triggered',

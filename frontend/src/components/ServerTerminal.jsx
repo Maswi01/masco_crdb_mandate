@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { runTerminalCommand } from '../api';
 
 export function ServerTerminal() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [command, setCommand] = useState('');
   const [running, setRunning] = useState(false);
   const [history, setHistory] = useState([]);
@@ -18,7 +18,7 @@ export function ServerTerminal() {
     if (!cmd || running) return;
     setRunning(true);
     try {
-      const res = await runTerminalCommand(cmd);
+      const res = await runTerminalCommand(cmd, authToken);
       const entry = {
         time: new Date().toISOString(),
         command: cmd,

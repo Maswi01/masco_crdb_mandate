@@ -16,7 +16,7 @@ export function RequestDirectDebit() {
     let mounted = true;
     const load = async () => {
       try {
-        const data = await fetchCustomers();
+        const data = await fetchCustomers(authToken);
         if (!mounted) return;
         setCustomers(data || []);
       } catch (err) {

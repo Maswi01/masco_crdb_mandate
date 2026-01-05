@@ -4,7 +4,7 @@ import { fetchCustomers } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function CustomerList() {
-  const { setCurrentPage, user } = useApp();
+  const { setCurrentPage, user, authToken } = useApp();
   const [showRegistration, setShowRegistration] = useState(false);
   const [search, setSearch] = useState('');
   const [customers, setCustomers] = useState([]);
@@ -17,7 +17,7 @@ export function CustomerList() {
       setLoading(true);
       setError('');
       try {
-        const data = await fetchCustomers();
+        const data = await fetchCustomers(authToken);
         if (!mounted) return;
         setCustomers(data || []);
       } catch (err) {
@@ -31,7 +31,7 @@ export function CustomerList() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authToken]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const canViewAllBranches = user?.permissions?.includes('manage_users');

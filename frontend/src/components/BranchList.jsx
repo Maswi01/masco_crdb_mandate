@@ -5,7 +5,7 @@ import { fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function BranchList() {
-  const { setCurrentPage } = useApp();
+  const { setCurrentPage, authToken } = useApp();
   const [branches, setBranches] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,7 +16,7 @@ export function BranchList() {
       try {
         setLoading(true);
         setError('');
-        const data = await fetchBranches();
+        const data = await fetchBranches(authToken);
         setBranches(data || []);
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -27,7 +27,7 @@ export function BranchList() {
       }
     };
     load();
-  }, []);
+  }, [authToken]);
 
   const filtered = branches.filter((b) => {
     const term = search.toLowerCase();

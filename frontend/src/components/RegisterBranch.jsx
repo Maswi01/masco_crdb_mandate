@@ -5,7 +5,7 @@ import { createBranch } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterBranch() {
-  const { setCurrentPage } = useApp();
+  const { setCurrentPage, authToken } = useApp();
   const [formData, setFormData] = useState({
     branch_name: '',
     branch_code: '',
@@ -29,7 +29,7 @@ export function RegisterBranch() {
     }
 
     try {
-      await createBranch(formData);
+      await createBranch(formData, authToken);
       Swal.fire({
         icon: 'success',
         title: 'Branch registered',

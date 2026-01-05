@@ -16,7 +16,7 @@ export function LiquidateMandate() {
     let mounted = true;
     const load = async () => {
       try {
-        const data = await fetchMandates();
+        const data = await fetchMandates(authToken);
         if (!mounted) return;
         setMandates(data || []);
       } catch (err) {
@@ -28,7 +28,7 @@ export function LiquidateMandate() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authToken]);
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const canViewAllBranches = user?.permissions?.includes('manage_users');
 
@@ -145,7 +145,7 @@ export function LiquidateMandate() {
 
       // refresh list
       try {
-        const data = await fetchMandates();
+        const data = await fetchMandates(authToken);
         setMandates(data || []);
       } catch (err) {
         // eslint-disable-next-line no-console

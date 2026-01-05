@@ -3,7 +3,7 @@ import { fetchMandates, fetchPayments } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function Reports() {
-  const { user } = useApp();
+  const { user, authToken } = useApp();
   const [activeTab, setActiveTab] = useState('mandates');
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
@@ -16,7 +16,7 @@ export function Reports() {
   const [payments, setPayments] = useState([]);
   const loadReportsData = async () => {
     try {
-      const [m, p] = await Promise.all([fetchMandates(), fetchPayments()]);
+      const [m, p] = await Promise.all([fetchMandates(authToken), fetchPayments(authToken)]);
       setMandates(m || []);
       setPayments(p || []);
     } catch (err) {

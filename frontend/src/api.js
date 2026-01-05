@@ -4,6 +4,14 @@
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
+function getAuthHeaders(authToken) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+  return headers;
+}
+
 async function handleResponse(response) {
   if (!response.ok) {
     const text = await response.text();
@@ -25,117 +33,117 @@ export async function apiLogin(email, password) {
   return handleResponse(res);
 }
 
-export async function fetchCustomers() {
-  const res = await fetch(`${API_BASE_URL}/api/customers`, {});
+export async function fetchCustomers(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/customers`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function createCustomer(payload) {
+export async function createCustomer(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/customers`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
-export async function fetchBranches() {
-  const res = await fetch(`${API_BASE_URL}/api/branches`, {});
+export async function fetchBranches(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/branches`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function createBranch(payload) {
+export async function createBranch(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/branches`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
-export async function fetchMandates() {
-  const res = await fetch(`${API_BASE_URL}/api/mandates`, {});
+export async function fetchMandates(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/mandates`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchPayments() {
-  const res = await fetch(`${API_BASE_URL}/api/payments`, {});
+export async function fetchPayments(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/payments`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
 export async function createMandate(payload, authToken) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
   const res = await fetch(`${API_BASE_URL}/api/mandates`, {
     method: 'POST',
-    headers,
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
-export async function liquidateMandate(payload) {
-  // Accept optional authToken as second argument
-  let authToken = arguments[1];
-  const headers = { 'Content-Type': 'application/json' };
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+export async function liquidateMandate(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/mandates/liquidate`, {
     method: 'POST',
-    headers,
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
 // Users management APIs
-export async function fetchUsers() {
-  const res = await fetch(`${API_BASE_URL}/api/users`, {});
+export async function fetchUsers(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/users`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function createUser(payload) {
+export async function createUser(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/users`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
-export async function updateUserStatus(id, status) {
+export async function updateUserStatus(id, status, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/users/${id}/status`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify({ status }),
   });
   return handleResponse(res);
 }
 
-export async function resetUserPassword(id) {
+export async function resetUserPassword(id, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/users/${id}/reset-password`, {
     method: 'POST',
-    headers: {},
+    headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
 }
 
-export async function updateUserPermissions(id, permissions) {
+export async function updateUserPermissions(id, permissions, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/users/${id}/permissions`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify({ permissions }),
   });
   return handleResponse(res);
 }
 
 export async function changePassword(currentPassword, newPassword, token) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
   const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
     method: 'POST',
-    headers,
+    headers: getAuthHeaders(token),
     body: JSON.stringify({
       current_password: currentPassword,
       new_password: newPassword,
@@ -144,88 +152,102 @@ export async function changePassword(currentPassword, newPassword, token) {
   return handleResponse(res);
 }
 
-export async function fetchSystemStatus() {
-  const res = await fetch(`${API_BASE_URL}/api/system/status`, {});
+export async function fetchSystemStatus(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/status`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchServiceStatus() {
-  const res = await fetch(`${API_BASE_URL}/api/system/service-status`, {});
+export async function fetchServiceStatus(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/service-status`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchIpsecStatus() {
-  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-status`, {});
+export async function fetchIpsecStatus(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-status`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function restartBackend() {
+export async function restartBackend(authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/backend-restart`, {
     method: 'POST',
-    headers: {},
+    headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
 }
 
-export async function restartIpsec() {
+export async function restartIpsec(authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/ipsec-restart`, {
     method: 'POST',
-    headers: {},
+    headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
 }
 
-export async function updateIpsecTunnel(payload) {
+export async function updateIpsecTunnel(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnel/update`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
-export async function deployBackend() {
+export async function deployBackend(authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/deploy-backend`, {
     method: 'POST',
-    headers: {},
+    headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
 }
 
-export async function deployFrontend() {
+export async function deployFrontend(authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/deploy-frontend`, {
     method: 'POST',
-    headers: {},
+    headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
 }
 
-export async function runTerminalCommand(command) {
+export async function runTerminalCommand(command, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/system/terminal`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(authToken),
     body: JSON.stringify({ command }),
   });
   return handleResponse(res);
 }
 
-export async function fetchIpsecTunnels() {
-  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnels`, {});
+export async function fetchIpsecTunnels(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnels`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchIpsecTunnelLogs(name) {
+export async function fetchIpsecTunnelLogs(name, authToken) {
   const params = new URLSearchParams({ name });
-  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnel-logs?${params.toString()}`, {});
+  const res = await fetch(`${API_BASE_URL}/api/system/ipsec-tunnel-logs?${params.toString()}`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchCrdbCalls() {
-  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
+export async function fetchCrdbCalls(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
 
-export async function fetchRecentCrdbCallbacks() {
-  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {});
+export async function fetchRecentCrdbCallbacks(authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {
+    headers: getAuthHeaders(authToken),
+  });
   return handleResponse(res);
 }
