@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Menu } from 'lucide-react';
-import { AppContext } from './context/AppContext';
+import { AppContext, createPermissionHelpers } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { Login } from './components/Login';
 import { Dashboard } from './components/Dashboard';
@@ -53,8 +53,10 @@ export default function App() {
 
   if (!isAuthenticated) return <Login onLogin={handleLogin} />;
 
+  const permissionHelpers = createPermissionHelpers(user);
+
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage, authToken, setAuthToken }}>
+    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage, authToken, setAuthToken, ...permissionHelpers }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
           <Sidebar

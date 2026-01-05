@@ -8,22 +8,21 @@ export const useApp = () => {
   return ctx;
 };
 
-export const hasPermission = (user, permission) => {
-  if (!user || !user.permissions) return false;
-  return user.permissions.includes(permission);
-};
-
-export const hasAnyPermission = (user, permissions) => {
-  if (!user || !user.permissions) return false;
-  return permissions.some(p => user.permissions.includes(p));
-};
-
-export const hasAllBranches = (user) => {
-  return user?.has_all_branches === true;
-};
-
-export const hasAccessToBranch = (user, branchId) => {
-  if (!user) return false;
-  if (user.has_all_branches) return true;
-  return user.branch_ids?.includes(branchId) || false;
-};
+export const createPermissionHelpers = (user) => ({
+  hasPermission: (permission) => {
+    if (!user || !user.permissions) return false;
+    return user.permissions.includes(permission);
+  },
+  hasAnyPermission: (permissions) => {
+    if (!user || !user.permissions) return false;
+    return permissions.some(p => user.permissions.includes(p));
+  },
+  hasAllBranches: () => {
+    return user?.has_all_branches === true;
+  },
+  hasAccessToBranch: (branchId) => {
+    if (!user) return false;
+    if (user.has_all_branches) return true;
+    return user.branch_ids?.includes(branchId) || false;
+  },
+});
