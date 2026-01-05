@@ -847,11 +847,26 @@ func (h *MandatesHandler) logCallback(callbackType string, requestId string, ref
 
 // Log outbound CRDB request to database
 func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string, token string, curl string) {
+	// Ensure JSON columns get valid JSON. If the payload/response is not valid JSON, wrap it as a JSON string.
+	sanitizeForJSON := func(b []byte) string {
+		if len(b) == 0 {
+			return "null"
+		}
+		if json.Valid(b) {
+			return string(b)
+		}
+		wrapped, _ := json.Marshal(string(b))
+		return string(wrapped)
+	}
+
+	requestBodyJSON := sanitizeForJSON(requestBody)
+	rawResponseJSON := sanitizeForJSON(rawResponse)
+
 	// Explicitly set created_at to avoid schemas without a default.
 	_, err := h.DB.Exec(`
 		INSERT INTO crdb_requests_logs (request_id, url, checksum, http_status, crdb_code, crdb_message, request_body, raw_response, error_message, crdb_token, curl_command, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-	`, requestId, url, checksum, httpStatus, crdbCode, crdbMessage, string(requestBody), string(rawResponse), errorMsg, token, curl)
+	`, requestId, url, checksum, httpStatus, crdbCode, crdbMessage, requestBodyJSON, rawResponseJSON, errorMsg, token, curl)
 	if err != nil {
 		fmt.Printf("[OUTBOUND REQUEST LOG ERROR] req_id=%s status=%d err=%v\n", requestId, httpStatus, err)
 	}
