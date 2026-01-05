@@ -642,9 +642,6 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	defer resp.Body.Close()
-		return
-	}
-	defer resp.Body.Close()
 
 	rawResp, _ := io.ReadAll(resp.Body)
 
