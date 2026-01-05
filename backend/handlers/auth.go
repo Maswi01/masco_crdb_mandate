@@ -105,12 +105,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Get all permissions from user's roles (DISTINCT)
 	perms := []string{}
 	permRows, err := h.DB.Query(`
-		SELECT DISTINCT p.action
+		SELECT DISTINCT CONCAT(p.resource, '.', p.action) as permission_code
 		FROM user_roles ur
 		JOIN role_permissions rp ON ur.role_id = rp.role_id
 		JOIN permissions p ON rp.permission_id = p.id
 		WHERE ur.user_id = ?
-		ORDER BY p.action
+		ORDER BY p.resource, p.action
 	`, userID)
 	if err == nil {
 		defer permRows.Close()
@@ -147,9 +147,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	claims := jwt.MapClaims{
-		"sub":   userID,
-		"email": email,
-		"exp":   time.Now().Add(8 * time.Hour).Unix(),
+		"user_id": userID,
+		"sub":     userID,
+		"email":   email,
+		"exp":     time.Now().Add(8 * time.Hour).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(h.JWTSecret)

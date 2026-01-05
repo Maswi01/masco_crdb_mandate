@@ -68,7 +68,7 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 
 		// Load user permissions from database
 		query := `
-SELECT DISTINCT p.permission_code
+SELECT DISTINCT CONCAT(p.resource, '.', p.action) as permission_code
 FROM permissions p
 INNER JOIN role_permissions rp ON p.id = rp.permission_id
 INNER JOIN user_roles ur ON rp.role_id = ur.role_id
