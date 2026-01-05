@@ -46,6 +46,7 @@ func main() {
 	r.Use(corsMiddleware)
 
 	authHandler := &handlers.AuthHandler{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
+	authMiddleware := &handlers.AuthMiddleware{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
 	customersHandler := &handlers.CustomersHandler{DB: db}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 	mandatesHandler := &handlers.MandatesHandler{
@@ -57,44 +58,73 @@ func main() {
 	usersHandler := &handlers.UsersHandler{DB: db}
 	settingsHandler := &handlers.SettingsHandler{DB: db}
 	systemHandler := &handlers.SystemHandler{StartTime: time.Now(), Version: "dev"}
+	rolesHandler := &handlers.RolesHandler{DB: db}
 
+	// Public routes (no auth required)
 	r.Post("/api/auth/login", authHandler.Login)
-	r.Post("/api/auth/change-password", authHandler.ChangePassword)
-	r.Get("/api/customers", customersHandler.ListCustomers)
-	r.Get("/api/branches", customersHandler.ListBranches)
-	r.Post("/api/customers", customersHandler.CreateCustomer)
-	r.Post("/api/branches", customersHandler.CreateBranch)
-	r.Get("/api/mandates", reportHandler.ListMandatesReport)
-	r.Post("/api/mandates", mandatesHandler.CreateMandate)
-	r.Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
 	r.Post("/api/crdb/callback", mandatesHandler.CrdbUnifiedCallback)
-	r.Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
-	r.Get("/api/crdb/callback-logs", mandatesHandler.GetCallbackLogs)
-	r.Get("/api/payments", reportHandler.ListPaymentsReport)
 
-	// Users management endpoints
-	r.Get("/api/users", usersHandler.ListUsers)
-	r.Post("/api/users", usersHandler.CreateUser)
-	r.Patch("/api/users/{id}/status", usersHandler.UpdateUserStatus)
-	r.Post("/api/users/{id}/reset-password", usersHandler.ResetUserPassword)
-	r.Patch("/api/users/{id}/permissions", usersHandler.UpdateUserPermissions)
+	// Protected routes (auth required)
+	r.Group(func(r chi.Router) {
+		r.Use(authMiddleware.Authenticate)
 
-	// Settings for CRDB integration (PartnerId, HASHING_SALT, SIMBANKING_EP, etc.)
-	r.Get("/api/settings", settingsHandler.ListSettings)
-	r.Post("/api/settings", settingsHandler.UpdateSettings)
+		r.Post("/api/auth/change-password", authHandler.ChangePassword)
 
-	// System / backend status endpoints
-	r.Get("/api/system/status", systemHandler.Status)
-	r.Get("/api/system/service-status", systemHandler.ServiceStatus)
-	r.Get("/api/system/ipsec-status", systemHandler.IPsecStatus)
-	r.Get("/api/system/ipsec-tunnels", systemHandler.IPsecTunnels)
-	r.Get("/api/system/ipsec-tunnel-logs", systemHandler.IPsecTunnelLogs)
-	r.Post("/api/system/ipsec-tunnel/update", systemHandler.UpdateIPsecTunnel)
-	r.Post("/api/system/backend-restart", systemHandler.RestartBackend)
-	r.Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
-	r.Post("/api/system/deploy-backend", systemHandler.DeployBackend)
-	r.Post("/api/system/deploy-frontend", systemHandler.DeployFrontend)
-	r.Post("/api/system/terminal", systemHandler.Terminal)
+		// Customer routes
+		r.With(handlers.RequireAnyPermission("customers.read", "customers.create")).Get("/api/customers", customersHandler.ListCustomers)
+		r.With(handlers.RequirePermission("customers.create")).Post("/api/customers", customersHandler.CreateCustomer)
+
+		// Branch routes
+		r.Get("/api/branches", customersHandler.ListBranches)
+		r.Post("/api/branches", customersHandler.CreateBranch)
+
+		// Mandate routes
+		r.With(handlers.RequireAnyPermission("mandates.create", "reports.read")).Get("/api/mandates", reportHandler.ListMandatesReport)
+		r.With(handlers.RequirePermission("mandates.create")).Post("/api/mandates", mandatesHandler.CreateMandate)
+		r.With(handlers.RequirePermission("mandates.liquidate")).Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
+
+		// Payment routes
+		r.With(handlers.RequirePermission("reports.read")).Get("/api/payments", reportHandler.ListPaymentsReport)
+
+		// Users management
+		r.With(handlers.RequirePermission("users.manage")).Get("/api/users", usersHandler.ListUsers)
+		r.With(handlers.RequirePermission("users.manage")).Post("/api/users", usersHandler.CreateUser)
+		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/status", usersHandler.UpdateUserStatus)
+		r.With(handlers.RequirePermission("users.manage")).Post("/api/users/{id}/reset-password", usersHandler.ResetUserPassword)
+		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/permissions", usersHandler.UpdateUserPermissions)
+
+		// Roles and Permissions
+		r.With(handlers.RequirePermission("roles.manage")).Get("/api/roles", rolesHandler.ListRoles)
+		r.With(handlers.RequirePermission("roles.manage")).Get("/api/roles/{id}/permissions", rolesHandler.GetRolePermissions)
+		r.With(handlers.RequirePermission("roles.manage")).Get("/api/permissions", rolesHandler.ListPermissions)
+		r.With(handlers.RequirePermission("roles.manage")).Post("/api/roles", rolesHandler.CreateRole)
+		r.With(handlers.RequirePermission("roles.manage")).Patch("/api/roles/{id}/permissions", rolesHandler.UpdateRolePermissions)
+		r.With(handlers.RequirePermission("roles.manage")).Delete("/api/roles/{id}", rolesHandler.DeleteRole)
+		r.With(handlers.RequirePermission("users.manage")).Get("/api/users/{id}/roles-permissions", rolesHandler.GetUserRolesAndPermissions)
+		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/roles", rolesHandler.UpdateUserRoles)
+		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/branch-access", rolesHandler.UpdateUserBranchAccess)
+
+		// CRDB logs
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
+		r.With(handlers.RequirePermission("system.read")).Get("/api/crdb/callback-logs", mandatesHandler.GetCallbackLogs)
+
+		// Settings
+		r.With(handlers.RequirePermission("settings.read")).Get("/api/settings", settingsHandler.ListSettings)
+		r.With(handlers.RequirePermission("settings.read")).Post("/api/settings", settingsHandler.UpdateSettings)
+
+		// System / backend status endpoints
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/status", systemHandler.Status)
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/service-status", systemHandler.ServiceStatus)
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/ipsec-status", systemHandler.IPsecStatus)
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/ipsec-tunnels", systemHandler.IPsecTunnels)
+		r.With(handlers.RequirePermission("system.read")).Get("/api/system/ipsec-tunnel-logs", systemHandler.IPsecTunnelLogs)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/ipsec-tunnel/update", systemHandler.UpdateIPsecTunnel)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/backend-restart", systemHandler.RestartBackend)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/ipsec-restart", systemHandler.RestartIPsec)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/deploy-backend", systemHandler.DeployBackend)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/deploy-frontend", systemHandler.DeployFrontend)
+		r.With(handlers.RequirePermission("system.read")).Post("/api/system/terminal", systemHandler.Terminal)
+	})
 
 	log.Println("Backend listening on :8080")
 	if err := http.ListenAndServe(":8080", r); err != nil {

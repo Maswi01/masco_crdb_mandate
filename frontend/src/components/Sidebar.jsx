@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare } from 'lucide-react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare, Shield } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
@@ -101,6 +101,17 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <Users className="w-4 h-4" /> Users
         </button>
 			)}
+        {can('roles.manage') && (
+          <button
+            id="nav_roles"
+            name="nav_roles"
+            type="button"
+            onClick={() => setCurrentPage('roles')}
+            className={itemClasses('roles')}
+          >
+            <Shield className="w-4 h-4" /> Roles & Permissions
+          </button>
+        )}
   				<button
           id="nav_branches"
           name="nav_branches"

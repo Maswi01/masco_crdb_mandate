@@ -22,14 +22,22 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+type RoleInfo struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
 type LoginResponse struct {
-	Token       string   `json:"token"`
-	Email       string   `json:"email"`
-	FirstName   string   `json:"first_name"`
-	LastName    string   `json:"last_name"`
-	BranchID    int      `json:"branch_id"`
-	BranchName  string   `json:"branch_name"`
-	Permissions []string `json:"permissions"`
+	Token          string     `json:"token"`
+	Email          string     `json:"email"`
+	FirstName      string     `json:"first_name"`
+	LastName       string     `json:"last_name"`
+	BranchID       int        `json:"branch_id"`
+	BranchName     string     `json:"branch_name"`
+	Permissions    []string   `json:"permissions"`
+	Roles          []RoleInfo `json:"roles"`
+	BranchIDs      []int      `json:"branch_ids"`
+	HasAllBranches bool       `json:"has_all_branches"`
 }
 
 type ChangePasswordRequest struct {
@@ -75,27 +83,67 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	const qPerms = `
-		SELECT p.permission_code
-		FROM permissions p
-		JOIN user_permissions up ON up.permission_id = p.id
-		WHERE up.user_id = ?;
-	`
-	rows, err := h.DB.Query(qPerms, userID)
-	if err != nil {
-		http.Error(w, "error fetching permissions", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	var perms []string
-	for rows.Next() {
-		var c string
-		if err := rows.Scan(&c); err != nil {
-			http.Error(w, "error scanning permission", http.StatusInternalServerError)
-			return
+	// Get user roles
+	roles := []RoleInfo{}
+	roleRows, err := h.DB.Query(`
+		SELECT r.id, r.name
+		FROM user_roles ur
+		JOIN roles r ON ur.role_id = r.id
+		WHERE ur.user_id = ?
+		ORDER BY r.id
+	`, userID)
+	if err == nil {
+		defer roleRows.Close()
+		for roleRows.Next() {
+			var role RoleInfo
+			if roleRows.Scan(&role.ID, &role.Name) == nil {
+				roles = append(roles, role)
+			}
 		}
-		perms = append(perms, c)
+	}
+
+	// Get all permissions from user's roles (DISTINCT)
+	perms := []string{}
+	permRows, err := h.DB.Query(`
+		SELECT DISTINCT p.action
+		FROM user_roles ur
+		JOIN role_permissions rp ON ur.role_id = rp.role_id
+		JOIN permissions p ON rp.permission_id = p.id
+		WHERE ur.user_id = ?
+		ORDER BY p.action
+	`, userID)
+	if err == nil {
+		defer permRows.Close()
+		for permRows.Next() {
+			var perm string
+			if permRows.Scan(&perm) == nil {
+				perms = append(perms, perm)
+			}
+		}
+	}
+
+	// Get branch access (NULL = all branches)
+	branchIDs := []int{}
+	hasAllBranches := false
+	branchRows, err := h.DB.Query(`
+		SELECT branch_id
+		FROM user_branch_access
+		WHERE user_id = ?
+	`, userID)
+	if err == nil {
+		defer branchRows.Close()
+		for branchRows.Next() {
+			var bid sql.NullInt64
+			if branchRows.Scan(&bid) == nil {
+				if !bid.Valid {
+					hasAllBranches = true
+					branchIDs = []int{} // Clear if they have all branches
+					break
+				} else {
+					branchIDs = append(branchIDs, int(bid.Int64))
+				}
+			}
+		}
 	}
 
 	claims := jwt.MapClaims{
@@ -111,13 +159,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := LoginResponse{
-		Token:       signed,
-		Email:       email,
-		FirstName:   firstName,
-		LastName:    lastName,
-		BranchID:    branchID,
-		BranchName:  branchName,
-		Permissions: perms,
+		Token:          signed,
+		Email:          email,
+		FirstName:      firstName,
+		LastName:       lastName,
+		BranchID:       branchID,
+		BranchName:     branchName,
+		Permissions:    perms,
+		Roles:          roles,
+		BranchIDs:      branchIDs,
+		HasAllBranches: hasAllBranches,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

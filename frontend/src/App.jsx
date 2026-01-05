@@ -20,6 +20,7 @@ import { CustomerList } from './components/CustomerList';
 import { CustomerReports } from './components/CustomerReports';
 import CallbackAuditLog from './components/CallbackAuditLog';
 import CrdbRequestsLog from './components/CrdbRequestsLog';
+import RolesList from './components/RolesList';
 
 
 export default function App() {
@@ -32,11 +33,18 @@ export default function App() {
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
   const handleLogin = (userData) => {
+    // userData now includes: token, email, first_name, last_name, branch_id, branch_name, 
+    // permissions (array), roles (array), branch_ids (array), has_all_branches (bool)
     setUser(userData);
     setIsAuthenticated(true);
     if (userData.token) setAuthToken(userData.token);
   };
-  const handleLogout = () => { setIsAuthenticated(false); setUser(null); };
+  const handleLogout = () => { 
+    setIsAuthenticated(false); 
+    setUser(null); 
+    setAuthToken('');
+    localStorage.removeItem('authToken');
+  };
 
   React.useEffect(() => {
     if (authToken) localStorage.setItem('authToken', authToken);
@@ -100,6 +108,7 @@ export default function App() {
               {currentPage === 'serverTerminal' && <ServerTerminal />}
               {currentPage === 'callbackAuditLog' && <CallbackAuditLog />}
               {currentPage === 'crdbRequestsLog' && <CrdbRequestsLog />}
+              {currentPage === 'roles' && <RolesList />}
             </div>
           </div>
         </div>

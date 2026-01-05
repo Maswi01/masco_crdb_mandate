@@ -1,0 +1,365 @@
+import React, { useState, useEffect } from 'react';
+import { Shield, Edit, Trash2, Plus, AlertCircle } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+
+export default function RolesList() {
+  const { authToken, setCurrentPage } = useApp();
+  const [roles, setRoles] = useState([]);
+  const [permissions, setPermissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedRole, setSelectedRole] = useState(null);
+  const [editingPermissions, setEditingPermissions] = useState(false);
+  const [selectedPermissions, setSelectedPermissions] = useState([]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newRole, setNewRole] = useState({ name: '', description: '' });
+
+  useEffect(() => {
+    fetchRoles();
+    fetchPermissions();
+  }, []);
+
+  const fetchRoles = async () => {
+    try {
+      const res = await fetch('http://localhost:8080/api/roles', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRoles(data || []);
+      } else {
+        setError('Failed to fetch roles');
+      }
+    } catch (err) {
+      setError('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchPermissions = async () => {
+    try {
+      const res = await fetch('http://localhost:8080/api/permissions', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPermissions(data || []);
+      }
+    } catch (err) {
+      console.error('Error fetching permissions:', err);
+    }
+  };
+
+  const fetchRoleDetails = async (roleId) => {
+    try {
+      const res = await fetch(`http://localhost:8080/api/roles/${roleId}/permissions`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSelectedRole(data);
+        setSelectedPermissions(data.permissions.map(p => p.id));
+        setEditingPermissions(false);
+      }
+    } catch (err) {
+      setError('Error: ' + err.message);
+    }
+  };
+
+  const createRole = async () => {
+    try {
+      const res = await fetch('http://localhost:8080/api/roles', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(newRole)
+      });
+      if (res.ok) {
+        setShowCreateModal(false);
+        setNewRole({ name: '', description: '' });
+        fetchRoles();
+      } else {
+        const data = await res.json();
+        setError(data.message || 'Failed to create role');
+      }
+    } catch (err) {
+      setError('Error: ' + err.message);
+    }
+  };
+
+  const updateRolePermissions = async () => {
+    try {
+      const res = await fetch(`http://localhost:8080/api/roles/${selectedRole.role.id}/permissions`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ permission_ids: selectedPermissions })
+      });
+      if (res.ok) {
+        setEditingPermissions(false);
+        fetchRoleDetails(selectedRole.role.id);
+        fetchRoles();
+      } else {
+        const data = await res.json();
+        setError(data.message || 'Failed to update permissions');
+      }
+    } catch (err) {
+      setError('Error: ' + err.message);
+    }
+  };
+
+  const deleteRole = async (roleId) => {
+    if (!confirm('Are you sure you want to delete this role?')) return;
+    try {
+      const res = await fetch(`http://localhost:8080/api/roles/${roleId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (res.ok) {
+        fetchRoles();
+        setSelectedRole(null);
+      } else {
+        const data = await res.json();
+        setError(data.message || 'Failed to delete role');
+      }
+    } catch (err) {
+      setError('Error: ' + err.message);
+    }
+  };
+
+  const groupPermissionsByResource = () => {
+    const grouped = {};
+    permissions.forEach(perm => {
+      if (!grouped[perm.resource]) grouped[perm.resource] = [];
+      grouped[perm.resource].push(perm);
+    });
+    return grouped;
+  };
+
+  if (loading) {
+    return <div className="text-gray-600 dark:text-gray-300">Loading roles...</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Roles & Permissions</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Manage system roles and their permissions</p>
+        </div>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+        >
+          <Plus className="w-4 h-4" />
+          Create Role
+        </button>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+          <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+          <span className="text-red-800 dark:text-red-300">{error}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Roles List */}
+        <div className="lg:col-span-1 bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">System Roles</h2>
+          <div className="space-y-2">
+            {roles.map(role => (
+              <button
+                key={role.id}
+                onClick={() => fetchRoleDetails(role.id)}
+                className={`w-full text-left p-3 rounded-lg border transition ${
+                  selectedRole?.role.id === role.id
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20'
+                    : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-2">
+                    <Shield className={`w-5 h-5 mt-0.5 ${role.is_system ? 'text-amber-500' : 'text-indigo-600'}`} />
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white">{role.name}</div>
+                      {role.is_system && (
+                        <span className="text-xs text-amber-600 dark:text-amber-400">System Role</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Role Details */}
+        <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          {selectedRole ? (
+            <div className="space-y-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedRole.role.name}</h2>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{selectedRole.role.description}</p>
+                  {selectedRole.role.is_system && (
+                    <span className="inline-block mt-2 text-xs px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 rounded">
+                      System Role (Read Only)
+                    </span>
+                  )}
+                </div>
+                {!selectedRole.role.is_system && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setEditingPermissions(!editingPermissions)}
+                      className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => deleteRole(selectedRole.role.id)}
+                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Permissions</h3>
+                {editingPermissions && !selectedRole.role.is_system ? (
+                  <div className="space-y-4">
+                    {Object.entries(groupPermissionsByResource()).map(([resource, perms]) => (
+                      <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
+                        <div className="space-y-2">
+                          {perms.map(perm => (
+                            <label key={perm.id} className="flex items-start gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={selectedPermissions.includes(perm.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedPermissions([...selectedPermissions, perm.id]);
+                                  } else {
+                                    setSelectedPermissions(selectedPermissions.filter(id => id !== perm.id));
+                                  }
+                                }}
+                                className="mt-1"
+                              />
+                              <div>
+                                <div className="text-sm font-medium text-gray-900 dark:text-white">{perm.name}</div>
+                                <div className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</div>
+                              </div>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={updateRolePermissions}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+                      >
+                        Save Changes
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingPermissions(false);
+                          setSelectedPermissions(selectedRole.permissions.map(p => p.id));
+                        }}
+                        className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {Object.entries(
+                      selectedRole.permissions.reduce((acc, perm) => {
+                        if (!acc[perm.resource]) acc[perm.resource] = [];
+                        acc[perm.resource].push(perm);
+                        return acc;
+                      }, {})
+                    ).map(([resource, perms]) => (
+                      <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
+                        <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {perms.map(perm => (
+                            <span key={perm.id} className="px-2 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 text-xs rounded">
+                              {perm.action}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center text-gray-500 dark:text-gray-400 py-12">
+              Select a role to view details
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Create Role Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">Create New Role</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role Name</label>
+                <input
+                  type="text"
+                  value={newRole.name}
+                  onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  placeholder="e.g., Custom Manager"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+                <textarea
+                  value={newRole.description}
+                  onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  rows="3"
+                  placeholder="Describe this role's purpose..."
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={createRole}
+                  disabled={!newRole.name.trim()}
+                  className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Create
+                </button>
+                <button
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    setNewRole({ name: '', description: '' });
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Mail, Building2, Lock, Unlock, RefreshCw, UserPlus } from 'lucide-react';
+import { Users, Mail, Building2, Lock, Unlock, RefreshCw, UserPlus, Shield } from 'lucide-react';
 import { UserRegistration } from './UserRegistration';
+import UserRolesEditor from './UserRolesEditor';
 import Swal from 'sweetalert2';
 import { fetchUsers, updateUserStatus, resetUserPassword, updateUserPermissions } from '../api';
 import { useApp } from '../context/AppContext';
@@ -11,6 +12,7 @@ export function UsersManagement() {
   const [loading, setLoading] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [showRolesEditor, setShowRolesEditor] = useState(false);
   const [editingPermissions, setEditingPermissions] = useState([]);
 
   const ALL_PERMISSIONS = [
@@ -246,7 +248,18 @@ export function UsersManagement() {
                       type="button"
                       onClick={() => {
                         setEditingUser(user);
+                        setShowRolesEditor(true);
+                      }}
+                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30"
+                    >
+                      <Shield className="w-3 h-3" /> Manage Roles
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingUser(user);
                         setEditingPermissions(user.permissions || []);
+                        setShowRolesEditor(false);
                       }}
                       className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600"
                     >
@@ -260,7 +273,29 @@ export function UsersManagement() {
         </table>
       </div>
 
-      {editingUser && (
+      {/* Roles Editor Modal */}
+      {showRolesEditor && editingUser && (
+        <UserRolesEditor
+          userId={editingUser.id}
+          userName={`${editingUser.firstName || editingUser.first_name} ${editingUser.lastName || editingUser.last_name}`}
+          onClose={() => {
+            setShowRolesEditor(false);
+            setEditingUser(null);
+          }}
+          onSaved={() => {
+            // Refresh users list
+            fetchUsers().then(data => setUsers(data || []));
+            Swal.fire({
+              icon: 'success',
+              title: 'Roles & Access Updated',
+              timer: 1500,
+              showConfirmButton: false,
+            });
+          }}
+        />
+      )}
+
+      {editingUser && !showRolesEditor && (
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
