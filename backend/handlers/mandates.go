@@ -348,7 +348,8 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)
+		http.Error(w, fmt.Sprintf("CRDB unreachable: %v", err), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -636,7 +637,11 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		fmt.Printf("[CRDB CONNECTION ERROR] LiquidateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)
+		http.Error(w, fmt.Sprintf("CRDB unreachable: %v", err), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
 		return
 	}
 	defer resp.Body.Close()
