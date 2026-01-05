@@ -10,6 +10,7 @@ import (
 	"io"
 	"masco_crdb_backend/config"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -373,6 +374,14 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	})
 
 	// Parse CRDB response to extract code and message for database logging
+	fixForParse := func(b []byte) []byte {
+		if unq, err := strconv.Unquote(string(b)); err == nil {
+			b = []byte(unq)
+		}
+		re := regexp.MustCompile(`,\s*([}\]])`)
+		return re.ReplaceAll(b, []byte("$1"))
+	}
+
 	var crdbResp struct {
 		ResponseHeader struct {
 			StatusCode    int                    `json:"StatusCode"`
@@ -386,13 +395,19 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	crdbCode := 0
 	crdbMessage := ""
 	errorMsg := ""
-	if err := json.Unmarshal(rawResp, &crdbResp); err == nil {
+	if err := json.Unmarshal(fixForParse(rawResp), &crdbResp); err == nil {
 		crdbCode = crdbResp.ResponseHeader.StatusCode
 		if crdbResp.ResponseHeader.StatusMessage != "" {
 			crdbMessage = crdbResp.ResponseHeader.StatusMessage
 		} else if crdbResp.ResponseHeader.ErrorMessage != "" {
 			crdbMessage = crdbResp.ResponseHeader.ErrorMessage
 		}
+	}
+	if crdbCode == 0 && resp.StatusCode == http.StatusOK {
+		crdbCode = 1000
+	}
+	if crdbMessage == "" && resp.StatusCode == http.StatusOK {
+		crdbMessage = "Success"
 	}
 
 	// Log to database
@@ -647,6 +662,14 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	})
 
 	// Parse CRDB response to extract code and message for database logging
+	fixForParse := func(b []byte) []byte {
+		if unq, err := strconv.Unquote(string(b)); err == nil {
+			b = []byte(unq)
+		}
+		re := regexp.MustCompile(`,\s*([}\]])`)
+		return re.ReplaceAll(b, []byte("$1"))
+	}
+
 	var crdbResp struct {
 		ResponseHeader struct {
 			StatusCode    int                    `json:"StatusCode"`
@@ -660,13 +683,19 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	crdbCode := 0
 	crdbMessage := ""
 	errorMsg := ""
-	if err := json.Unmarshal(rawResp, &crdbResp); err == nil {
+	if err := json.Unmarshal(fixForParse(rawResp), &crdbResp); err == nil {
 		crdbCode = crdbResp.ResponseHeader.StatusCode
 		if crdbResp.ResponseHeader.StatusMessage != "" {
 			crdbMessage = crdbResp.ResponseHeader.StatusMessage
 		} else if crdbResp.ResponseHeader.ErrorMessage != "" {
 			crdbMessage = crdbResp.ResponseHeader.ErrorMessage
 		}
+	}
+	if crdbCode == 0 && resp.StatusCode == http.StatusOK {
+		crdbCode = 1000
+	}
+	if crdbMessage == "" && resp.StatusCode == http.StatusOK {
+		crdbMessage = "Success"
 	}
 
 	// Log to database
@@ -847,14 +876,52 @@ func (h *MandatesHandler) logCallback(callbackType string, requestId string, ref
 
 // Log outbound CRDB request to database
 func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string, token string, curl string) {
-	// Ensure JSON columns get valid JSON. If the payload/response is not valid JSON, wrap it as a JSON string.
+	// Ensure JSON columns get valid, readable JSON. Try to repair common invalid JSON (trailing commas, quoted blobs),
+	// pretty-print when valid, else store as a JSON string so inserts never fail.
 	sanitizeForJSON := func(b []byte) string {
 		if len(b) == 0 {
 			return "null"
 		}
+
+		// If the response is already a quoted JSON string, unquote first.
+		if unq, err := strconv.Unquote(string(b)); err == nil {
+			b = []byte(unq)
+		}
+
+		fixTrailingCommas := func(in []byte) []byte {
+			// Remove trailing commas before } or ]
+			re := regexp.MustCompile(`,\s*([}\]])`)
+			return re.ReplaceAll(in, []byte("$1"))
+		}
+
+		pretty := func(in []byte) string {
+			var tmp interface{}
+			if err := json.Unmarshal(in, &tmp); err != nil {
+				return ""
+			}
+			buf, err := json.MarshalIndent(tmp, "", "  ")
+			if err != nil {
+				return ""
+			}
+			return string(buf)
+		}
+
 		if json.Valid(b) {
+			if formatted := pretty(b); formatted != "" {
+				return formatted
+			}
 			return string(b)
 		}
+
+		fixed := fixTrailingCommas(b)
+		if json.Valid(fixed) {
+			if formatted := pretty(fixed); formatted != "" {
+				return formatted
+			}
+			return string(fixed)
+		}
+
+		// Last resort: store as JSON string
 		wrapped, _ := json.Marshal(string(b))
 		return string(wrapped)
 	}
