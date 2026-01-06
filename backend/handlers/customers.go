@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"masco_crdb_backend/models"
 	"database/sql"
 	"encoding/json"
 	"log"
+	"masco_crdb_backend/models"
 	"net/http"
 	"strings"
 

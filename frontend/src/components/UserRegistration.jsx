@@ -64,9 +64,16 @@ export function UserRegistration() {
   const getRoleBranchMode = () => {
     if (!selectedRoleObj) return null;
     const name = (selectedRoleObj.name || '').toLowerCase().trim();
-    if (name === 'system admin' || name === 'director') return 'all'; // Auto HQ
-    if (name === 'zonal') return 'multi';
-    return 'single'; // Staff, Branch Manager
+    // System Admin or Director -> all branches
+    if ((name.includes('system') && name.includes('admin')) || name.includes('director')) {
+      return 'all';
+    }
+    // Zonal Manager -> multi-branch selection
+    if (name.includes('zonal')) {
+      return 'multi';
+    }
+    // Branch Manager / Staff -> single branch
+    return 'single';
   };
 
   const handleBranchToggle = (id) => {
