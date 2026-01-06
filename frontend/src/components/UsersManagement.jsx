@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Mail, Building2, Lock, Unlock, RefreshCw, UserPlus, Shield } from 'lucide-react';
+import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield } from 'lucide-react';
 import { UserRegistration } from './UserRegistration';
 import UserRolesEditor from './UserRolesEditor';
 import Swal from 'sweetalert2';
@@ -10,7 +10,6 @@ export function UsersManagement() {
   const { user, authToken } = useApp();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [showRegistration, setShowRegistration] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [showRolesEditor, setShowRolesEditor] = useState(false);
   const [editingPermissions, setEditingPermissions] = useState([]);
@@ -119,31 +118,19 @@ export function UsersManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Users className="w-8 h-8 text-indigo-600" />
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Users Management</h1>
-            <p className="text-gray-600 dark:text-gray-400 text-sm">
-              View and manage CRDB Direct Debit users.
-            </p>
-          </div>
+      <div className="flex items-center gap-3">
+        <Users className="w-8 h-8 text-indigo-600" />
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Users Management</h1>
+          <p className="text-gray-600 dark:text-gray-400 text-sm">
+            Register users, assign roles, and manage accounts.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowRegistration((v) => !v)}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold"
-        >
-          <UserPlus className="w-4 h-4" />
-          {showRegistration ? 'Close registration' : 'Register new user'}
-        </button>
       </div>
 
-      {showRegistration && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <UserRegistration />
-        </div>
-      )}
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+        <UserRegistration />
+      </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
         <table className="w-full min-w-[900px]">
