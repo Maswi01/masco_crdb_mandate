@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -118,9 +119,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			var perm string
 			if permRows.Scan(&perm) == nil {
 				perms = append(perms, perm)
+			} else {
+				log.Printf("login perms scan error for user %d", userID)
 			}
 		}
+	} else {
+		log.Printf("login perms query error for user %d: %v", userID, err)
 	}
+	log.Printf("login perms for user %d: %v", userID, perms)
 
 	// Get branch access (NULL = all branches)
 	branchIDs := []int{}
