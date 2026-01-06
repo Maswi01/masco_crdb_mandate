@@ -42,7 +42,7 @@ export function UsersManagement() {
   }, []);
 
   const canManageUsers = Array.isArray(user?.permissions)
-    && user.permissions.some((p) => p === 'manage_users' || p === 'user_registration');
+    && user.permissions.some((p) => p === 'users.manage' || p === 'users.edit' || p === 'users.create');
 
   const toggleStatus = async (user) => {
     const newStatus = user.status === 'Active' ? 'Blocked' : 'Active';
