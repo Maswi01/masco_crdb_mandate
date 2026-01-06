@@ -10,10 +10,17 @@ export function UserRegistration() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
   const [roles, setRoles] = useState([]);
   const [selectedRole, setSelectedRole] = useState(null);
+  const [selectedRoleObj, setSelectedRoleObj] = useState(null);
+  
+  // For single branch selection (Staff/Branch Manager)
+  const [branchId, setBranchId] = useState('');
+  
+  // For multi-branch selection (Zonal)
+  const [selectedBranches, setSelectedBranches] = useState([]);
+  
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
 
@@ -32,7 +39,6 @@ export function UserRegistration() {
           setRoles(roleData || []);
         }
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.error('Failed to load options for user registration', err);
       }
       setLoadingOptions(false);
@@ -40,10 +46,39 @@ export function UserRegistration() {
     loadOptions();
   }, [authToken]);
 
-  const handleSubmit = (e) => {
+  // When role changes, determine branch UI mode
+  useEffect(() => {
+    if (selectedRole && roles.length > 0) {
+      const role = roles.find(r => r.id === selectedRole);
+      setSelectedRoleObj(role);
+      // Reset branch selections
+      setBranchId('');
+      setSelectedBranches([]);
+    } else {
+      setSelectedRoleObj(null);
+    }
+  }, [selectedRole, roles]);
+
+  const getRoleBranchMode = () => {
+    if (!selectedRoleObj) return null;
+    const name = (selectedRoleObj.name || '').toLowerCase().trim();
+    if (name === 'system admin' || name === 'director') return 'all'; // Auto HQ
+    if (name === 'zonal') return 'multi';
+    return 'single'; // Staff, Branch Manager
+  };
+
+  const handleBranchToggle = (id) => {
+    if (selectedBranches.includes(id)) {
+      setSelectedBranches(selectedBranches.filter(b => b !== id));
+    } else {
+      setSelectedBranches([...selectedBranches, id]);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!firstName || !lastName || !email || !branchId) {
+    if (!firstName || !lastName || !email) {
       Swal.fire({
         icon: 'warning',
         title: 'Missing information',
@@ -70,53 +105,114 @@ export function UserRegistration() {
       return;
     }
 
+    const mode = getRoleBranchMode();
+    
+    // Determine branch_id for user creation
+    let userBranchId = null;
+    
+    if (mode === 'all') {
+      // Auto-assign to HQ
+      const hqBranch = branches.find(b => (b.branch_code || '').toUpperCase() === 'HQ');
+      if (!hqBranch) {
+        Swal.fire({
+          icon: 'error',
+          title: 'HQ branch not found',
+          text: 'System Admin/Director requires HQ branch to exist.',
+        });
+        return;
+      }
+      userBranchId = hqBranch.id;
+    } else if (mode === 'multi') {
+      // Zonal: need at least one branch selected
+      if (selectedBranches.length === 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Select branches',
+          text: 'Zonal role requires at least one branch selected.',
+        });
+        return;
+      }
+      // Assign first selected as user's home branch
+      userBranchId = selectedBranches[0];
+    } else {
+      // Single
+      if (!branchId) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Select a branch',
+          text: 'Please select a branch for this user.',
+        });
+        return;
+      }
+      userBranchId = Number(branchId);
+    }
+
     const payload = {
       first_name: firstName,
       last_name: lastName,
       email,
-      branch_id: Number(branchId),
+      branch_id: userBranchId,
     };
 
     setLoading(true);
-    createUser(payload, authToken)
-      .then(async (res) => {
-        const newUserId = res?.id;
-        if (newUserId && selectedRole) {
-          await fetch(`${API_BASE_URL}/api/users/${newUserId}/roles`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${authToken}`,
-            },
-            body: JSON.stringify({ role_ids: [selectedRole] }),
-          });
-        }
+    try {
+      const res = await createUser(payload, authToken);
+      const newUserId = res?.id;
 
-        Swal.fire({
-          icon: 'success',
-          title: 'User registered',
-          text: 'User has been registered successfully.',
-          timer: 1500,
-          showConfirmButton: false,
+      // Assign role
+      if (newUserId && selectedRole) {
+        await fetch(`${API_BASE_URL}/api/users/${newUserId}/roles`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ role_ids: [selectedRole] }),
         });
-        setFirstName('');
-        setLastName('');
-        setEmail('');
-        setBranchId('');
-        setSelectedRole(null);
-        setTimeout(() => setCurrentPage('users'), 1600);
-      })
-      .catch((err) => {
-        Swal.fire({
-          icon: 'error',
-          title: 'Failed to create user',
-          text: err.message,
+      }
+
+      // For Zonal with multiple branches, assign them via branch-access endpoint
+      if (newUserId && mode === 'multi' && selectedBranches.length > 1) {
+        await fetch(`${API_BASE_URL}/api/users/${newUserId}/branch-access`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            branch_ids: selectedBranches,
+            has_all_branches: false,
+          }),
         });
-      })
-      .finally(() => {
-        setLoading(false);
+      }
+
+      Swal.fire({
+        icon: 'success',
+        title: 'User registered',
+        text: 'User has been registered successfully.',
+        timer: 1500,
+        showConfirmButton: false,
       });
+      setFirstName('');
+      setLastName('');
+      setEmail('');
+      setBranchId('');
+      setSelectedRole(null);
+      setSelectedRoleObj(null);
+      setSelectedBranches([]);
+      setTimeout(() => setCurrentPage('users'), 1600);
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Failed to create user',
+        text: err.message,
+      });
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const branchMode = getRoleBranchMode();
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -132,7 +228,7 @@ export function UserRegistration() {
       <div>
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register New User</h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mt-2">
-          Create a new user account and assign a single role.
+          Create a new user account. Role selection determines branch assignment.
         </p>
       </div>
 
@@ -169,56 +265,32 @@ export function UserRegistration() {
             />
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="user_email" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-              <input
-                id="user_email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                required
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="branch_id" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-              Branch
-            </label>
-            <div className="relative">
-              <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-              <select
-                id="branch_id"
-                name="branch_id"
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                required
-              >
-                <option value="">Select branch</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.branch_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+
+        <div>
+          <label htmlFor="user_email" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+            Email
+          </label>
+          <div className="relative">
+            <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+            <input
+              id="user_email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              required
+            />
           </div>
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Role</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Role (select one)</label>
             {loadingOptions && (
               <div className="inline-flex items-center gap-2 text-xs text-gray-500">
-                <Loader2 className="w-4 h-4 animate-spin" /> Loading options...
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading...
               </div>
             )}
           </div>
@@ -241,9 +313,6 @@ export function UserRegistration() {
                     <Shield className="w-3 h-3 text-indigo-500" /> {role.name}
                   </span>
                   <span className="text-xs text-gray-500 dark:text-gray-400">{role.description}</span>
-                  {role.is_system ? (
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400">System role</span>
-                  ) : null}
                 </div>
               </label>
             ))}
@@ -253,7 +322,69 @@ export function UserRegistration() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-3">
+        {selectedRoleObj && branchMode === 'all' && (
+          <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+            <p className="text-sm text-blue-800 dark:text-blue-300">
+              <strong>{selectedRoleObj.name}</strong> role has access to all branches. User will be assigned to Headquarter (HQ) branch automatically.
+            </p>
+          </div>
+        )}
+
+        {selectedRoleObj && branchMode === 'single' && (
+          <div>
+            <label htmlFor="branch_id" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+              Branch (single selection)
+            </label>
+            <div className="relative">
+              <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+              <select
+                id="branch_id"
+                name="branch_id"
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                required
+              >
+                <option value="">Select branch</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.branch_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {selectedRoleObj && branchMode === 'multi' && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
+              Branches (select multiple for Zonal)
+            </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
+              {branches.map((b) => (
+                <label
+                  key={b.id}
+                  className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedBranches.includes(b.id)}
+                    onChange={() => handleBranchToggle(b.id)}
+                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <Building2 className="w-3 h-3 text-gray-400" />
+                  <span>{b.branch_name}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              Selected: {selectedBranches.length} branch(es)
+            </p>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-4">
           <button
             type="button"
             onClick={() => setCurrentPage('users')}
