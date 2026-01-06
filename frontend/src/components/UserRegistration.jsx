@@ -13,7 +13,7 @@ export function UserRegistration() {
   const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
   const [roles, setRoles] = useState([]);
-  const [selectedRoles, setSelectedRoles] = useState([]);
+  const [selectedRole, setSelectedRole] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
 
@@ -61,6 +61,15 @@ export function UserRegistration() {
       return;
     }
 
+    if (!selectedRole) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Select a role',
+        text: 'Choose a single role for this user.',
+      });
+      return;
+    }
+
     const payload = {
       first_name: firstName,
       last_name: lastName,
@@ -72,14 +81,14 @@ export function UserRegistration() {
     createUser(payload, authToken)
       .then(async (res) => {
         const newUserId = res?.id;
-        if (newUserId && selectedRoles.length > 0) {
+        if (newUserId && selectedRole) {
           await fetch(`${API_BASE_URL}/api/users/${newUserId}/roles`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${authToken}`,
             },
-            body: JSON.stringify({ role_ids: selectedRoles }),
+            body: JSON.stringify({ role_ids: [selectedRole] }),
           });
         }
 
@@ -94,7 +103,7 @@ export function UserRegistration() {
         setLastName('');
         setEmail('');
         setBranchId('');
-        setSelectedRoles([]);
+        setSelectedRole(null);
         setTimeout(() => setCurrentPage('users'), 1600);
       })
       .catch((err) => {
@@ -123,7 +132,7 @@ export function UserRegistration() {
       <div>
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register New User</h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mt-2">
-          Create a new user account and assign roles.
+          Create a new user account and assign a single role.
         </p>
       </div>
 
@@ -206,7 +215,7 @@ export function UserRegistration() {
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Roles</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Role</label>
             {loadingOptions && (
               <div className="inline-flex items-center gap-2 text-xs text-gray-500">
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading options...
@@ -220,18 +229,11 @@ export function UserRegistration() {
                 className="inline-flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700"
               >
                 <input
-                  type="checkbox"
-                  id={`role_${role.id}`}
+                  type="radio"
+                  name="selected_role"
                   value={role.id}
-                  checked={selectedRoles.includes(role.id)}
-                  onChange={(e) => {
-                    const id = role.id;
-                    if (e.target.checked) {
-                      setSelectedRoles((prev) => [...prev, id]);
-                    } else {
-                      setSelectedRoles((prev) => prev.filter((r) => r !== id));
-                    }
-                  }}
+                  checked={selectedRole === role.id}
+                  onChange={() => setSelectedRole(role.id)}
                   className="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                 />
                 <div className="flex flex-col">
