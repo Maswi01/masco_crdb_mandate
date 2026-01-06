@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Edit, Trash2, Plus, AlertCircle } from 'lucide-react';
+import { API_BASE_URL } from '../api';
 import { useApp } from '../context/AppContext';
 
 export default function RolesList() {
@@ -21,7 +22,7 @@ export default function RolesList() {
 
   const fetchRoles = async () => {
     try {
-      const res = await fetch('http://localhost:8080/api/roles', {
+      const res = await fetch(`${API_BASE_URL}/api/roles`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -39,7 +40,7 @@ export default function RolesList() {
 
   const fetchPermissions = async () => {
     try {
-      const res = await fetch('http://localhost:8080/api/permissions', {
+      const res = await fetch(`${API_BASE_URL}/api/permissions`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -53,7 +54,7 @@ export default function RolesList() {
 
   const fetchRoleDetails = async (roleId) => {
     try {
-      const res = await fetch(`http://localhost:8080/api/roles/${roleId}/permissions`, {
+      const res = await fetch(`${API_BASE_URL}/api/roles/${roleId}/permissions`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (res.ok) {
@@ -69,7 +70,7 @@ export default function RolesList() {
 
   const createRole = async () => {
     try {
-      const res = await fetch('http://localhost:8080/api/roles', {
+      const res = await fetch(`${API_BASE_URL}/api/roles`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -92,7 +93,7 @@ export default function RolesList() {
 
   const updateRolePermissions = async () => {
     try {
-      const res = await fetch(`http://localhost:8080/api/roles/${selectedRole.role.id}/permissions`, {
+      const res = await fetch(`${API_BASE_URL}/api/roles/${selectedRole.role.id}/permissions`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -116,7 +117,7 @@ export default function RolesList() {
   const deleteRole = async (roleId) => {
     if (!confirm('Are you sure you want to delete this role?')) return;
     try {
-      const res = await fetch(`http://localhost:8080/api/roles/${roleId}`, {
+      const res = await fetch(`${API_BASE_URL}/api/roles/${roleId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${authToken}` }
       });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Building2, Globe, Save, X, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { API_BASE_URL } from '../api';
 
 export default function UserRolesEditor({ userId, userName, onClose, onSaved }) {
   const { authToken } = useApp();
@@ -23,7 +24,7 @@ export default function UserRolesEditor({ userId, userName, onClose, onSaved }) 
   const fetchData = async () => {
     try {
       // Fetch all roles
-      const rolesRes = await fetch('http://localhost:8080/api/roles', {
+      const rolesRes = await fetch(`${API_BASE_URL}/api/roles`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (rolesRes.ok) {
@@ -32,7 +33,7 @@ export default function UserRolesEditor({ userId, userName, onClose, onSaved }) 
       }
 
       // Fetch all branches
-      const branchesRes = await fetch('http://localhost:8080/api/branches', {
+      const branchesRes = await fetch(`${API_BASE_URL}/api/branches`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (branchesRes.ok) {
@@ -41,7 +42,7 @@ export default function UserRolesEditor({ userId, userName, onClose, onSaved }) 
       }
 
       // Fetch user's current roles and permissions
-      const userRes = await fetch(`http://localhost:8080/api/users/${userId}/roles-permissions`, {
+      const userRes = await fetch(`${API_BASE_URL}/api/users/${userId}/roles-permissions`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       if (userRes.ok) {
@@ -69,7 +70,7 @@ export default function UserRolesEditor({ userId, userName, onClose, onSaved }) 
     setError('');
     try {
       // Update roles
-      const rolesRes = await fetch(`http://localhost:8080/api/users/${userId}/roles`, {
+      const rolesRes = await fetch(`${API_BASE_URL}/api/users/${userId}/roles`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -82,7 +83,7 @@ export default function UserRolesEditor({ userId, userName, onClose, onSaved }) 
       }
 
       // Update branch access
-      const branchRes = await fetch(`http://localhost:8080/api/users/${userId}/branch-access`, {
+      const branchRes = await fetch(`${API_BASE_URL}/api/users/${userId}/branch-access`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
