@@ -185,6 +185,9 @@ func (h *UsersHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// No need to insert into user_branch_access - branch access is determined by user's branch_id
+	// HQ users get all branches automatically, others get their own branch
+
 	if err := tx.Commit(); err != nil {
 		http.Error(w, "failed to commit tx", http.StatusInternalServerError)
 		return

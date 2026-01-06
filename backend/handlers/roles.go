@@ -229,7 +229,12 @@ func (h *RolesHandler) GetUserRolesAndPermissions(w http.ResponseWriter, r *http
 		}
 	}
 
-	branchRows, err := h.DB.Query("SELECT branch_id FROM user_branch_access WHERE user_id = ?", userID)
+	branchRows, err := h.DB.Query(`
+		SELECT b.id, b.branch_code 
+		FROM users u 
+		JOIN branches b ON u.branch_id = b.id 
+		WHERE u.id = ?
+	`, userID)
 	if err != nil {
 		http.Error(w, "failed to fetch branch access", http.StatusInternalServerError)
 		return
@@ -238,13 +243,16 @@ func (h *RolesHandler) GetUserRolesAndPermissions(w http.ResponseWriter, r *http
 
 	var branchIDs []interface{}
 	hasAllBranches := false
-	for branchRows.Next() {
-		var branchID sql.NullInt64
-		if err := branchRows.Scan(&branchID); err == nil {
-			if branchID.Valid {
-				branchIDs = append(branchIDs, branchID.Int64)
-			} else {
+	
+	if branchRows.Next() {
+		var branchID int
+		var branchCode string
+		if err := branchRows.Scan(&branchID, &branchCode); err == nil {
+			if branchCode == "HQ" {
 				hasAllBranches = true
+				branchIDs = []interface{}{} // Empty for HQ = all branches
+			} else {
+				branchIDs = []interface{}{branchID}
 			}
 		}
 	}
@@ -298,28 +306,28 @@ func (h *RolesHandler) UpdateUserBranchAccess(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	_, err := h.DB.Exec("DELETE FROM user_branch_access WHERE user_id = ?", userID)
+	// Check if user belongs to HQ branch (branch_code = 'HQ')
+	var userBranchCode string
+	err := h.DB.QueryRow(`
+		SELECT COALESCE(b.branch_code, '') 
+		FROM users u 
+		LEFT JOIN branches b ON u.branch_id = b.id 
+		WHERE u.id = ?
+	`, userID).Scan(&userBranchCode)
 	if err != nil {
-		http.Error(w, "failed to update branch access", http.StatusInternalServerError)
+		http.Error(w, "failed to fetch user branch", http.StatusInternalServerError)
 		return
 	}
 
-	if req.HasAllBranches {
-		_, err = h.DB.Exec("INSERT INTO user_branch_access (user_id, branch_id) VALUES (?, NULL)", userID)
-		if err != nil {
-			http.Error(w, "failed to update branch access", http.StatusInternalServerError)
-			return
-		}
-	} else {
-		for _, branchID := range req.BranchIDs {
-			_, err = h.DB.Exec("INSERT INTO user_branch_access (user_id, branch_id) VALUES (?, ?)", userID, branchID)
-			if err != nil {
-				http.Error(w, "failed to update branch access", http.StatusInternalServerError)
-				return
-			}
-		}
-	}
+	// If user is in HQ, they automatically have all branches - no need to store anything
+	// If user is NOT in HQ, they only access their own branch - also no need to store
+	// This table is now obsolete with the HQ logic, but we'll clean it for this user
+	_, _ = h.DB.Exec("DELETE FROM user_branch_access WHERE user_id = ?", userID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"message": "Branch access updated successfully"})
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message":          "Branch access is now determined by user's branch assignment",
+		"is_hq":            userBranchCode == "HQ",
+		"has_all_branches": userBranchCode == "HQ",
+	})
 }

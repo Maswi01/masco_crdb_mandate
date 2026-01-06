@@ -128,28 +128,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("login perms for user %d: %v", userID, perms)
 
-	// Get branch access (NULL = all branches)
+	// Check if user's branch is HQ - if so, they access all branches
 	branchIDs := []int{}
 	hasAllBranches := false
-	branchRows, err := h.DB.Query(`
-		SELECT branch_id
-		FROM user_branch_access
-		WHERE user_id = ?
-	`, userID)
-	if err == nil {
-		defer branchRows.Close()
-		for branchRows.Next() {
-			var bid sql.NullInt64
-			if branchRows.Scan(&bid) == nil {
-				if !bid.Valid {
-					hasAllBranches = true
-					branchIDs = []int{} // Clear if they have all branches
-					break
-				} else {
-					branchIDs = append(branchIDs, int(bid.Int64))
-				}
-			}
-		}
+	
+	var userBranchCode string
+	err = h.DB.QueryRow(`SELECT branch_code FROM branches WHERE id = ?`, branchID).Scan(&userBranchCode)
+	if err == nil && userBranchCode == "HQ" {
+		hasAllBranches = true
+		branchIDs = []int{} // Empty means all branches for HQ users
+	} else {
+		// Non-HQ users only access their own branch
+		branchIDs = []int{branchID}
 	}
 
 	claims := jwt.MapClaims{
