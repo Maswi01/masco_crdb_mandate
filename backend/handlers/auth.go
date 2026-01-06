@@ -111,7 +111,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		JOIN role_permissions rp ON ur.role_id = rp.role_id
 		JOIN permissions p ON rp.permission_id = p.id
 		WHERE ur.user_id = ?
-		ORDER BY p.resource, p.action
+		ORDER BY permission_code
 	`, userID)
 	if err == nil {
 		defer permRows.Close()
