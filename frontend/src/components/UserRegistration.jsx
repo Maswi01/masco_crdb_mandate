@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Mail, Building2, ArrowLeft } from 'lucide-react';
+import { Mail, Building2, ArrowLeft, Shield, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { createUser, fetchBranches } from '../api';
+import { API_BASE_URL } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function UserRegistration() {
@@ -11,6 +12,8 @@ export function UserRegistration() {
   const [email, setEmail] = useState('');
   const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [selectedRoles, setSelectedRoles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
 
@@ -20,9 +23,17 @@ export function UserRegistration() {
         setLoadingOptions(true);
         const data = await fetchBranches(authToken);
         setBranches(data || []);
+
+        const roleRes = await fetch(`${API_BASE_URL}/api/roles`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (roleRes.ok) {
+          const roleData = await roleRes.json();
+          setRoles(roleData || []);
+        }
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error('Failed to load branches for user registration', err);
+        console.error('Failed to load options for user registration', err);
       }
       setLoadingOptions(false);
     };
@@ -59,7 +70,19 @@ export function UserRegistration() {
 
     setLoading(true);
     createUser(payload, authToken)
-      .then(() => {
+      .then(async (res) => {
+        const newUserId = res?.id;
+        if (newUserId && selectedRoles.length > 0) {
+          await fetch(`${API_BASE_URL}/api/users/${newUserId}/roles`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${authToken}`,
+            },
+            body: JSON.stringify({ role_ids: selectedRoles }),
+          });
+        }
+
         Swal.fire({
           icon: 'success',
           title: 'User registered',
@@ -71,7 +94,8 @@ export function UserRegistration() {
         setLastName('');
         setEmail('');
         setBranchId('');
-        setTimeout(() => setCurrentPage('usersManagement'), 1600);
+        setSelectedRoles([]);
+        setTimeout(() => setCurrentPage('users'), 1600);
       })
       .catch((err) => {
         Swal.fire({
@@ -86,10 +110,10 @@ export function UserRegistration() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-3xl">
       <div className="flex items-center gap-3">
         <button
-          onClick={() => setCurrentPage('usersManagement')}
+          onClick={() => setCurrentPage('users')}
           className="inline-flex items-center gap-2 px-3 py-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg text-sm font-medium"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Users
@@ -99,7 +123,7 @@ export function UserRegistration() {
       <div>
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register New User</h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mt-2">
-          Create a new user account. Assign roles after registration.
+          Create a new user account and assign roles.
         </p>
       </div>
 
@@ -180,10 +204,57 @@ export function UserRegistration() {
           </div>
         </div>
 
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Roles</label>
+            {loadingOptions && (
+              <div className="inline-flex items-center gap-2 text-xs text-gray-500">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading options...
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {roles.map((role) => (
+              <label
+                key={role.id}
+                className="inline-flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700"
+              >
+                <input
+                  type="checkbox"
+                  id={`role_${role.id}`}
+                  value={role.id}
+                  checked={selectedRoles.includes(role.id)}
+                  onChange={(e) => {
+                    const id = role.id;
+                    if (e.target.checked) {
+                      setSelectedRoles((prev) => [...prev, id]);
+                    } else {
+                      setSelectedRoles((prev) => prev.filter((r) => r !== id));
+                    }
+                  }}
+                  className="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <div className="flex flex-col">
+                  <span className="font-medium flex items-center gap-1">
+                    <Shield className="w-3 h-3 text-indigo-500" /> {role.name}
+                  </span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{role.description}</span>
+                  {role.is_system ? (
+                    <span className="text-[11px] text-amber-600 dark:text-amber-400">System role</span>
+                  ) : null}
+                </div>
+              </label>
+            ))}
+            {!loadingOptions && roles.length === 0 && (
+              <div className="text-sm text-gray-600 dark:text-gray-300">No roles available.</div>
+            )}
+          </div>
+        </div>
+
         <div className="flex justify-end gap-3">
           <button
             type="button"
-            onClick={() => setCurrentPage('usersManagement')}
+            onClick={() => setCurrentPage('users')}
             className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700"
           >
             Cancel
