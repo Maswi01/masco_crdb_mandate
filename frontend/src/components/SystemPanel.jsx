@@ -30,7 +30,7 @@ export function SystemPanel() {
 
   const [opsLogs, setOpsLogs] = useState([]);
 
-  const canManageDeveloperSettings = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.manage' || p === 'system.configure');
+  const canManageDeveloperSettings = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read' || p === 'settings.read');
 
   // Load current CRDB settings from backend
   useEffect(() => {

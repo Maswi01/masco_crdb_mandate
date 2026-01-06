@@ -65,7 +65,7 @@ export function IpsecTunnels() {
   const [editing, setEditing] = useState(null); // { tunnelKey, groupId, name, localGateway, remoteGateway, localSubnets, remoteSubnets, localId, remoteId, psk, restartAfterSave }
   const [showPsk, setShowPsk] = useState(false);
 
-  const canView = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'ipsec.view' || p === 'ipsec.manage' || p === 'system.manage');
+  const canView = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read');
 
   useEffect(() => {
     if (!canView) return;
