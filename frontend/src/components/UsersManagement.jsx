@@ -1,27 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield } from 'lucide-react';
-import { UserRegistration } from './UserRegistration';
+import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield, UserPlus } from 'lucide-react';
 import UserRolesEditor from './UserRolesEditor';
 import Swal from 'sweetalert2';
-import { fetchUsers, updateUserStatus, resetUserPassword, updateUserPermissions } from '../api';
+import { fetchUsers, updateUserStatus, resetUserPassword } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function UsersManagement() {
-  const { user, authToken } = useApp();
+  const { user, authToken, setCurrentPage } = useApp();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [showRolesEditor, setShowRolesEditor] = useState(false);
-  const [editingPermissions, setEditingPermissions] = useState([]);
-
-  const ALL_PERMISSIONS = [
-    { key: 'user_registration', label: 'User Registration' },
-    { key: 'request_debit', label: 'Request Direct Debit' },
-    { key: 'liquidate', label: 'Liquidate Mandate' },
-    { key: 'view_reports', label: 'View Reports' },
-    { key: 'approve_mandates', label: 'Approve / Reject Mandates' },
-    { key: 'manage_users', label: 'Manage Users & Permissions' },
-  ];
 
   useEffect(() => {
     const load = async () => {
@@ -38,32 +27,32 @@ export function UsersManagement() {
       }
     };
     load();
-  }, []);
+  }, [authToken]);
 
   const canManageUsers = Array.isArray(user?.permissions)
     && user.permissions.some((p) => p === 'users.manage');
 
-  const toggleStatus = async (user) => {
-    const newStatus = user.status === 'Active' ? 'Blocked' : 'Active';
+  const toggleStatus = async (targetUser) => {
+    const newStatus = targetUser.status === 'Active' ? 'Blocked' : 'Active';
 
     const confirm = await Swal.fire({
       icon: 'question',
       title: `${newStatus === 'Active' ? 'Unblock' : 'Block'} user`,
-      text: `Are you sure you want to set ${user.firstName} ${user.lastName} as ${newStatus}?`,
+      text: `Are you sure you want to set ${targetUser.firstName || targetUser.first_name} ${targetUser.lastName || targetUser.last_name} as ${newStatus}?`,
       showCancelButton: true,
       confirmButtonText: 'Yes, continue',
     });
 
     if (!confirm.isConfirmed) return;
     try {
-      await updateUserStatus(user.id, newStatus, authToken);
+      await updateUserStatus(targetUser.id, newStatus, authToken);
       setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, status: newStatus } : u))
+        prev.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u))
       );
       Swal.fire({
         icon: 'success',
         title: 'Status updated',
-        text: `${user.firstName} ${user.lastName} is now ${newStatus}.`,
+        text: `${targetUser.firstName || targetUser.first_name} ${targetUser.lastName || targetUser.last_name} is now ${newStatus}.`,
         timer: 1500,
         showConfirmButton: false,
       });
@@ -72,18 +61,18 @@ export function UsersManagement() {
     }
   };
 
-  const resetPassword = async (user) => {
+  const resetPassword = async (targetUser) => {
     const confirm = await Swal.fire({
       icon: 'warning',
       title: 'Reset password',
-      text: `Reset password for ${user.email}?`,
+      text: `Reset password for ${targetUser.email}?`,
       showCancelButton: true,
       confirmButtonText: 'Yes, reset',
     });
 
     if (!confirm.isConfirmed) return;
     try {
-      const res = await resetUserPassword(user.id, authToken);
+      const res = await resetUserPassword(targetUser.id, authToken);
       Swal.fire({
         icon: 'success',
         title: 'Password reset',
@@ -118,18 +107,24 @@ export function UsersManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Users className="w-8 h-8 text-indigo-600" />
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Users Management</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">
-            Register users, assign roles, and manage accounts.
-          </p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Users className="w-8 h-8 text-indigo-600" />
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Users Management</h1>
+            <p className="text-gray-600 dark:text-gray-400 text-sm">
+              View and manage CRDB Direct Debit users.
+            </p>
+          </div>
         </div>
-      </div>
-
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-        <UserRegistration />
+        <button
+          type="button"
+          onClick={() => setCurrentPage('userRegistration')}
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+        >
+          <UserPlus className="w-4 h-4" />
+          New User
+        </button>
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
@@ -172,49 +167,49 @@ export function UsersManagement() {
               </tr>
             )}
             {!loading &&
-              users.map((user) => (
-              <tr key={user.id}>
+              users.map((u) => (
+              <tr key={u.id}>
                 <td className="px-6 py-4 text-sm">
                   <div className="flex flex-col gap-0.5">
                     <span className="font-semibold text-gray-900 dark:text-gray-100">
-                      {(user.firstName || user.first_name || '').trim()} {(user.lastName || user.last_name || '').trim()}
+                      {(u.firstName || u.first_name || '').trim()} {(u.lastName || u.last_name || '').trim()}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
                       <Mail className="w-3 h-3" />
-                      {user.email}
+                      {u.email}
                     </span>
                   </div>
                 </td>
                 <td className="px-6 py-4 text-sm">
                   <span className="inline-flex items-center gap-1 text-gray-700 dark:text-gray-200">
                     <Building2 className="w-3 h-3" />
-                    {user.branch || user.branch_name}
+                    {u.branch || u.branch_name}
                   </span>
                 </td>
                 <td className="px-6 py-4 text-xs text-gray-700 dark:text-gray-200 max-w-xs">
-                  {(user.permissions || []).join(', ')}
+                  {(u.permissions || []).join(', ')}
                 </td>
                 <td className="px-6 py-4 text-sm">
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(
-                      user.status
+                      u.status
                     )}`}
                   >
-                    {user.status}
+                    {u.status}
                   </span>
                 </td>
                 <td className="px-6 py-4 text-xs text-gray-600 dark:text-gray-300">
-                  <div>{user.createdAt || user.created_at}</div>
-                  <div className="text-[11px] text-gray-500">by {user.createdBy || user.created_by}</div>
+                  <div>{u.createdAt || u.created_at}</div>
+                  <div className="text-[11px] text-gray-500">by {u.createdBy || u.created_by}</div>
                 </td>
                 <td className="px-6 py-4 text-right text-sm">
                   <div className="inline-flex gap-2">
                     <button
                       type="button"
-                      onClick={() => toggleStatus(user)}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600"
+                      onClick={() => toggleStatus(u)}
+                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
                     >
-                      {user.status === 'Active' ? (
+                      {u.status === 'Active' ? (
                         <>
                           <Lock className="w-3 h-3" /> Block
                         </>
@@ -226,139 +221,43 @@ export function UsersManagement() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => resetPassword(user)}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600"
+                      onClick={() => resetPassword(u)}
+                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
                     >
                       <RefreshCw className="w-3 h-3" /> Reset
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingUser(user);
+                        setEditingUser(u);
                         setShowRolesEditor(true);
                       }}
                       className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30"
                     >
                       <Shield className="w-3 h-3" /> Manage Roles
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingUser(user);
-                        setEditingPermissions(user.permissions || []);
-                        setShowRolesEditor(false);
-                      }}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600"
-                    >
-                      Edit perms
-                    </button>
                   </div>
                 </td>
               </tr>
-              ))}
+            ))}
           </tbody>
         </table>
       </div>
 
-      {/* Roles Editor Modal */}
       {showRolesEditor && editingUser && (
         <UserRolesEditor
           userId={editingUser.id}
-          userName={`${editingUser.firstName || editingUser.first_name} ${editingUser.lastName || editingUser.last_name}`}
+          userName={`${editingUser.first_name || editingUser.firstName} ${editingUser.last_name || editingUser.lastName}`}
           onClose={() => {
             setShowRolesEditor(false);
             setEditingUser(null);
           }}
           onSaved={() => {
-            // Refresh users list
-            fetchUsers().then(data => setUsers(data || []));
-            Swal.fire({
-              icon: 'success',
-              title: 'Roles & Access Updated',
-              timer: 1500,
-              showConfirmButton: false,
-            });
+            setShowRolesEditor(false);
+            setEditingUser(null);
           }}
         />
-      )}
-
-      {editingUser && !showRolesEditor && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Edit Permissions</h2>
-              <p className="text-xs text-gray-600 dark:text-gray-300">
-                {editingUser.firstName || editingUser.first_name} {editingUser.lastName || editingUser.last_name} ({editingUser.email})
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
-            {ALL_PERMISSIONS.map((perm) => (
-              <label
-                key={perm.key}
-                className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={editingPermissions.includes(perm.key)}
-                  onChange={() => {
-                    setEditingPermissions((prev) =>
-                      prev.includes(perm.key)
-                        ? prev.filter((p) => p !== perm.key)
-                        : [...prev, perm.key]
-                    );
-                  }}
-                  className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                {perm.label}
-              </label>
-            ))}
-          </div>
-          <div className="flex justify-end gap-2 mt-3">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingUser(null);
-                setEditingPermissions([]);
-              }}
-              className="px-3 py-1 rounded-lg border text-xs dark:border-gray-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await updateUserPermissions(editingUser.id, editingPermissions);
-                  setUsers((prev) =>
-                    prev.map((u) =>
-                      u.id === editingUser.id ? { ...u, permissions: [...editingPermissions] } : u
-                    )
-                  );
-                  Swal.fire({
-                    icon: 'success',
-                    title: 'Permissions updated',
-                    timer: 1500,
-                    showConfirmButton: false,
-                  });
-                  setEditingUser(null);
-                  setEditingPermissions([]);
-                } catch (err) {
-                  Swal.fire({
-                    icon: 'error',
-                    title: 'Failed to update permissions',
-                    text: err.message,
-                  });
-                }
-              }}
-              className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
-            >
-              Save
-            </button>
-          </div>
-        </div>
       )}
     </div>
   );
 }
-
