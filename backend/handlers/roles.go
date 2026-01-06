@@ -243,7 +243,7 @@ func (h *RolesHandler) GetUserRolesAndPermissions(w http.ResponseWriter, r *http
 
 	var branchIDs []interface{}
 	hasAllBranches := false
-	
+
 	if branchRows.Next() {
 		var branchID int
 		var branchCode string

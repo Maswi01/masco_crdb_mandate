@@ -128,18 +128,56 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("login perms for user %d: %v", userID, perms)
 
-	// Check if user's branch is HQ - if so, they access all branches
+	// Role-based branch access rules:
+	// - System admin, Director: all branches
+	// - Zonal: multiple branches as assigned (if none assigned, treat as all)
+	// - Staff, Branch Manager: single branch only
 	branchIDs := []int{}
 	hasAllBranches := false
-	
-	var userBranchCode string
-	err = h.DB.QueryRow(`SELECT branch_code FROM branches WHERE id = ?`, branchID).Scan(&userBranchCode)
-	if err == nil && userBranchCode == "HQ" {
+
+	// Collect role names in lower-case
+	roleNames := make([]string, 0, len(roles))
+	for _, r := range roles {
+		roleNames = append(roleNames, strings.ToLower(strings.TrimSpace(r.Name)))
+	}
+
+	// Helper: check if any role matches
+	hasRole := func(name string) bool {
+		name = strings.ToLower(strings.TrimSpace(name))
+		for _, rn := range roleNames {
+			if rn == name {
+				return true
+			}
+		}
+		return false
+	}
+
+	if hasRole("system admin") || hasRole("director") {
 		hasAllBranches = true
-		branchIDs = []int{} // Empty means all branches for HQ users
+		branchIDs = []int{}
+	} else if hasRole("zonal") {
+		// Read assigned branches from user_branch_access
+		rows, err := h.DB.Query(`SELECT branch_id FROM user_branch_access WHERE user_id = ? AND branch_id IS NOT NULL`, userID)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var bid int
+				if rows.Scan(&bid) == nil {
+					branchIDs = append(branchIDs, bid)
+				}
+			}
+		}
+		// If none assigned, grant all
+		if len(branchIDs) == 0 {
+			hasAllBranches = true
+		}
 	} else {
-		// Non-HQ users only access their own branch
-		branchIDs = []int{branchID}
+		// Staff / Branch Manager: own branch only
+		if branchID > 0 {
+			branchIDs = []int{branchID}
+		} else {
+			branchIDs = []int{}
+		}
 	}
 
 	claims := jwt.MapClaims{

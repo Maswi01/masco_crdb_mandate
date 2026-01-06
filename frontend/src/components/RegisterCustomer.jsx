@@ -5,7 +5,7 @@ import { createCustomer, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
-  const { setCurrentPage, authToken } = useApp();
+  const { setCurrentPage, authToken, user } = useApp();
   const [formData, setFormData] = useState({
     firstName: '',
     middleName: '',
@@ -24,7 +24,19 @@ export function RegisterCustomer() {
       try {
         setLoadingBranches(true);
         const data = await fetchBranches(authToken);
-        setBranches(data || []);
+        const all = data || [];
+        // Role-based branch visibility
+        const hasAll = user?.has_all_branches === true;
+        const allowed = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
+        const filtered = hasAll
+          ? all
+          : all.filter((b) => {
+              if (allowed.length > 0) return allowed.includes(b.id);
+              // Fallback to user's own branch
+              const ownId = user?.branch_id || user?.BranchID;
+              return ownId ? b.id === ownId : false;
+            });
+        setBranches(filtered);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('Failed to load branches', err);
