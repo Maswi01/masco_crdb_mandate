@@ -1,38 +1,51 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Mail, Building2, CheckSquare } from 'lucide-react';
+import { UserPlus, Mail, Building2, CheckSquare, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { createUser, fetchBranches } from '../api';
-
-const ALL_PERMISSIONS = [
-  { key: 'user_registration', label: 'User Registration' },
-  { key: 'request_debit', label: 'Request Direct Debit' },
-  { key: 'liquidate', label: 'Liquidate Mandate' },
-  { key: 'view_reports', label: 'View Reports' },
-  { key: 'approve_mandates', label: 'Approve / Reject Mandates' },
-  { key: 'manage_users', label: 'Manage Users & Permissions' },
-];
+import { API_BASE_URL } from '../api';
+import { useApp } from '../context/AppContext';
 
 export function UserRegistration() {
+  const { authToken } = useApp();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
-  const [permissions, setPermissions] = useState(['request_debit']);
+  const [permissions, setPermissions] = useState([]);
+  const [availablePermissions, setAvailablePermissions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingOptions, setLoadingOptions] = useState(false);
 
   useEffect(() => {
-    const loadBranches = async () => {
+    const loadOptions = async () => {
       try {
+        setLoadingOptions(true);
         const data = await fetchBranches(authToken);
         setBranches(data || []);
+
+        const permRes = await fetch(`${API_BASE_URL}/api/permissions`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (permRes.ok) {
+          const permData = await permRes.json();
+          const normalized = (permData || []).map((p) => ({
+            code: `${p.resource}.${p.action}`,
+            name: p.name,
+            description: p.description,
+            resource: p.resource,
+            action: p.action,
+          }));
+          setAvailablePermissions(normalized);
+        }
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error('Failed to load branches for user registration', err);
+        console.error('Failed to load options for user registration', err);
       }
+      setLoadingOptions(false);
     };
-    loadBranches();
-  }, []);
+    loadOptions();
+  }, [authToken]);
 
   const togglePermission = (key) => {
     setPermissions((prev) =>
@@ -90,7 +103,7 @@ export function UserRegistration() {
         setLastName('');
         setEmail('');
         setBranchId('');
-        setPermissions(['request_debit']);
+        setPermissions([]);
       })
       .catch((err) => {
         Swal.fire({
@@ -194,31 +207,44 @@ export function UserRegistration() {
         </div>
 
         <div>
-          <label
-            htmlFor="perm_create_customer"
-            className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2"
-          >
-            Permissions
-          </label>
+          <div className="flex items-center justify-between mb-2">
+            <label
+              htmlFor="perm_create_customer"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-200"
+            >
+              Permissions
+            </label>
+            {loadingOptions && (
+              <div className="inline-flex items-center gap-2 text-xs text-gray-500">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading options...
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {ALL_PERMISSIONS.map((perm) => (
+            {availablePermissions.map((perm) => (
               <label
-                key={perm.key}
-                className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer"
+                key={perm.code}
+                className="inline-flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700"
               >
                 <input
                   type="checkbox"
-                  id={`perm_${perm.key}`}
+                  id={`perm_${perm.code}`}
                   name="permissions"
-                  value={perm.key}
-                  checked={permissions.includes(perm.key)}
-                  onChange={() => togglePermission(perm.key)}
-                  className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  value={perm.code}
+                  checked={permissions.includes(perm.code)}
+                  onChange={() => togglePermission(perm.code)}
+                  className="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                <CheckSquare className="w-3 h-3 text-indigo-500" />
-                {perm.label}
+                <div className="flex flex-col">
+                  <span className="font-medium">{perm.name || perm.code}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</span>
+                  <span className="text-[11px] text-gray-500">{perm.resource}.{perm.action}</span>
+                </div>
               </label>
             ))}
+            {!loadingOptions && availablePermissions.length === 0 && (
+              <div className="text-sm text-gray-600 dark:text-gray-300">No permissions available.</div>
+            )}
           </div>
         </div>
 
