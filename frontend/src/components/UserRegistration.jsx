@@ -20,6 +20,7 @@ export function UserRegistration() {
   
   // For multi-branch selection (Zonal)
   const [selectedBranches, setSelectedBranches] = useState([]);
+  const [zonalSelectAll, setZonalSelectAll] = useState(false);
   
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
@@ -54,6 +55,7 @@ export function UserRegistration() {
       // Reset branch selections
       setBranchId('');
       setSelectedBranches([]);
+      setZonalSelectAll(false);
     } else {
       setSelectedRoleObj(null);
     }
@@ -72,6 +74,16 @@ export function UserRegistration() {
       setSelectedBranches(selectedBranches.filter(b => b !== id));
     } else {
       setSelectedBranches([...selectedBranches, id]);
+    }
+  };
+
+  const handleSelectAllBranches = () => {
+    if (zonalSelectAll) {
+      setSelectedBranches([]);
+      setZonalSelectAll(false);
+    } else {
+      setSelectedBranches(branches.map(b => b.id));
+      setZonalSelectAll(true);
     }
   };
 
@@ -123,7 +135,7 @@ export function UserRegistration() {
       }
       userBranchId = hqBranch.id;
     } else if (mode === 'multi') {
-      // Zonal: need at least one branch selected
+      // Zonal: need at least one branch selected OR select all
       if (selectedBranches.length === 0) {
         Swal.fire({
           icon: 'warning',
@@ -172,7 +184,9 @@ export function UserRegistration() {
       }
 
       // For Zonal with multiple branches, assign them via branch-access endpoint
-      if (newUserId && mode === 'multi' && selectedBranches.length > 1) {
+      if (newUserId && mode === 'multi') {
+        // If all branches selected, pass has_all_branches=true
+        const allSelected = selectedBranches.length === branches.length && branches.length > 0;
         await fetch(`${API_BASE_URL}/api/users/${newUserId}/branch-access`, {
           method: 'PATCH',
           headers: {
@@ -180,8 +194,8 @@ export function UserRegistration() {
             Authorization: `Bearer ${authToken}`,
           },
           body: JSON.stringify({
-            branch_ids: selectedBranches,
-            has_all_branches: false,
+            branch_ids: allSelected ? [] : selectedBranches,
+            has_all_branches: allSelected,
           }),
         });
       }
@@ -200,6 +214,7 @@ export function UserRegistration() {
       setSelectedRole(null);
       setSelectedRoleObj(null);
       setSelectedBranches([]);
+      setZonalSelectAll(false);
       setTimeout(() => setCurrentPage('users'), 1600);
     } catch (err) {
       Swal.fire({
@@ -358,9 +373,18 @@ export function UserRegistration() {
 
         {selectedRoleObj && branchMode === 'multi' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-              Branches (select multiple for Zonal)
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+                Branches (select multiple for Zonal)
+              </label>
+              <button
+                type="button"
+                onClick={handleSelectAllBranches}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                {zonalSelectAll ? 'Deselect All' : 'Select All Branches'}
+              </button>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
               {branches.map((b) => (
                 <label
@@ -379,7 +403,7 @@ export function UserRegistration() {
               ))}
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Selected: {selectedBranches.length} branch(es)
+              Selected: {selectedBranches.length} of {branches.length} branch(es)
             </p>
           </div>
         )}
