@@ -135,10 +135,7 @@ export function UsersManagement() {
                 User
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                Branch
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                Permissions
+                Branch(es)
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
                 Status
@@ -167,79 +164,85 @@ export function UsersManagement() {
               </tr>
             )}
             {!loading &&
-              users.map((u) => (
-              <tr key={u.id}>
-                <td className="px-6 py-4 text-sm">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
-                      {(u.firstName || u.first_name || '').trim()} {(u.lastName || u.last_name || '').trim()}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
-                      <Mail className="w-3 h-3" />
-                      {u.email}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-sm">
-                  <span className="inline-flex items-center gap-1 text-gray-700 dark:text-gray-200">
-                    <Building2 className="w-3 h-3" />
-                    {u.branch || u.branch_name}
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-xs text-gray-700 dark:text-gray-200 max-w-xs">
-                  {(u.permissions || []).join(', ')}
-                </td>
-                <td className="px-6 py-4 text-sm">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(
-                      u.status
-                    )}`}
-                  >
-                    {u.status}
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-xs text-gray-600 dark:text-gray-300">
-                  <div>{u.createdAt || u.created_at}</div>
-                  <div className="text-[11px] text-gray-500">by {u.createdBy || u.created_by}</div>
-                </td>
-                <td className="px-6 py-4 text-right text-sm">
-                  <div className="inline-flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleStatus(u)}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                    >
-                      {u.status === 'Active' ? (
-                        <>
-                          <Lock className="w-3 h-3" /> Block
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-3 h-3" /> Unblock
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetPassword(u)}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                    >
-                      <RefreshCw className="w-3 h-3" /> Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCurrentPage('userRegistration', { editUser: u });
-                      }}
-                      className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30"
-                    >
-                      <Shield className="w-3 h-3" /> Edit
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
+              users.map((u) => {
+                // Parse branch_ids from users table
+                const branchIdsStr = u.branch_id || u.branch || '';
+                const branchIds = branchIdsStr
+                  .split(',')
+                  .map((id) => id.trim())
+                  .filter(Boolean);
+                
+                return (
+                  <tr key={u.id}>
+                    <td className="px-6 py-4 text-sm">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">
+                          {(u.firstName || u.first_name || '').trim()} {(u.lastName || u.last_name || '').trim()}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                          <Mail className="w-3 h-3" />
+                          {u.email}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      <span className="inline-flex items-center gap-1 text-gray-700 dark:text-gray-200">
+                        <Building2 className="w-3 h-3" />
+                        {branchIds.length > 1 ? `${branchIds.length} branches` : u.branch_name || u.branch || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(
+                          u.status
+                        )}`}
+                      >
+                        {u.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-gray-600 dark:text-gray-300">
+                      <div>{u.createdAt || u.created_at}</div>
+                      <div className="text-[11px] text-gray-500">by {u.createdBy || u.created_by}</div>
+                    </td>
+                    <td className="px-6 py-4 text-right text-sm">
+                      <div className="inline-flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleStatus(u)}
+                          className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+                        >
+                          {u.status === 'Active' ? (
+                            <>
+                              <Lock className="w-3 h-3" /> Block
+                            </>
+                          ) : (
+                            <>
+                              <Unlock className="w-3 h-3" /> Unblock
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => resetPassword(u)}
+                          className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+                        >
+                          <RefreshCw className="w-3 h-3" /> Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCurrentPage('userRegistration', { editUser: u });
+                          }}
+                          className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30"
+                        >
+                          <Shield className="w-3 h-3" /> Edit
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
         </table>
       </div>
 

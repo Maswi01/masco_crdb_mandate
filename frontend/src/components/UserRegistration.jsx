@@ -113,6 +113,19 @@ export function UserRegistration() {
     return 'single';
   };
 
+  // Get branches available for current role (exclude HQ for non-HQ roles)
+  const getAvailableBranches = () => {
+    const mode = getRoleBranchMode();
+    if (mode === 'all') {
+      // System Admin/Director can see all branches
+      return branches;
+    } else if (mode === 'single' || mode === 'multi') {
+      // Zonal/Staff/Branch Manager: exclude HQ branch
+      return branches.filter(b => (b.branch_code || '').toUpperCase() !== 'HQ');
+    }
+    return branches;
+  };
+
   const handleBranchToggle = (id) => {
     if (selectedBranches.includes(id)) {
       setSelectedBranches(selectedBranches.filter(b => b !== id));
@@ -425,13 +438,16 @@ export function UserRegistration() {
                 required
               >
                 <option value="">Select branch</option>
-                {branches.map((b) => (
+                {getAvailableBranches().map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.branch_name}
                   </option>
                 ))}
               </select>
             </div>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              HQ branch is reserved for System Admin and Director roles only.
+            </p>
           </div>
         )}
 
@@ -446,11 +462,11 @@ export function UserRegistration() {
                 onClick={handleSelectAllBranches}
                 className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
               >
-                {zonalSelectAll ? 'Deselect All' : 'Select All Branches'}
+                {zonalSelectAll ? 'Deselect All' : 'Select All'}
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
-              {branches.map((b) => (
+              {getAvailableBranches().map((b) => (
                 <label
                   key={b.id}
                   className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded"
@@ -467,7 +483,10 @@ export function UserRegistration() {
               ))}
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Selected: {selectedBranches.length} of {branches.length} branch(es)
+              Selected: {selectedBranches.length} of {getAvailableBranches().length} branch(es)
+            </p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">
+              Note: HQ branch is reserved for System Admin and Director roles only.
             </p>
           </div>
         )}
