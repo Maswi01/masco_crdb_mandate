@@ -71,18 +71,12 @@ export function Reports() {
     return new Set();
   }, [branches, userHasAllBranches, userBranchIds, userBranchName]);
 
-  // All branches appearing in mandates or payments, narrowed by allowed list
+  // Branch options sourced from master branches list, narrowed by allowed list
   const branchOptions = useMemo(() => {
-    const names = new Set();
-    mandates.forEach((m) => {
-      const b = m.branchName || m.branch_name || m.branch;
-      if (b) names.add(b);
-    });
-    payments.forEach((p) => {
-      const b = p.branchName || p.branch_name || p.branch;
-      if (b) names.add(b);
-    });
-    let all = Array.from(names).sort();
+    const names = (branches || [])
+      .map((b) => (b.branch_name || b.branchName || b.branch || '').toString())
+      .filter(Boolean);
+    let all = Array.from(new Set(names)).sort();
 
     // If restricted, keep only allowed branch names
     if (allowedBranchNames instanceof Set) {
@@ -90,7 +84,7 @@ export function Reports() {
     }
 
     return all;
-  }, [mandates, payments, allowedBranchNames]);
+  }, [branches, allowedBranchNames]);
 
   const isMandateFullyPaid = (mandate) => {
     const total = Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
