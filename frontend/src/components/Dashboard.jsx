@@ -1,12 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, CheckCircle, DollarSign, TrendingUp, PieChart, XCircle, Clock, AlertCircle } from 'lucide-react';
+import { FileText, CheckCircle, DollarSign, TrendingUp, PieChart, XCircle, Clock, AlertCircle, Calendar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { fetchMandates, fetchPayments } from '../api';
 
 export function Dashboard() {
-  const { user, authToken } = useApp(); // currently theme not used visually but keeps hook in place
+  const { user, authToken } = useApp();
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [startDate, setStartDate] = useState(() => {
+    // Set to today's date by default
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  });
+  const [endDate, setEndDate] = useState(() => {
+    // Set to today's date by default
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -27,6 +37,21 @@ export function Dashboard() {
     };
   }, [authToken]);
 
+  // Helper function to check if date falls within range
+  const isDateInRange = (dateStr) => {
+    if (!dateStr) return false;
+    const date = new Date(dateStr);
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    
+    // Reset time to midnight for comparison
+    date.setHours(0, 0, 0, 0);
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    
+    return date >= start && date <= end;
+  };
+
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
@@ -34,43 +59,46 @@ export function Dashboard() {
   const visibleMandates = useMemo(() => {
     if (!mandates) return [];
     
-    // If user has all branches access, show all
-    if (userHasAllBranches) return mandates;
+    let filtered = mandates;
     
-    // If user has specific branch IDs (Zonal), they see mandates from any branch for now
-    // (would need branch IDs in mandate response for proper filtering)
-    if (userBranchIds.length > 0) return mandates;
-    
-    // User sees only their own branch
-    if (userBranchName) {
-      return mandates.filter((m) => {
+    // Apply branch filtering
+    if (!userHasAllBranches && userBranchIds.length === 0 && userBranchName) {
+      filtered = filtered.filter((m) => {
         const branch = m.branchName || m.branch_name || m.branch;
         return branch === userBranchName;
       });
     }
     
-    return [];
-  }, [mandates, userBranchName, userHasAllBranches, userBranchIds]);
+    // Apply date range filtering
+    filtered = filtered.filter((m) => {
+      const date = m.date || m.created_at || m.createdAt;
+      return isDateInRange(date);
+    });
+    
+    return filtered;
+  }, [mandates, userBranchName, userHasAllBranches, userBranchIds, startDate, endDate]);
 
   const visiblePayments = useMemo(() => {
     if (!payments) return [];
     
-    // If user has all branches access, show all
-    if (userHasAllBranches) return payments;
+    let filtered = payments;
     
-    // If user has specific branch IDs (Zonal), they see payments from any branch for now
-    if (userBranchIds.length > 0) return payments;
-    
-    // User sees only their own branch
-    if (userBranchName) {
-      return payments.filter((p) => {
+    // Apply branch filtering
+    if (!userHasAllBranches && userBranchIds.length === 0 && userBranchName) {
+      filtered = filtered.filter((p) => {
         const branch = p.branchName || p.branch_name || p.branch;
         return branch === userBranchName;
       });
     }
     
-    return [];
-  }, [payments, userBranchName, userHasAllBranches, userBranchIds]);
+    // Apply date range filtering
+    filtered = filtered.filter((p) => {
+      const date = p.date || p.created_at || p.createdAt;
+      return isDateInRange(date);
+    });
+    
+    return filtered;
+  }, [payments, userBranchName, userHasAllBranches, userBranchIds, startDate, endDate]);
 
   const mandateStats = useMemo(
     () => ({
@@ -105,6 +133,54 @@ export function Dashboard() {
       <div>
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Dashboard</h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">Overview of mandates and collections</p>
+      </div>
+
+      {/* Date Range Selector */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Date Range:</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+            />
+            <span className="text-gray-500">to</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date().toISOString().split('T')[0];
+              setStartDate(today);
+              setEndDate(today);
+            }}
+            className="px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date();
+              const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+              setStartDate(startOfMonth.toISOString().split('T')[0]);
+              setEndDate(today.toISOString().split('T')[0]);
+            }}
+            className="px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition"
+          >
+            This Month
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
