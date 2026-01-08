@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare, Shield } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import logo from '../assets/masco_logo.png';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
   const { user, hasPermission } = useApp();
@@ -15,8 +16,8 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
     <>
       {/* Desktop sidebar */}
       <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
-        <div className="flex items-center gap-2 mb-8">
-          <Building2 className="w-8 h-8 text-indigo-600" />
+        <div className="flex items-center gap-3 mb-8">
+          <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
           <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
         </div>
         <nav className="space-y-1 flex-1" aria-label="Main navigation">
@@ -191,8 +192,8 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           />
           <div className="relative z-50 w-64 max-w-full h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-8">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-8 h-8 text-indigo-600" />
+              <div className="flex items-center gap-3">
+                <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
                 <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
               </div>
               <button

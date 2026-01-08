@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Building2, AlertTriangle, Lock, Mail } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { apiLogin } from '../api';
+import logo from '../assets/masco_logo.png';
 
 export function Login({ onLogin }) {
   const [email, setEmail] = useState('');
@@ -54,8 +55,8 @@ export function Login({ onLogin }) {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Building2 className="w-8 h-8 text-white" />
+          <div className="flex items-center justify-center mx-auto mb-4">
+            <img src={logo} alt="Masco Finance Logo" className="h-20 w-auto" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">CRDB Direct Debit</h1>
           <p className="text-gray-600">Sign in to your account</p>
