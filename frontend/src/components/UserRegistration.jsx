@@ -387,27 +387,32 @@ export function UserRegistration() {
             )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {roles.map((role) => (
-              <label
-                key={role.id}
-                className="inline-flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                <input
-                  type="radio"
-                  name="selected_role"
-                  value={role.id}
-                  checked={selectedRole === role.id}
-                  onChange={() => setSelectedRole(role.id)}
-                  className="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <div className="flex flex-col">
-                  <span className="font-medium flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-indigo-500" /> {role.name}
-                  </span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">{role.description}</span>
-                </div>
-              </label>
-            ))}
+            {roles.map((role) => {
+              const roleId = `role_${role.id}`;
+              return (
+                <label
+                  key={role.id}
+                  htmlFor={roleId}
+                  className="inline-flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer border border-gray-200 dark:border-gray-700 rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  <input
+                    id={roleId}
+                    type="radio"
+                    name="selected_role"
+                    value={role.id}
+                    checked={selectedRole === role.id}
+                    onChange={() => setSelectedRole(role.id)}
+                    className="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div className="flex flex-col">
+                    <span className="font-medium flex items-center gap-1">
+                      <Shield className="w-3 h-3 text-indigo-500" /> {role.name}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{role.description}</span>
+                  </div>
+                </label>
+              );
+            })}
             {!loadingOptions && roles.length === 0 && (
               <div className="text-sm text-gray-600 dark:text-gray-300">No roles available.</div>
             )}
@@ -466,21 +471,27 @@ export function UserRegistration() {
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
-              {getAvailableBranches().map((b) => (
-                <label
-                  key={b.id}
-                  className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedBranches.includes(b.id)}
-                    onChange={() => handleBranchToggle(b.id)}
-                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  <Building2 className="w-3 h-3 text-gray-400" />
-                  <span>{b.branch_name}</span>
-                </label>
-              ))}
+              {getAvailableBranches().map((b) => {
+                const cbId = `branch_multi_${b.id}`;
+                return (
+                  <label
+                    key={b.id}
+                    htmlFor={cbId}
+                    className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded"
+                  >
+                    <input
+                      id={cbId}
+                      name="branch_ids"
+                      type="checkbox"
+                      checked={selectedBranches.includes(b.id)}
+                      onChange={() => handleBranchToggle(b.id)}
+                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <Building2 className="w-3 h-3 text-gray-400" />
+                    <span>{b.branch_name}</span>
+                  </label>
+                );
+              })}
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Selected: {selectedBranches.length} of {getAvailableBranches().length} branch(es)

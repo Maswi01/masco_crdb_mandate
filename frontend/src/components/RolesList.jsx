@@ -155,7 +155,7 @@ export default function RolesList() {
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-sm"
         >
           <Plus className="w-4 h-4" />
           Create Role
@@ -163,16 +163,28 @@ export default function RolesList() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-          <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-          <span className="text-red-800 dark:text-red-300">{error}</span>
+        <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <AlertCircle className="w-4 h-4" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Roles List */}
-        <div className="lg:col-span-1 bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">System Roles</h2>
+      <div className="grid lg:grid-cols-3 gap-6">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Roles</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Select a role to view and edit permissions</p>
+            </div>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+            >
+              <Plus className="w-4 h-4" />
+              New
+            </button>
+          </div>
+
           <div className="space-y-2">
             {roles.map(role => (
               <button
@@ -240,26 +252,31 @@ export default function RolesList() {
                       <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                         <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
                         <div className="space-y-2">
-                          {perms.map(perm => (
-                            <label key={perm.id} className="flex items-start gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={selectedPermissions.includes(perm.id)}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setSelectedPermissions([...selectedPermissions, perm.id]);
-                                  } else {
-                                    setSelectedPermissions(selectedPermissions.filter(id => id !== perm.id));
-                                  }
-                                }}
-                                className="mt-1"
-                              />
-                              <div>
-                                <div className="text-sm font-medium text-gray-900 dark:text-white">{perm.name}</div>
-                                <div className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</div>
-                              </div>
-                            </label>
-                          ))}
+                          {perms.map(perm => {
+                            const checkboxId = `perm-${resource}-${perm.id}`;
+                            return (
+                              <label key={perm.id} htmlFor={checkboxId} className="flex items-start gap-2 cursor-pointer">
+                                <input
+                                  id={checkboxId}
+                                  name="permission_ids"
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes(perm.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedPermissions([...selectedPermissions, perm.id]);
+                                    } else {
+                                      setSelectedPermissions(selectedPermissions.filter(id => id !== perm.id));
+                                    }
+                                  }}
+                                  className="mt-1"
+                                />
+                                <div>
+                                  <div className="text-sm font-medium text-gray-900 dark:text-white">{perm.name}</div>
+                                  <div className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</div>
+                                </div>
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
                     ))}
@@ -320,8 +337,10 @@ export default function RolesList() {
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">Create New Role</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role Name</label>
+                <label htmlFor="role_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role Name</label>
                 <input
+                  id="role_name"
+                  name="role_name"
                   type="text"
                   value={newRole.name}
                   onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
@@ -330,8 +349,10 @@ export default function RolesList() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+                <label htmlFor="role_description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
                 <textarea
+                  id="role_description"
+                  name="role_description"
                   value={newRole.description}
                   onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"

@@ -103,8 +103,10 @@ export default function CallbackAuditLog() {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             {/* Type Filter */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+              <label htmlFor="callback_type" className="block text-sm font-medium text-gray-700 mb-1">Type</label>
               <select
+                id="callback_type"
+                name="callback_type"
                 value={type}
                 onChange={(e) => {
                   setType(e.target.value);
@@ -120,8 +122,10 @@ export default function CallbackAuditLog() {
 
             {/* Status Filter */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+              <label htmlFor="callback_status" className="block text-sm font-medium text-gray-700 mb-1">Status</label>
               <select
+                id="callback_status"
+                name="callback_status"
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);
@@ -141,8 +145,10 @@ export default function CallbackAuditLog() {
 
             {/* Start Date */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">From</label>
+              <label htmlFor="callback_start" className="block text-sm font-medium text-gray-700 mb-1">From</label>
               <input
+                id="callback_start"
+                name="callback_start"
                 type="date"
                 value={startDate}
                 onChange={(e) => {
@@ -155,8 +161,10 @@ export default function CallbackAuditLog() {
 
             {/* End Date */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">To</label>
+              <label htmlFor="callback_end" className="block text-sm font-medium text-gray-700 mb-1">To</label>
               <input
+                id="callback_end"
+                name="callback_end"
                 type="date"
                 value={endDate}
                 onChange={(e) => {

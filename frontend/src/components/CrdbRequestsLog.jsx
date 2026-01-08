@@ -81,8 +81,10 @@ export default function CrdbRequestsLog() {
           <div className="flex items-center gap-4">
             {/* Status Filter */}
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">HTTP Status</label>
+              <label htmlFor="crdb_http_status" className="block text-sm font-medium text-gray-700 mb-1">HTTP Status</label>
               <select
+                id="crdb_http_status"
+                name="crdb_http_status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -97,8 +99,10 @@ export default function CrdbRequestsLog() {
 
             {/* Auto-refresh Toggle */}
             <div className="flex items-center gap-2 mt-6">
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label htmlFor="crdb_auto_refresh" className="flex items-center gap-2 cursor-pointer">
                 <input
+                  id="crdb_auto_refresh"
+                  name="crdb_auto_refresh"
                   type="checkbox"
                   checked={autoRefresh}
                   onChange={(e) => setAutoRefresh(e.target.checked)}
