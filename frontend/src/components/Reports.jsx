@@ -60,10 +60,10 @@ export function Reports() {
       const idToName = new Map();
       (branches || []).forEach((b) => {
         const name = b.branch_name || b.branchName || b.branch;
-        if (name) idToName.set(b.id, name.toString());
+        if (name) idToName.set(String(b.id), name.toString());
       });
       const names = userBranchIds
-        .map((id) => idToName.get(id))
+        .map((id) => idToName.get(String(id)))
         .filter(Boolean);
       return new Set(names);
     }
