@@ -55,21 +55,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	const qUser = `
 		SELECT u.id, u.first_name, u.last_name, u.email, u.password_hash,
-		       COALESCE(b.id, 0) AS branch_id,
-		       COALESCE(b.branch_name, '') AS branch_name
+		       COALESCE(u.branch_id, '') AS branch_ids_str
 		FROM users u
-		LEFT JOIN branches b ON u.branch_id = b.id
 		WHERE u.email = ? AND u.status = 'Active' AND u.deleted_at IS NULL
 		LIMIT 1;
 	`
 	var (
-		userID                     int
+		userID           int
 		firstName, lastName, email string
 		passwordHash               string
-		branchID                   int
-		branchName                 string
+		branchIDsStr               string
 	)
-	err := h.DB.QueryRow(qUser, req.Email).Scan(&userID, &firstName, &lastName, &email, &passwordHash, &branchID, &branchName)
+	err := h.DB.QueryRow(qUser, req.Email).Scan(&userID, &firstName, &lastName, &email, &passwordHash, &branchIDsStr)
 	if err == sql.ErrNoRows {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
@@ -82,6 +79,38 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
+	}
+
+	// Parse branch_ids from comma-separated string in users.branch_id
+	var branchIDs []int
+	var branchName string
+	if branchIDsStr != "" {
+		idStrs := strings.Split(branchIDsStr, ",")
+		for _, idStr := range idStrs {
+			idStr = strings.TrimSpace(idStr)
+			var bid int
+			if _, err := fmt.Sscanf(idStr, "%d", &bid); err == nil && bid > 0 {
+				branchIDs = append(branchIDs, bid)
+			}
+		}
+
+		// Get branch name for the first branch (for display)
+		if len(branchIDs) > 0 {
+			err := h.DB.QueryRow(`
+				SELECT COALESCE(b.branch_name, '') 
+				FROM branches b 
+				WHERE b.id = ?
+			`, branchIDs[0]).Scan(&branchName)
+			if err != nil {
+				branchName = ""
+			}
+		}
+	}
+
+	// Get primary branch ID (first one) for backward compatibility
+	primaryBranchID := 0
+	if len(branchIDs) > 0 {
+		primaryBranchID = branchIDs[0]
 	}
 
 	// Get user roles
@@ -129,10 +158,9 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	log.Printf("login perms for user %d: %v", userID, perms)
 
 	// Role-based branch access rules:
-	// - System admin, Director: all branches
-	// - Zonal: multiple branches as assigned (if none assigned, treat as all)
-	// - Staff, Branch Manager: single branch only
-	branchIDs := []int{}
+	// - System admin, Director: all branches (empty branchIDs array)
+	// - Zonal: multiple branches from users.branch_id (comma-separated)
+	// - Staff, Branch Manager: single branch from users.branch_id
 	hasAllBranches := false
 
 	// Collect role names in lower-case
@@ -154,29 +182,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	if hasRole("system admin") || hasRole("director") {
 		hasAllBranches = true
-		branchIDs = []int{}
-	} else if hasRole("zonal") {
-		// Read assigned branches from user_branch_access
-		rows, err := h.DB.Query(`SELECT branch_id FROM user_branch_access WHERE user_id = ? AND branch_id IS NOT NULL`, userID)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var bid int
-				if rows.Scan(&bid) == nil {
-					branchIDs = append(branchIDs, bid)
-				}
-			}
-		}
-		// If none assigned, grant all
+		branchIDs = []int{} // Empty = all branches
+	} else {
+		// For Zonal, Staff, Branch Manager: use branch_ids already parsed from users.branch_id
+		// If no branches assigned, treat as all (shouldn't happen, but defensive)
 		if len(branchIDs) == 0 {
 			hasAllBranches = true
-		}
-	} else {
-		// Staff / Branch Manager: own branch only
-		if branchID > 0 {
-			branchIDs = []int{branchID}
-		} else {
-			branchIDs = []int{}
 		}
 	}
 
@@ -198,7 +209,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Email:          email,
 		FirstName:      firstName,
 		LastName:       lastName,
-		BranchID:       branchID,
+		BranchID:       primaryBranchID,
 		BranchName:     branchName,
 		Permissions:    perms,
 		Roles:          roles,

@@ -28,14 +28,18 @@ export function RegisterCustomer() {
         // Role-based branch visibility
         const hasAll = user?.has_all_branches === true;
         const allowed = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
-        const filtered = hasAll
-          ? all
-          : all.filter((b) => {
-              if (allowed.length > 0) return allowed.includes(b.id);
-              // Fallback to user's own branch
-              const ownId = user?.branch_id || user?.BranchID;
-              return ownId ? b.id === ownId : false;
-            });
+        let filtered = all;
+        
+        if (hasAll) {
+          // HQ users see all branches
+          filtered = all;
+        } else if (allowed.length > 0) {
+          // Zonal sees only assigned branches
+          filtered = all.filter((b) => allowed.includes(b.id));
+        } else if (user?.branchId) {
+          // Staff/Branch Manager sees only their single branch
+          filtered = all.filter((b) => b.id === user.branchId);
+        }
         setBranches(filtered);
       } catch (err) {
         // eslint-disable-next-line no-console

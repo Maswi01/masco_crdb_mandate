@@ -3,9 +3,11 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -307,54 +309,36 @@ func (h *RolesHandler) UpdateUserBranchAccess(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Check if user belongs to HQ branch (branch_code = 'HQ')
-	var userBranchCode string
-	err := h.DB.QueryRow(`
-		SELECT COALESCE(b.branch_code, '') 
-		FROM users u 
-		LEFT JOIN branches b ON u.branch_id = b.id 
-		WHERE u.id = ?
-	`, userID).Scan(&userBranchCode)
-	if err != nil {
-		http.Error(w, "failed to fetch user branch", http.StatusInternalServerError)
-		return
+	// Build comma-separated branch_ids string for users.branch_id column
+	var branchIDsStr string
+	if req.HasAllBranches {
+		// HQ users don't store branch IDs (empty string)
+		branchIDsStr = ""
+	} else if len(req.BranchIDs) > 0 {
+		// Zonal/Staff: store as comma-separated string
+		idStrs := make([]string, len(req.BranchIDs))
+		for i, bid := range req.BranchIDs {
+			idStrs[i] = fmt.Sprintf("%d", bid)
+		}
+		branchIDsStr = strings.Join(idStrs, ",")
+	} else {
+		// Empty assignment
+		branchIDsStr = ""
 	}
 
-	// Clear existing branch access entries
-	_, _ = h.DB.Exec("DELETE FROM user_branch_access WHERE user_id = ?", userID)
-
-	// If has_all_branches is true OR user is HQ, don't insert specific branches
-	// (empty table = all branches for HQ/System Admin/Director)
-	if req.HasAllBranches || userBranchCode == "HQ" {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"message":          "User has access to all branches",
-			"has_all_branches": true,
-		})
+	// Update users table with comma-separated branch_ids
+	const updateQ = `UPDATE users SET branch_id = ? WHERE id = ?`
+	if _, err := h.DB.Exec(updateQ, branchIDsStr, userID); err != nil {
+		log.Printf("Failed to update branch_id for user %d: %v", userID, err)
+		http.Error(w, "failed to update branch access", http.StatusInternalServerError)
 		return
-	}
-
-	// Insert specific branch IDs for Zonal users
-	if len(req.BranchIDs) > 0 {
-		stmt, err := h.DB.Prepare("INSERT INTO user_branch_access (user_id, branch_id) VALUES (?, ?)")
-		if err != nil {
-			http.Error(w, "failed to prepare insert", http.StatusInternalServerError)
-			return
-		}
-		defer stmt.Close()
-
-		for _, branchID := range req.BranchIDs {
-			if _, err := stmt.Exec(userID, branchID); err != nil {
-				log.Printf("Failed to insert branch access for user %d, branch %d: %v", userID, branchID, err)
-				// Continue with other branches
-			}
-		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"message":          "Branch access updated successfully",
 		"branch_ids":       req.BranchIDs,
-		"has_all_branches": false,
+		"has_all_branches": req.HasAllBranches,
+		"stored_value":     branchIDsStr,
 	})
 }
