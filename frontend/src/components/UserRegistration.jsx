@@ -377,9 +377,9 @@ export function UserRegistration() {
           </div>
         </div>
 
-        <div>
+        <fieldset>
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">Role (select one)</label>
+            <legend className="block text-sm font-medium text-gray-700 dark:text-gray-200">Role (select one)</legend>
             {loadingOptions && (
               <div className="inline-flex items-center gap-2 text-xs text-gray-500">
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading...
@@ -417,7 +417,7 @@ export function UserRegistration() {
               <div className="text-sm text-gray-600 dark:text-gray-300">No roles available.</div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         {selectedRoleObj && branchMode === 'all' && (
           <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
