@@ -211,41 +211,6 @@ export function Reports() {
     [filteredMandates]
   );
 
-  // Expected collection (up to this month) based on schedule only:
-  // sum of one installment for each active mandate in the current filters.
-  // This does NOT decrease when payments are made; it represents the target.
-  const expectedMonthlyCollection = useMemo(
-    () =>
-      filteredMandates
-        .filter((m) => m.status === 'Active')
-        .reduce(
-          (sum, m) => sum + Number(m.installmentAmount ?? m.installment_amount ?? 0),
-          0
-        ),
-    [filteredMandates]
-  );
-
-  // Collected this month: successful payments within the current calendar month
-  const collectedThisMonth = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const monthStart = new Date(year, month, 1);
-    const nextMonthStart = new Date(year, month + 1, 1);
-
-    return filteredPayments.reduce((sum, p) => {
-      if (p.status !== 'Successful') return sum;
-      const dStr = (p.payment_date || p.date || '').slice(0, 10);
-      if (!dStr) return sum;
-      const d = new Date(dStr);
-      if (Number.isNaN(d.getTime())) return sum;
-      if (d >= monthStart && d < nextMonthStart) {
-        return sum + Number(p.amount ?? 0);
-      }
-      return sum;
-    }, 0);
-  }, [filteredPayments]);
-
   // Per-mandate payment summary for Office Reports (total, paid, remaining)
   const mandatePaymentSummary = useMemo(() => {
     const paidByMandate = {};
@@ -339,32 +304,6 @@ export function Reports() {
           >
             Print
           </button>
-        </div>
-      </div>
-
-      {/* High-level expected vs collected summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-            Expected Collection (Up To This Month)
-          </p>
-          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
-            TZS {expectedMonthlyCollection.toLocaleString()}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Collected This Month</p>
-          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
-            TZS {collectedThisMonth.toLocaleString()}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-            Expected vs Collected (This Month)
-          </p>
-          <p className="mt-2 text-xl font-bold text-gray-800 dark:text-gray-100">
-            TZS {(expectedMonthlyCollection - collectedThisMonth).toLocaleString()}
-          </p>
         </div>
       </div>
 
