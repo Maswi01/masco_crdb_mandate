@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -319,15 +320,41 @@ func (h *RolesHandler) UpdateUserBranchAccess(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// If user is in HQ, they automatically have all branches - no need to store anything
-	// If user is NOT in HQ, they only access their own branch - also no need to store
-	// This table is now obsolete with the HQ logic, but we'll clean it for this user
+	// Clear existing branch access entries
 	_, _ = h.DB.Exec("DELETE FROM user_branch_access WHERE user_id = ?", userID)
+
+	// If has_all_branches is true OR user is HQ, don't insert specific branches
+	// (empty table = all branches for HQ/System Admin/Director)
+	if req.HasAllBranches || userBranchCode == "HQ" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"message":          "User has access to all branches",
+			"has_all_branches": true,
+		})
+		return
+	}
+
+	// Insert specific branch IDs for Zonal users
+	if len(req.BranchIDs) > 0 {
+		stmt, err := h.DB.Prepare("INSERT INTO user_branch_access (user_id, branch_id) VALUES (?, ?)")
+		if err != nil {
+			http.Error(w, "failed to prepare insert", http.StatusInternalServerError)
+			return
+		}
+		defer stmt.Close()
+
+		for _, branchID := range req.BranchIDs {
+			if _, err := stmt.Exec(userID, branchID); err != nil {
+				log.Printf("Failed to insert branch access for user %d, branch %d: %v", userID, branchID, err)
+				// Continue with other branches
+			}
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"message":          "Branch access is now determined by user's branch assignment",
-		"is_hq":            userBranchCode == "HQ",
-		"has_all_branches": userBranchCode == "HQ",
+		"message":          "Branch access updated successfully",
+		"branch_ids":       req.BranchIDs,
+		"has_all_branches": false,
 	})
 }
