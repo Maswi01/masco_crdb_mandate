@@ -139,8 +139,7 @@ export function Dashboard() {
       });
     return Object.entries(branches)
       .map(([branch, amount]) => ({ branch, amount }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5); // Top 5 branches
+      .sort((a, b) => b.amount - a.amount);
   }, [visiblePayments]);
 
   const mandatesByBranch = useMemo(() => {
@@ -151,8 +150,7 @@ export function Dashboard() {
     });
     return Object.entries(branches)
       .map(([branch, count]) => ({ branch, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5); // Top 5 branches
+      .sort((a, b) => b.count - a.count);
   }, [visibleMandates]);
 
   return (
@@ -259,7 +257,7 @@ export function Dashboard() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-blue-600" />
-            Collections by Branch (Top 5)
+            Collections by Branch
           </h2>
           <div className="space-y-3">
             {collectionsByBranch.length > 0 ? (
@@ -285,7 +283,7 @@ export function Dashboard() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
             <FileText className="w-5 h-5 text-indigo-600" />
-            Mandates by Branch (Top 5)
+            Mandates by Branch
           </h2>
           <div className="space-y-3">
             {mandatesByBranch.length > 0 ? (
