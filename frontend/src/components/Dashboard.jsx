@@ -128,6 +128,33 @@ export function Dashboard() {
     [visiblePayments]
   );
 
+  // Calculate collections and mandates grouped by branch
+  const collectionsByBranch = useMemo(() => {
+    const branches = {};
+    visiblePayments
+      .filter((p) => p.status === 'Successful')
+      .forEach((p) => {
+        const branch = p.branchName || p.branch_name || p.branch || 'Unknown';
+        branches[branch] = (branches[branch] || 0) + Number(p.amount || 0);
+      });
+    return Object.entries(branches)
+      .map(([branch, amount]) => ({ branch, amount }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5); // Top 5 branches
+  }, [visiblePayments]);
+
+  const mandatesByBranch = useMemo(() => {
+    const branches = {};
+    visibleMandates.forEach((m) => {
+      const branch = m.branchName || m.branch_name || m.branch || 'Unknown';
+      branches[branch] = (branches[branch] || 0) + 1;
+    });
+    return Object.entries(branches)
+      .map(([branch, count]) => ({ branch, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5); // Top 5 branches
+  }, [visibleMandates]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -173,8 +200,11 @@ export function Dashboard() {
             onClick={() => {
               const today = new Date();
               const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-              setStartDate(startOfMonth.toISOString().split('T')[0]);
-              setEndDate(today.toISOString().split('T')[0]);
+              // Format dates without timezone conversion
+              const start = startOfMonth.toLocaleDateString('en-CA');
+              const end = today.toLocaleDateString('en-CA');
+              setStartDate(start);
+              setEndDate(end);
             }}
             className="px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition"
           >
@@ -220,6 +250,59 @@ export function Dashboard() {
               </p>
             </div>
             <TrendingUp className="w-10 h-10 text-green-600" />
+          </div>
+        </div>
+      </div>
+
+      {/* Branch Summary Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-blue-600" />
+            Collections by Branch (Top 5)
+          </h2>
+          <div className="space-y-3">
+            {collectionsByBranch.length > 0 ? (
+              collectionsByBranch.map((item, idx) => (
+                <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center text-white text-xs font-bold">
+                      {idx + 1}
+                    </div>
+                    <span className="text-gray-800 dark:text-gray-200 font-medium truncate">{item.branch}</span>
+                  </div>
+                  <span className="text-gray-800 dark:text-gray-100 font-semibold whitespace-nowrap ml-2">
+                    TZS {item.amount.toLocaleString()}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-600 dark:text-gray-300 text-sm text-center py-4">No collections data</p>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            Mandates by Branch (Top 5)
+          </h2>
+          <div className="space-y-3">
+            {mandatesByBranch.length > 0 ? (
+              mandatesByBranch.map((item, idx) => (
+                <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white text-xs font-bold">
+                      {idx + 1}
+                    </div>
+                    <span className="text-gray-800 dark:text-gray-200 font-medium truncate">{item.branch}</span>
+                  </div>
+                  <span className="text-gray-800 dark:text-gray-100 font-semibold">{item.count}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-600 dark:text-gray-300 text-sm text-center py-4">No mandate data</p>
+            )}
           </div>
         </div>
       </div>
