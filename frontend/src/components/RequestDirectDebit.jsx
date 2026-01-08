@@ -51,8 +51,19 @@ export function RequestDirectDebit() {
     // User has access to all branches
     if (userHasAllBranches) return customers;
     
-    // User has specific branch IDs (Zonal)
-    if (userBranchIds.length > 0) return customers;
+    // User has specific branch IDs (Zonal) - need to filter by branch
+    if (userBranchIds.length > 0) {
+      return customers.filter((customer) => {
+        const custBranchId = customer.branch_id || customer.branchId;
+        // Filter by branch ID if available
+        if (custBranchId) {
+          return userBranchIds.includes(custBranchId);
+        }
+        // Fallback to branch name matching
+        const custBranchName = customer.branchName || customer.branch_name || customer.branch;
+        return custBranchName === userBranchName;
+      });
+    }
     
     // User sees only their own branch
     if (userBranchName) {
