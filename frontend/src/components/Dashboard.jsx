@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, CheckCircle, DollarSign, TrendingUp, PieChart, XCircle, Clock, AlertCircle, Calendar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { fetchMandates, fetchPayments } from '../api';
+import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 
 export function Dashboard() {
   const { user, authToken } = useApp();
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [startDate, setStartDate] = useState(() => {
     // Set to today's date by default
     const today = new Date();
@@ -22,10 +23,15 @@ export function Dashboard() {
     let mounted = true;
     const load = async () => {
       try {
-        const [m, p] = await Promise.all([fetchMandates(authToken), fetchPayments(authToken)]);
+        const [m, p, b] = await Promise.all([
+          fetchMandates(authToken), 
+          fetchPayments(authToken),
+          fetchBranches(authToken)
+        ]);
         if (!mounted) return;
         setMandates(m || []);
         setPayments(p || []);
+        setBranches(b || []);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('Failed to load dashboard data', err);
@@ -128,30 +134,75 @@ export function Dashboard() {
     [visiblePayments]
   );
 
-  // Calculate collections and mandates grouped by branch
+  // Filter branches based on user access
+  const accessibleBranches = useMemo(() => {
+    if (!branches || branches.length === 0) return [];
+    
+    const userHasAllBranches = user?.has_all_branches === true;
+    const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
+    const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+    
+    if (userHasAllBranches) {
+      return branches;
+    }
+    
+    if (userBranchIds.length > 0) {
+      return branches.filter(b => userBranchIds.includes(b.id));
+    }
+    
+    if (userBranchName) {
+      return branches.filter(b => (b.branch_name || b.branchName) === userBranchName);
+    }
+    
+    return branches;
+  }, [branches, user]);
+
+  // Calculate collections and mandates grouped by branch - include all accessible branches
   const collectionsByBranch = useMemo(() => {
-    const branches = {};
+    const branchMap = {};
+    
+    // Initialize all accessible branches with 0
+    accessibleBranches.forEach(b => {
+      const branchName = b.branch_name || b.branchName || 'Unknown';
+      branchMap[branchName] = 0;
+    });
+    
+    // Add actual collection amounts
     visiblePayments
       .filter((p) => p.status === 'Successful')
       .forEach((p) => {
         const branch = p.branchName || p.branch_name || p.branch || 'Unknown';
-        branches[branch] = (branches[branch] || 0) + Number(p.amount || 0);
+        if (branchMap.hasOwnProperty(branch)) {
+          branchMap[branch] += Number(p.amount || 0);
+        }
       });
-    return Object.entries(branches)
+    
+    return Object.entries(branchMap)
       .map(([branch, amount]) => ({ branch, amount }))
       .sort((a, b) => b.amount - a.amount);
-  }, [visiblePayments]);
+  }, [visiblePayments, accessibleBranches]);
 
   const mandatesByBranch = useMemo(() => {
-    const branches = {};
+    const branchMap = {};
+    
+    // Initialize all accessible branches with 0
+    accessibleBranches.forEach(b => {
+      const branchName = b.branch_name || b.branchName || 'Unknown';
+      branchMap[branchName] = 0;
+    });
+    
+    // Add actual mandate counts
     visibleMandates.forEach((m) => {
       const branch = m.branchName || m.branch_name || m.branch || 'Unknown';
-      branches[branch] = (branches[branch] || 0) + 1;
+      if (branchMap.hasOwnProperty(branch)) {
+        branchMap[branch] += 1;
+      }
     });
-    return Object.entries(branches)
+    
+    return Object.entries(branchMap)
       .map(([branch, count]) => ({ branch, count }))
       .sort((a, b) => b.count - a.count);
-  }, [visibleMandates]);
+  }, [visibleMandates, accessibleBranches]);
 
   return (
     <div className="space-y-6">
