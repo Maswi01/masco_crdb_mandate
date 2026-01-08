@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { fetchMandates, fetchPayments } from '../api';
+import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function Reports() {
@@ -14,6 +14,7 @@ export function Reports() {
 
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [branches, setBranches] = useState([]);
   const loadReportsData = async () => {
     try {
       const [m, p] = await Promise.all([fetchMandates(authToken), fetchPayments(authToken)]);
@@ -29,11 +30,48 @@ export function Reports() {
     loadReportsData();
   }, []);
 
+  // Load branches for mapping branch_ids -> branch names (Zonal restriction)
+  useEffect(() => {
+    let mounted = true;
+    const loadBranches = async () => {
+      try {
+        const data = await fetchBranches(authToken);
+        if (!mounted) return;
+        setBranches(data || []);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load branches', err);
+      }
+    };
+    loadBranches();
+    return () => {
+      mounted = false;
+    };
+  }, [authToken]);
+
   const userBranchName = (user?.branchName || user?.branch_name || '').toString();
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
-  // All branches appearing in mandates or payments, for filtering
+  // Resolve allowed branch names based on user's access
+  const allowedBranchNames = useMemo(() => {
+    if (userHasAllBranches) return null; // null = unrestricted
+    if (userBranchIds.length > 0) {
+      const idToName = new Map();
+      (branches || []).forEach((b) => {
+        const name = b.branch_name || b.branchName || b.branch;
+        if (name) idToName.set(b.id, name.toString());
+      });
+      const names = userBranchIds
+        .map((id) => idToName.get(id))
+        .filter(Boolean);
+      return new Set(names);
+    }
+    if (userBranchName) return new Set([userBranchName.toString()]);
+    return new Set();
+  }, [branches, userHasAllBranches, userBranchIds, userBranchName]);
+
+  // All branches appearing in mandates or payments, narrowed by allowed list
   const branchOptions = useMemo(() => {
     const names = new Set();
     mandates.forEach((m) => {
@@ -44,23 +82,15 @@ export function Reports() {
       const b = p.branchName || p.branch_name || p.branch;
       if (b) names.add(b);
     });
-    const all = Array.from(names).sort();
-    
-    // If user has all branches, return all options
-    if (userHasAllBranches) return all;
-    
-    // If user has specific branch IDs, filter options by those
-    if (userBranchIds.length > 0) {
-      return all; // branch options stay the same, filtering happens at data level
+    let all = Array.from(names).sort();
+
+    // If restricted, keep only allowed branch names
+    if (allowedBranchNames instanceof Set) {
+      all = all.filter((b) => allowedBranchNames.has(b));
     }
-    
-    // Fallback: filter by branch name
-    if (userBranchName) {
-      return all.filter((b) => b === userBranchName);
-    }
-    
+
     return all;
-  }, [mandates, payments, userHasAllBranches, userBranchIds, userBranchName]);
+  }, [mandates, payments, allowedBranchNames]);
 
   const isMandateFullyPaid = (mandate) => {
     const total = Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
@@ -96,17 +126,21 @@ export function Reports() {
       const mandateBranchName = (m.branchName || m.branch_name || m.branch || '').toString();
       let canSeeBranch = false;
       
+      const isAllowedByUser =
+        allowedBranchNames === null ||
+        (allowedBranchNames instanceof Set && allowedBranchNames.has(mandateBranchName));
+
       if (userHasAllBranches) {
-        // User sees all branches, check branch filter if set
+        // User sees all branches; then apply UI branch filter
         canSeeBranch = branchFilter === 'all' || mandateBranchName === branchFilter;
       } else if (userBranchIds.length > 0) {
-        // User sees specific branches (Zonal case)
-        // Need to match branch name to one of the accessible branches
-        // For now, we check if this branch is in the branchOptions (filtered for user)
-        canSeeBranch = mandateBranchName === branchFilter || branchFilter === 'all';
+        // Zonal: allow only assigned branches and then apply UI filter
+        canSeeBranch = isAllowedByUser && (branchFilter === 'all' || mandateBranchName === branchFilter);
       } else if (userBranchName) {
         // User sees only their own branch
-        canSeeBranch = mandateBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
+        canSeeBranch =
+          mandateBranchName === userBranchName &&
+          (branchFilter === 'all' || branchFilter === userBranchName);
       } else {
         // No branch access
         canSeeBranch = false;
@@ -120,7 +154,7 @@ export function Reports() {
       const branch = (m.branchName || m.branch_name || m.branch || '').toLowerCase();
       return name.includes(term) || check.includes(term) || branch.includes(term);
     });
-  }, [mandates, mandateFilter, fromDate, toDate, payments, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName]);
+  }, [mandates, mandateFilter, fromDate, toDate, payments, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName, allowedBranchNames]);
 
   const filteredPayments = useMemo(() => {
     const base =
@@ -135,15 +169,21 @@ export function Reports() {
       const paymentBranchName = (p.branchName || p.branch_name || p.branch || '').toString();
       let canSeeBranch = false;
       
+      const isAllowedByUser =
+        allowedBranchNames === null ||
+        (allowedBranchNames instanceof Set && allowedBranchNames.has(paymentBranchName));
+
       if (userHasAllBranches) {
-        // User sees all branches, check branch filter if set
+        // User sees all branches; then apply UI branch filter
         canSeeBranch = branchFilter === 'all' || paymentBranchName === branchFilter;
       } else if (userBranchIds.length > 0) {
-        // User sees specific branches (Zonal case)
-        canSeeBranch = paymentBranchName === branchFilter || branchFilter === 'all';
+        // Zonal: allow only assigned branches and then apply UI filter
+        canSeeBranch = isAllowedByUser && (branchFilter === 'all' || paymentBranchName === branchFilter);
       } else if (userBranchName) {
         // User sees only their own branch
-        canSeeBranch = paymentBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
+        canSeeBranch =
+          paymentBranchName === userBranchName &&
+          (branchFilter === 'all' || branchFilter === userBranchName);
       } else {
         // No branch access
         canSeeBranch = false;
@@ -157,7 +197,7 @@ export function Reports() {
       const branch = (p.branchName || p.branch_name || p.branch || '').toLowerCase();
       return name.includes(term) || check.includes(term) || branch.includes(term);
     });
-  }, [payments, paymentFilter, fromDate, toDate, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName]);
+  }, [payments, paymentFilter, fromDate, toDate, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName, allowedBranchNames]);
 
   const totalMandateInstallment = useMemo(
     () =>
@@ -375,7 +415,7 @@ export function Reports() {
           >
             Branch
           </label>
-          {canViewAllBranches ? (
+          {userHasAllBranches || userBranchIds.length > 0 ? (
             <select
               id="reports_branch_filter"
               name="reports_branch_filter"

@@ -91,7 +91,7 @@ export function LiquidateMandate() {
         const check = m.checkNumber?.toLowerCase() || '';
         return name.includes(term) || id.includes(term) || check.includes(term);
       });
-  }, [search, mandates, userBranchName, canViewAllBranches]);
+  }, [search, mandates, userBranchName, userHasAllBranches, userBranchIds]);
 
   const selectedMandate = filteredMandates.find((m) => m.id === selectedId) || null;
 
