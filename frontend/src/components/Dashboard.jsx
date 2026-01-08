@@ -259,7 +259,7 @@ export function Dashboard() {
             <FileText className="w-5 h-5 text-indigo-600" />
             Mandates by Branch
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
             {mandatesByBranch.length > 0 ? (
               mandatesByBranch.map((item, idx) => (
                 <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
@@ -283,7 +283,7 @@ export function Dashboard() {
             <DollarSign className="w-5 h-5 text-blue-600" />
             Collections by Branch
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
             {collectionsByBranch.length > 0 ? (
               collectionsByBranch.map((item, idx) => (
                 <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
