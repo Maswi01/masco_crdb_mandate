@@ -38,8 +38,10 @@ export function Login({ onLogin }) {
           data.last_name || data.lastName || ''
         }`.trim() || data.email,
         permissions: data.permissions || [],
-			branchId: data.branch_id ?? data.branchId ?? null,
-			branchName: data.branch_name ?? data.branchName ?? '',
+        branchId: data.branch_id ?? data.branchId ?? null,
+        branchName: data.branch_name ?? data.branchName ?? '',
+        branch_ids: data.branch_ids || [],
+        has_all_branches: data.has_all_branches || false,
         token: data.token,
       });
     } catch (err) {
