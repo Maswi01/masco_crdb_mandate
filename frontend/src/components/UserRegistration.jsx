@@ -429,13 +429,13 @@ export function UserRegistration() {
 
         {selectedRoleObj && branchMode === 'single' && (
           <div>
-            <label htmlFor="branch_id" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+            <label htmlFor="user_branch_id" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
               Branch (single selection)
             </label>
             <div className="relative">
               <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
               <select
-                id="branch_id"
+                id="user_branch_id"
                 name="branch_id"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
@@ -458,19 +458,18 @@ export function UserRegistration() {
 
         {selectedRoleObj && branchMode === 'multi' && (
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+            <fieldset className="space-y-2">
+              <legend className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
                 Branches (select multiple for Zonal)
-              </label>
+              </legend>
               <button
                 type="button"
                 onClick={handleSelectAllBranches}
-                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline mb-2"
               >
                 {zonalSelectAll ? 'Deselect All' : 'Select All'}
               </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
               {getAvailableBranches().map((b) => {
                 const cbId = `branch_multi_${b.id}`;
                 return (
@@ -492,13 +491,14 @@ export function UserRegistration() {
                   </label>
                 );
               })}
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Selected: {selectedBranches.length} of {getAvailableBranches().length} branch(es)
-            </p>
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">
-              Note: HQ branch is reserved for System Admin and Director roles only.
-            </p>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Selected: {selectedBranches.length} of {getAvailableBranches().length} branch(es)
+              </p>
+              <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">
+                Note: HQ branch is reserved for System Admin and Director roles only.
+              </p>
+            </fieldset>
           </div>
         )}
 

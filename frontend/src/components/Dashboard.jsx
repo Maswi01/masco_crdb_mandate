@@ -219,14 +219,20 @@ export function Dashboard() {
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Date Range:</span>
           </div>
           <div className="flex items-center gap-2">
+            <label htmlFor="dashboard_start_date" className="sr-only">Start date</label>
             <input
+              id="dashboard_start_date"
+              name="start_date"
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
             />
             <span className="text-gray-500">to</span>
+            <label htmlFor="dashboard_end_date" className="sr-only">End date</label>
             <input
+              id="dashboard_end_date"
+              name="end_date"
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}

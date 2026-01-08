@@ -60,10 +60,12 @@ export function ServerTerminal() {
       </p>
 
       <form onSubmit={handleRun} className="space-y-3">
-        <label className="block text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">
+        <label htmlFor="terminal_command" className="block text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">
           Command
         </label>
         <input
+          id="terminal_command"
+          name="command"
           className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-xs font-mono"
           placeholder="e.g. tail -n 50 /var/log/syslog"
           value={command}
