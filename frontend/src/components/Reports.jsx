@@ -424,8 +424,10 @@ export function Reports() {
       {activeTab === 'mandates' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <label htmlFor="mandate_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
             <select
+              id="mandate_status_filter"
+              name="mandate_status_filter"
               value={mandateFilter}
               onChange={(e) => setMandateFilter(e.target.value)}
               className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
@@ -569,8 +571,10 @@ export function Reports() {
       {activeTab === 'payments' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <label htmlFor="payment_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
             <select
+              id="payment_status_filter"
+              name="payment_status_filter"
               value={paymentFilter}
               onChange={(e) => setPaymentFilter(e.target.value)}
               className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
