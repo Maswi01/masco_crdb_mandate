@@ -256,6 +256,30 @@ export function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            Mandates by Branch
+          </h2>
+          <div className="space-y-3">
+            {mandatesByBranch.length > 0 ? (
+              mandatesByBranch.map((item, idx) => (
+                <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white text-xs font-bold">
+                      {idx + 1}
+                    </div>
+                    <span className="text-gray-800 dark:text-gray-200 font-medium truncate">{item.branch}</span>
+                  </div>
+                  <span className="text-gray-800 dark:text-gray-100 font-semibold">{item.count}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-600 dark:text-gray-300 text-sm text-center py-4">No mandate data</p>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-blue-600" />
             Collections by Branch
           </h2>
@@ -276,30 +300,6 @@ export function Dashboard() {
               ))
             ) : (
               <p className="text-gray-600 dark:text-gray-300 text-sm text-center py-4">No collections data</p>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-indigo-600" />
-            Mandates by Branch
-          </h2>
-          <div className="space-y-3">
-            {mandatesByBranch.length > 0 ? (
-              mandatesByBranch.map((item, idx) => (
-                <div key={item.branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white text-xs font-bold">
-                      {idx + 1}
-                    </div>
-                    <span className="text-gray-800 dark:text-gray-200 font-medium truncate">{item.branch}</span>
-                  </div>
-                  <span className="text-gray-800 dark:text-gray-100 font-semibold">{item.count}</span>
-                </div>
-              ))
-            ) : (
-              <p className="text-gray-600 dark:text-gray-300 text-sm text-center py-4">No mandate data</p>
             )}
           </div>
         </div>
