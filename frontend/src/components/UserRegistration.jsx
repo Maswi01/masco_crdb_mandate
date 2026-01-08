@@ -45,7 +45,7 @@ export function UserRegistration() {
         
         // If editing, fetch user details
         if (isEditMode && editUser?.id) {
-          const userRes = await fetch(`${API_BASE_URL}/api/users/${editUser.id}/roles`, {
+          const userRes = await fetch(`${API_BASE_URL}/api/users/${editUser.id}/roles-permissions`, {
             headers: { Authorization: `Bearer ${authToken}` },
           });
           if (userRes.ok) {
