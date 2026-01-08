@@ -18,7 +18,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
       <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
         <div className="flex items-center gap-3 mb-8">
           <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
-          <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
+          <span className="font-bold text-lg text-gray-900 dark:text-gray-100">MASCO FINANCE CO. LTD</span>
         </div>
         <nav className="space-y-1 flex-1" aria-label="Main navigation">
           <button
@@ -194,7 +194,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             <div className="flex items-center justify-between gap-2 mb-8">
               <div className="flex items-center gap-3">
                 <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
-                <span className="font-bold text-lg text-gray-900 dark:text-gray-100">CRDB Mandate</span>
+                <span className="font-bold text-lg text-gray-900 dark:text-gray-100">MASCO FINANCE CO. LTD</span>
               </div>
               <button
                 type="button"

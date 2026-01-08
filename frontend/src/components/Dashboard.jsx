@@ -69,9 +69,9 @@ export function Dashboard() {
       });
     }
     
-    // Apply date range filtering
+    // Apply date range filtering - mandates use created_at field
     filtered = filtered.filter((m) => {
-      const date = m.date || m.created_at || m.createdAt;
+      const date = m.created_at || m.createdAt || m.start_date || m.date;
       return isDateInRange(date);
     });
     
@@ -91,9 +91,9 @@ export function Dashboard() {
       });
     }
     
-    // Apply date range filtering
+    // Apply date range filtering - payments use payment_date field
     filtered = filtered.filter((p) => {
-      const date = p.date || p.created_at || p.createdAt;
+      const date = p.payment_date || p.date || p.created_at || p.createdAt;
       return isDateInRange(date);
     });
     

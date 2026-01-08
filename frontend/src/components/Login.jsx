@@ -58,7 +58,7 @@ export function Login({ onLogin }) {
           <div className="flex items-center justify-center mx-auto mb-4">
             <img src={logo} alt="Masco Finance Logo" className="h-20 w-auto" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">CRDB Direct Debit</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">MASCO FINANCE DIRECT DEBIT SYSTEM</h1>
           <p className="text-gray-600">Sign in to your account</p>
         </div>
 
