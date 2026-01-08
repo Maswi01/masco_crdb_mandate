@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Mail, Building2, ArrowLeft, Shield, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createUser, fetchBranches } from '../api';
+import { createUser, updateUser, fetchBranches } from '../api';
 import { API_BASE_URL } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function UserRegistration() {
-  const { authToken, setCurrentPage } = useApp();
+  const { authToken, setCurrentPage, pageParams } = useApp();
+  const editUser = pageParams?.editUser;
+  const isEditMode = !!editUser;
+  
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -39,13 +42,47 @@ export function UserRegistration() {
           const roleData = await roleRes.json();
           setRoles(roleData || []);
         }
+        
+        // If editing, fetch user details
+        if (isEditMode && editUser?.id) {
+          const userRes = await fetch(`${API_BASE_URL}/api/users/${editUser.id}/roles`, {
+            headers: { Authorization: `Bearer ${authToken}` },
+          });
+          if (userRes.ok) {
+            const userData = await userRes.json();
+            
+            // Pre-fill user data
+            setFirstName(editUser.first_name || editUser.firstName || '');
+            setLastName(editUser.last_name || editUser.lastName || '');
+            setEmail(editUser.email || '');
+            
+            // Set role
+            if (userData.roles && userData.roles.length > 0) {
+              setSelectedRole(userData.roles[0].id);
+            }
+            
+            // Set branches based on has_all_branches or branch_ids
+            if (userData.has_all_branches) {
+              setSelectedBranches(data.map(b => b.id));
+              setZonalSelectAll(true);
+            } else if (Array.isArray(userData.branch_ids) && userData.branch_ids.length > 0) {
+              setSelectedBranches(userData.branch_ids);
+            } else {
+              // Fallback to user's own branch
+              const userBranchId = editUser.branch_id || editUser.branchId;
+              if (userBranchId) {
+                setBranchId(String(userBranchId));
+              }
+            }
+          }
+        }
       } catch (err) {
         console.error('Failed to load options for user registration', err);
       }
       setLoadingOptions(false);
     };
     loadOptions();
-  }, [authToken]);
+  }, [authToken, isEditMode, editUser]);
 
   // When role changes, determine branch UI mode
   useEffect(() => {
@@ -175,12 +212,28 @@ export function UserRegistration() {
 
     setLoading(true);
     try {
-      const res = await createUser(payload, authToken);
-      const newUserId = res?.id;
+      let userId;
+      
+      if (isEditMode) {
+        // Update existing user
+        userId = editUser.id;
+        
+        // Update basic info
+        await updateUser(userId, {
+          first_name: firstName,
+          last_name: lastName,
+          email,
+          branch_id: userBranchId,
+        }, authToken);
+      } else {
+        // Create new user
+        const res = await createUser(payload, authToken);
+        userId = res?.id;
+      }
 
       // Assign role
-      if (newUserId && selectedRole) {
-        await fetch(`${API_BASE_URL}/api/users/${newUserId}/roles`, {
+      if (userId && selectedRole) {
+        await fetch(`${API_BASE_URL}/api/users/${userId}/roles`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -191,10 +244,10 @@ export function UserRegistration() {
       }
 
       // For Zonal with multiple branches, assign them via branch-access endpoint
-      if (newUserId && mode === 'multi') {
+      if (userId && mode === 'multi') {
         // If all branches selected, pass has_all_branches=true
         const allSelected = selectedBranches.length === branches.length && branches.length > 0;
-        await fetch(`${API_BASE_URL}/api/users/${newUserId}/branch-access`, {
+        await fetch(`${API_BASE_URL}/api/users/${userId}/branch-access`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -209,8 +262,8 @@ export function UserRegistration() {
 
       Swal.fire({
         icon: 'success',
-        title: 'User registered',
-        text: 'User has been registered successfully.',
+        title: isEditMode ? 'User updated' : 'User registered',
+        text: isEditMode ? 'User has been updated successfully.' : 'User has been registered successfully.',
         timer: 1500,
         showConfirmButton: false,
       });
@@ -226,7 +279,7 @@ export function UserRegistration() {
     } catch (err) {
       Swal.fire({
         icon: 'error',
-        title: 'Failed to create user',
+        title: isEditMode ? 'Failed to update user' : 'Failed to create user',
         text: err.message,
       });
     } finally {
@@ -248,9 +301,13 @@ export function UserRegistration() {
       </div>
 
       <div>
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register New User</h1>
+        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">
+          {isEditMode ? 'Edit User' : 'Register New User'}
+        </h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mt-2">
-          Create a new user account. Role selection determines branch assignment.
+          {isEditMode 
+            ? 'Update user information. Role selection determines branch assignment.' 
+            : 'Create a new user account. Role selection determines branch assignment.'}
         </p>
       </div>
 
@@ -428,7 +485,7 @@ export function UserRegistration() {
             disabled={loading}
             className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed hover:bg-indigo-700"
           >
-            {loading ? 'Creating user...' : 'Create user'}
+            {loading ? (isEditMode ? 'Updating user...' : 'Creating user...') : (isEditMode ? 'Update user' : 'Create user')}
           </button>
         </div>
       </form>

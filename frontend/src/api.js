@@ -114,6 +114,15 @@ export async function createUser(payload, authToken) {
   return handleResponse(res);
 }
 
+export async function updateUser(id, payload, authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(authToken),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function updateUserStatus(id, status, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/users/${id}/status`, {
     method: 'PATCH',

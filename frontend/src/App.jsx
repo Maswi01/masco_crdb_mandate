@@ -27,6 +27,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
   const [currentPage, setCurrentPage] = useState('dashboard');
+  const [pageParams, setPageParams] = useState(null);
   const [theme, setTheme] = useState('light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
@@ -45,6 +46,11 @@ export default function App() {
     setAuthToken('');
     localStorage.removeItem('authToken');
   };
+  
+  const navigateToPage = (page, params = null) => {
+    setCurrentPage(page);
+    setPageParams(params);
+  };
 
   React.useEffect(() => {
     if (authToken) localStorage.setItem('authToken', authToken);
@@ -56,12 +62,12 @@ export default function App() {
   const permissionHelpers = createPermissionHelpers(user);
 
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage, authToken, setAuthToken, ...permissionHelpers }}>
+    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage: navigateToPage, pageParams, authToken, setAuthToken, ...permissionHelpers }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
           <Sidebar
             currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
+            setCurrentPage={navigateToPage}
             onLogout={handleLogout}
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}

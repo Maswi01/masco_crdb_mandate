@@ -203,6 +203,39 @@ func (h *UsersHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// UpdateUser updates a user's basic information (name, email, branch).
+func (h *UsersHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
+	userID := chi.URLParam(r, "id")
+	if userID == "" {
+		http.Error(w, "missing user id", http.StatusBadRequest)
+		return
+	}
+
+	var req CreateUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	if req.FirstName == "" || req.LastName == "" || req.Email == "" {
+		http.Error(w, "missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	const q = `
+		UPDATE users 
+		SET first_name = ?, last_name = ?, email = ?, branch_id = ? 
+		WHERE id = ?;
+	`
+	if _, err := h.DB.Exec(q, req.FirstName, req.LastName, req.Email, req.BranchID, userID); err != nil {
+		http.Error(w, "failed to update user", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
 // UpdateUserStatus sets a user's status (e.g., Active / Blocked).
 func (h *UsersHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "id")

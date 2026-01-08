@@ -89,6 +89,7 @@ func main() {
 		// Users management
 		r.With(handlers.RequirePermission("users.manage")).Get("/api/users", usersHandler.ListUsers)
 		r.With(handlers.RequirePermission("users.manage")).Post("/api/users", usersHandler.CreateUser)
+		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}", usersHandler.UpdateUser)
 		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/status", usersHandler.UpdateUserStatus)
 		r.With(handlers.RequirePermission("users.manage")).Post("/api/users/{id}/reset-password", usersHandler.ResetUserPassword)
 		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/permissions", usersHandler.UpdateUserPermissions)

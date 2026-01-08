@@ -229,12 +229,11 @@ export function UsersManagement() {
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingUser(u);
-                        setShowRolesEditor(true);
+                        setCurrentPage('userRegistration', { editUser: u });
                       }}
                       className="px-3 py-1 rounded-lg border text-xs flex items-center gap-1 dark:border-gray-600 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30"
                     >
-                      <Shield className="w-3 h-3" /> Manage Roles
+                      <Shield className="w-3 h-3" /> Edit
                     </button>
                   </div>
                 </td>
