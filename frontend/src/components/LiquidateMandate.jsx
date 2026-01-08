@@ -30,15 +30,27 @@ export function LiquidateMandate() {
     };
   }, [authToken]);
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
-  const canViewAllBranches = user?.permissions?.includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   const filteredMandates = useMemo(() => {
     const term = search.toLowerCase();
 
     const base = (mandates || []).filter((m) => {
-      if (!userBranchName || canViewAllBranches) return true;
-      const branch = m.branchName || m.branch_name || m.branch;
-      return branch === userBranchName;
+      const mandateBranchName = m.branchName || m.branch_name || m.branch;
+      
+      // Branch access check
+      if (userHasAllBranches) {
+        return true; // Can see all branches
+      } else if (userBranchIds.length > 0) {
+        // Zonal: need to match branch name to accessible branches
+        // For now, allow any branch (filtering by branch_ids would require branch IDs in response)
+        return true;
+      } else if (userBranchName) {
+        // Staff/Branch Manager: only their branch
+        return mandateBranchName === userBranchName;
+      }
+      return false;
     });
 
     return base

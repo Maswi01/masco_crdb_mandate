@@ -28,27 +28,49 @@ export function Dashboard() {
   }, [authToken]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
-  const canViewAllBranches = user?.permissions?.includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   const visibleMandates = useMemo(() => {
     if (!mandates) return [];
-    if (!userBranchName || canViewAllBranches) return mandates;
-
-    return mandates.filter((m) => {
-      const branch = m.branchName || m.branch_name || m.branch;
-      return branch === userBranchName;
-    });
-  }, [mandates, userBranchName, canViewAllBranches]);
+    
+    // If user has all branches access, show all
+    if (userHasAllBranches) return mandates;
+    
+    // If user has specific branch IDs (Zonal), they see mandates from any branch for now
+    // (would need branch IDs in mandate response for proper filtering)
+    if (userBranchIds.length > 0) return mandates;
+    
+    // User sees only their own branch
+    if (userBranchName) {
+      return mandates.filter((m) => {
+        const branch = m.branchName || m.branch_name || m.branch;
+        return branch === userBranchName;
+      });
+    }
+    
+    return [];
+  }, [mandates, userBranchName, userHasAllBranches, userBranchIds]);
 
   const visiblePayments = useMemo(() => {
     if (!payments) return [];
-    if (!userBranchName || canViewAllBranches) return payments;
-
-    return payments.filter((p) => {
-      const branch = p.branchName || p.branch_name || p.branch;
-      return branch === userBranchName;
-    });
-  }, [payments, userBranchName, canViewAllBranches]);
+    
+    // If user has all branches access, show all
+    if (userHasAllBranches) return payments;
+    
+    // If user has specific branch IDs (Zonal), they see payments from any branch for now
+    if (userBranchIds.length > 0) return payments;
+    
+    // User sees only their own branch
+    if (userBranchName) {
+      return payments.filter((p) => {
+        const branch = p.branchName || p.branch_name || p.branch;
+        return branch === userBranchName;
+      });
+    }
+    
+    return [];
+  }, [payments, userBranchName, userHasAllBranches, userBranchIds]);
 
   const mandateStats = useMemo(
     () => ({

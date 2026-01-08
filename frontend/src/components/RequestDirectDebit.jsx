@@ -42,17 +42,28 @@ export function RequestDirectDebit() {
   });
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
-  const canViewAllBranches = user?.permissions?.includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   const visibleCustomers = useMemo(() => {
     if (!customers) return [];
-    if (!userBranchName || canViewAllBranches) return customers;
-
-    return customers.filter((customer) => {
-      const branch = customer.branchName || customer.branch_name || customer.branch;
-      return branch === userBranchName;
-    });
-  }, [customers, userBranchName, canViewAllBranches]);
+    
+    // User has access to all branches
+    if (userHasAllBranches) return customers;
+    
+    // User has specific branch IDs (Zonal)
+    if (userBranchIds.length > 0) return customers;
+    
+    // User sees only their own branch
+    if (userBranchName) {
+      return customers.filter((customer) => {
+        const branch = customer.branchName || customer.branch_name || customer.branch;
+        return branch === userBranchName;
+      });
+    }
+    
+    return [];
+  }, [customers, userBranchName, userHasAllBranches, userBranchIds]);
 
   const filteredCustomers = visibleCustomers.filter((customer) => {
     const firstName = customer.firstName || customer.first_name;

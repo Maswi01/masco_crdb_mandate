@@ -33,7 +33,8 @@ export function CustomerReports() {
   }, []);
 
   const userBranchName = (user?.branchName || user?.branch_name || '').toString();
-  const canViewAllBranches = !!(user?.permissions || []).includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   // When switching customers, hide any previously selected mandate payments
   useEffect(() => {
@@ -44,9 +45,20 @@ export function CustomerReports() {
     const term = search.toLowerCase();
     const base = customers
       .filter((c) => {
-        if (canViewAllBranches || !userBranchName) return true;
-        const b = (c.branchName || c.branch_name || '').toString();
-        return b === userBranchName;
+        const branchName = (c.branchName || c.branch_name || '').toString();
+        
+        // User has access to all branches
+        if (userHasAllBranches) return true;
+        
+        // User has specific branch IDs (Zonal)
+        if (userBranchIds.length > 0) return true;
+        
+        // User sees only their own branch
+        if (userBranchName) {
+          return branchName === userBranchName;
+        }
+        
+        return false;
       });
 
     return base.map((c) => {

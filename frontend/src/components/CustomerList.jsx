@@ -34,17 +34,33 @@ export function CustomerList() {
   }, [authToken]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
-  const canViewAllBranches = user?.permissions?.includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   const visibleCustomers = useMemo(() => {
     if (!customers) return [];
-    if (!userBranchName || canViewAllBranches) return customers;
+    
+    // If user has all branches access, show all customers
+    if (userHasAllBranches) return customers;
 
-    return customers.filter((c) => {
-      const branch = c.branchName || c.branch_name || c.branch;
-      return branch === userBranchName;
-    });
-  }, [customers, userBranchName, canViewAllBranches]);
+    // If user has specific branch IDs, filter by those
+    if (userBranchIds.length > 0) {
+      return customers.filter((c) => {
+        const custBranchId = c.branch_id || c.branchId;
+        return custBranchId && userBranchIds.includes(custBranchId);
+      });
+    }
+
+    // Fallback: filter by branch name (for backwards compatibility)
+    if (userBranchName) {
+      return customers.filter((c) => {
+        const branch = c.branchName || c.branch_name || c.branch;
+        return branch === userBranchName;
+      });
+    }
+
+    return customers;
+  }, [customers, userHasAllBranches, userBranchIds, userBranchName]);
 
   const filteredCustomers = useMemo(() => {
     const term = search.toLowerCase();

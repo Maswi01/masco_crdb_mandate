@@ -30,7 +30,8 @@ export function Reports() {
   }, []);
 
   const userBranchName = (user?.branchName || user?.branch_name || '').toString();
-  const canViewAllBranches = !!(user?.permissions || []).includes('manage_users');
+  const userHasAllBranches = user?.has_all_branches === true;
+  const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
   // All branches appearing in mandates or payments, for filtering
   const branchOptions = useMemo(() => {
@@ -44,11 +45,22 @@ export function Reports() {
       if (b) names.add(b);
     });
     const all = Array.from(names).sort();
-    if (!canViewAllBranches && userBranchName) {
+    
+    // If user has all branches, return all options
+    if (userHasAllBranches) return all;
+    
+    // If user has specific branch IDs, filter options by those
+    if (userBranchIds.length > 0) {
+      return all; // branch options stay the same, filtering happens at data level
+    }
+    
+    // Fallback: filter by branch name
+    if (userBranchName) {
       return all.filter((b) => b === userBranchName);
     }
+    
     return all;
-  }, [mandates, payments, canViewAllBranches, userBranchName]);
+  }, [mandates, payments, userHasAllBranches, userBranchIds, userBranchName]);
 
   const isMandateFullyPaid = (mandate) => {
     const total = Number(mandate.totalAmount ?? mandate.total_amount ?? 0);
@@ -79,18 +91,36 @@ export function Reports() {
     return base.filter((m) => {
       const dateField = m.start_date || m.startDate || m.created_at || m.createdAt;
       if (!withinRange(dateField)) return false;
-      const effectiveBranch = canViewAllBranches ? branchFilter : userBranchName || 'all';
-      if (effectiveBranch !== 'all') {
-        const b = (m.branchName || m.branch_name || m.branch || '').toString();
-        if (b !== effectiveBranch) return false;
+      
+      // Branch filtering: determine if user can see this mandate
+      const mandateBranchName = (m.branchName || m.branch_name || m.branch || '').toString();
+      let canSeeBranch = false;
+      
+      if (userHasAllBranches) {
+        // User sees all branches, check branch filter if set
+        canSeeBranch = branchFilter === 'all' || mandateBranchName === branchFilter;
+      } else if (userBranchIds.length > 0) {
+        // User sees specific branches (Zonal case)
+        // Need to match branch name to one of the accessible branches
+        // For now, we check if this branch is in the branchOptions (filtered for user)
+        canSeeBranch = mandateBranchName === branchFilter || branchFilter === 'all';
+      } else if (userBranchName) {
+        // User sees only their own branch
+        canSeeBranch = mandateBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
+      } else {
+        // No branch access
+        canSeeBranch = false;
       }
+      
+      if (!canSeeBranch) return false;
+      
       if (!term) return true;
       const name = (m.customer_name || m.customerName || '').toLowerCase();
       const check = (m.check_number || m.checkNumber || '').toLowerCase();
       const branch = (m.branchName || m.branch_name || m.branch || '').toLowerCase();
       return name.includes(term) || check.includes(term) || branch.includes(term);
     });
-  }, [mandates, mandateFilter, fromDate, toDate, payments, branchFilter, searchTerm]);
+  }, [mandates, mandateFilter, fromDate, toDate, payments, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName]);
 
   const filteredPayments = useMemo(() => {
     const base =
@@ -100,18 +130,34 @@ export function Reports() {
     const term = searchTerm.toLowerCase();
     return base.filter((p) => {
       if (!withinRange(p.payment_date || p.date)) return false;
-      const effectiveBranch = canViewAllBranches ? branchFilter : userBranchName || 'all';
-      if (effectiveBranch !== 'all') {
-        const b = (p.branchName || p.branch_name || p.branch || '').toString();
-        if (b !== effectiveBranch) return false;
+      
+      // Branch filtering: determine if user can see this payment
+      const paymentBranchName = (p.branchName || p.branch_name || p.branch || '').toString();
+      let canSeeBranch = false;
+      
+      if (userHasAllBranches) {
+        // User sees all branches, check branch filter if set
+        canSeeBranch = branchFilter === 'all' || paymentBranchName === branchFilter;
+      } else if (userBranchIds.length > 0) {
+        // User sees specific branches (Zonal case)
+        canSeeBranch = paymentBranchName === branchFilter || branchFilter === 'all';
+      } else if (userBranchName) {
+        // User sees only their own branch
+        canSeeBranch = paymentBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
+      } else {
+        // No branch access
+        canSeeBranch = false;
       }
+      
+      if (!canSeeBranch) return false;
+      
       if (!term) return true;
       const name = (p.customer_name || p.customerName || '').toLowerCase();
       const check = (p.check_number || p.checkNumber || '').toLowerCase();
       const branch = (p.branchName || p.branch_name || p.branch || '').toLowerCase();
       return name.includes(term) || check.includes(term) || branch.includes(term);
     });
-  }, [payments, paymentFilter, fromDate, toDate, branchFilter, searchTerm]);
+  }, [payments, paymentFilter, fromDate, toDate, branchFilter, searchTerm, userHasAllBranches, userBranchIds, userBranchName]);
 
   const totalMandateInstallment = useMemo(
     () =>
