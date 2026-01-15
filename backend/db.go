@@ -1,9 +1,10 @@
 package main
 
 import (
-		"masco_crdb_backend/config"
 	"database/sql"
 	"fmt"
+	"masco_crdb_backend/config"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 )
@@ -20,6 +21,12 @@ func OpenDB(cfg config.Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Configure connection pool to prevent stale connections
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(2 * time.Minute)
 
 	if err := db.Ping(); err != nil {
 		return nil, err

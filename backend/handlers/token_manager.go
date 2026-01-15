@@ -19,27 +19,34 @@ type TokenManager struct {
 	tokenURL     string
 	basicAuth    string
 
-	mu           sync.Mutex
-	token        string
-	expiresAt    time.Time
-	}
+	mu        sync.Mutex
+	token     string
+	expiresAt time.Time
+}
 
-	// Invalidate clears the cached token (for use after 401 Unauthorized)
-	func (tm *TokenManager) Invalidate() {
-	       tm.mu.Lock()
-	       defer tm.mu.Unlock()
-	       tm.token = ""
-	       tm.expiresAt = time.Time{}
+// Invalidate clears the cached token (for use after 401 Unauthorized)
+func (tm *TokenManager) Invalidate() {
+	tm.mu.Lock()
+	defer tm.mu.Unlock()
+	tm.token = ""
+	tm.expiresAt = time.Time{}
 }
 
 func NewTokenManager() *TokenManager {
-	return &TokenManager{
+	tm := &TokenManager{
 		clientID:     os.Getenv("CRDB_CLIENT_ID"),
 		clientSecret: os.Getenv("CRDB_CLIENT_SECRET"),
 		scope:        os.Getenv("CRDB_SCOPE"),
 		tokenURL:     os.Getenv("CRDB_TOKEN_URL"),
 		basicAuth:    os.Getenv("CRDB_BASIC_AUTH"),
 	}
+
+	// Pre-fetch token to avoid cold start delay on first request
+	go func() {
+		_, _ = tm.GetToken()
+	}()
+
+	return tm
 }
 
 func (tm *TokenManager) GetToken() (string, error) {
@@ -70,7 +77,8 @@ func (tm *TokenManager) fetchToken() (string, int, error) {
 		req.Header.Set("Authorization", "Basic "+tm.basicAuth)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
 	if err != nil {
 		return "", 0, err
 	}
