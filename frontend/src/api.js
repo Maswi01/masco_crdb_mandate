@@ -14,6 +14,12 @@ function getAuthHeaders(authToken) {
 
 async function handleResponse(response) {
   if (!response.ok) {
+    // Auto-logout on 401 so UI returns to login screen
+    if (response.status === 401) {
+      localStorage.removeItem('authToken');
+      window.location.href = '/';
+      throw new Error('Session expired. Please login again.');
+    }
     const text = await response.text();
     throw new Error(text || `Request failed with status ${response.status}`);
   }
