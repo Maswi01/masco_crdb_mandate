@@ -369,23 +369,25 @@ export default function RolesList() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setEditingPermissions(!editingPermissions)}
-                      className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg"
+                      className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium"
                     >
                       <Edit className="w-4 h-4" />
+                      {editingPermissions ? 'Done Editing' : 'Edit Permissions'}
                     </button>
                     <button
                       onClick={() => deleteRole(selectedRole.role.id)}
-                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                      className="inline-flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 font-medium"
                     >
                       <Trash2 className="w-4 h-4" />
+                      Delete Role
                     </button>
                   </div>
                 )}
               </div>
 
               {!selectedRole.role.is_system && (
-                <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3">
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Edit Role Details</h3>
+                <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3 bg-blue-50 dark:bg-blue-900/20">
+                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">✏️ Edit Role Details</h3>
                   <div className="grid md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label htmlFor="edit_role_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Role Name</label>
@@ -414,7 +416,7 @@ export default function RolesList() {
                     <button
                       onClick={updateRole}
                       disabled={!editRole.name.trim()}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                     >
                       Save Details
                     </button>
@@ -425,16 +427,35 @@ export default function RolesList() {
                       })}
                       className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
                     >
-                      Reset
+                      Cancel
                     </button>
                   </div>
                 </div>
               )}
 
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Permissions</h3>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Permissions</h3>
+                  {!selectedRole.role.is_system && !editingPermissions && (
+                    <button
+                      onClick={() => setEditingPermissions(true)}
+                      className="text-xs px-2 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded hover:bg-indigo-200 dark:hover:bg-indigo-900/50"
+                    >
+                      Edit Permissions
+                    </button>
+                  )}
+                </div>
                 {editingPermissions && !selectedRole.role.is_system ? (
-                  <div className="space-y-4">
+                  <div className="space-y-4 border border-indigo-200 dark:border-indigo-700 rounded-lg p-4 bg-indigo-50 dark:bg-indigo-900/20">
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="font-medium text-gray-900 dark:text-white">Update Permissions</h4>
+                      <button
+                        onClick={() => setEditingPermissions(false)}
+                        className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                      >
+                        Close
+                      </button>
+                    </div>
                     {Object.entries(groupPermissionsByResource()).map(([resource, perms]) => (
                       <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                         <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
@@ -467,10 +488,10 @@ export default function RolesList() {
                         </div>
                       </div>
                     ))}
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 pt-4 border-t border-indigo-200 dark:border-indigo-700">
                       <button
                         onClick={updateRolePermissions}
-                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
                       >
                         Save Changes
                       </button>
