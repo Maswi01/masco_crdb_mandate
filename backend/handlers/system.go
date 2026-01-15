@@ -14,8 +14,9 @@ import (
 )
 
 type SystemHandler struct {
-	StartTime time.Time
-	Version   string
+	StartTime   time.Time
+	Version     string
+	AuditLogger *AuditLogger
 }
 
 type SystemStatusResponse struct {
@@ -248,6 +249,10 @@ func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_IPSEC_TUNNEL", "system", 0, nil, req, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
 		OK:     true,
@@ -259,119 +264,119 @@ func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request
 // tunnels from `ipsec status` output. It only reports tunnels that the
 // backend can actually see, so there are no fake Masco/masco entries.
 func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel {
-		lines := strings.Split(out, "\n")
-		if byName == nil {
-			byName = make(map[string]*IPsecTunnel)
+	lines := strings.Split(out, "\n")
+	if byName == nil {
+		byName = make(map[string]*IPsecTunnel)
+	}
+
+	// var lastConnName string // Removed unused variable
+
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
 		}
 
-		// var lastConnName string // Removed unused variable
-
-		for _, raw := range lines {
-			line := strings.TrimSpace(raw)
-			if line == "" {
-				continue
+		// Match connection name lines (e.g. crdb-prod: ...)
+		if idx := strings.Index(line, ":"); idx > 0 {
+			name := strings.TrimSpace(line[:idx])
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
 			}
 
-			// Match connection name lines (e.g. crdb-prod: ...)
-			if idx := strings.Index(line, ":"); idx > 0 {
-				name := strings.TrimSpace(line[:idx])
-				t := byName[name]
-				if t == nil {
-					t = &IPsecTunnel{ID: name, Name: name}
-					byName[name] = t
+			// Local/remote address lines
+			if strings.Contains(line, "local:") {
+				if lidx := strings.Index(line, "["); lidx >= 0 {
+					ridx := strings.Index(line[lidx:], "]")
+					if ridx > 0 {
+						t.LocalID = line[lidx+1 : lidx+ridx]
+					}
 				}
+			}
+			if strings.Contains(line, "remote:") {
+				if lidx := strings.Index(line, "["); lidx >= 0 {
+					ridx := strings.Index(line[lidx:], "]")
+					if ridx > 0 {
+						t.RemoteID = line[lidx+1 : lidx+ridx]
+					}
+				}
+			}
+			// Child SA (subnets)
+			if strings.Contains(line, "child:") && strings.Contains(line, "===") {
+				parts := strings.Split(line, "===")
+				if len(parts) == 2 {
+					left := strings.TrimSpace(strings.TrimPrefix(parts[0], "child:"))
+					right := strings.TrimSpace(parts[1])
+					t.LocalSubnets = []string{strings.Fields(left)[0]}
+					t.RemoteSubnets = []string{strings.Fields(right)[0]}
+				}
+			}
+			continue
+		}
 
-				       // Local/remote address lines
-				       if strings.Contains(line, "local:") {
-					       if lidx := strings.Index(line, "["); lidx >= 0 {
-						       ridx := strings.Index(line[lidx:], "]")
-						       if ridx > 0 {
-							       t.LocalID = line[lidx+1 : lidx+ridx]
-						       }
-					       }
-				       }
-				       if strings.Contains(line, "remote:") {
-					       if lidx := strings.Index(line, "["); lidx >= 0 {
-						       ridx := strings.Index(line[lidx:], "]")
-						       if ridx > 0 {
-							       t.RemoteID = line[lidx+1 : lidx+ridx]
-						       }
-					       }
-				       }
-				       // Child SA (subnets)
-				       if strings.Contains(line, "child:") && strings.Contains(line, "===") {
-					       parts := strings.Split(line, "===")
-					       if len(parts) == 2 {
-						       left := strings.TrimSpace(strings.TrimPrefix(parts[0], "child:"))
-						       right := strings.TrimSpace(parts[1])
-						       t.LocalSubnets = []string{strings.Fields(left)[0]}
-						       t.RemoteSubnets = []string{strings.Fields(right)[0]}
-					       }
-				       }
-				       continue
-			       }
+		// ESTABLISHED line
+		if idx := strings.Index(line, "["); idx > 0 && strings.Contains(line, "ESTABLISHED") {
+			name := strings.TrimSpace(line[:idx])
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			t.Phase1Status = "UP"
+			t.Health = "green"
+			if estIdx := strings.Index(line, "ESTABLISHED"); estIdx >= 0 {
+				rest := strings.TrimSpace(line[estIdx+len("ESTABLISHED"):])
+				if comma := strings.Index(rest, ","); comma > 0 {
+					t.Uptime = strings.TrimSpace(rest[:comma])
+					if lastIdx := strings.Index(rest, "ago"); lastIdx > 0 {
+						t.LastEstablish = strings.TrimSpace(rest[:lastIdx+3])
+					}
+				}
+			}
+			continue
+		}
 
-			       // ESTABLISHED line
-			       if idx := strings.Index(line, "["); idx > 0 && strings.Contains(line, "ESTABLISHED") {
-				       name := strings.TrimSpace(line[:idx])
-				       t := byName[name]
-				       if t == nil {
-					       t = &IPsecTunnel{ID: name, Name: name}
-					       byName[name] = t
-				       }
-				       t.Phase1Status = "UP"
-				       t.Health = "green"
-				       if estIdx := strings.Index(line, "ESTABLISHED"); estIdx >= 0 {
-					       rest := strings.TrimSpace(line[estIdx+len("ESTABLISHED"):])
-					       if comma := strings.Index(rest, ","); comma > 0 {
-						       t.Uptime = strings.TrimSpace(rest[:comma])
-						       if lastIdx := strings.Index(rest, "ago"); lastIdx > 0 {
-							       t.LastEstablish = strings.TrimSpace(rest[:lastIdx+3])
-						       }
-					       }
-				       }
-				       continue
-			       }
-
-			       // CHILD_SA lines for bytes and rekeying
-			       if idx := strings.Index(line, "{"); idx > 0 {
-				       name := strings.TrimSpace(line[:idx])
-				       t := byName[name]
-				       if t == nil {
-					       t = &IPsecTunnel{ID: name, Name: name}
-					       byName[name] = t
-				       }
-				       if strings.Contains(line, "INSTALLED") {
-					       t.Phase2Status = "UP"
-					       if t.Health == "" {
-						       t.Health = "green"
-					       }
-				       }
-				       // Bytes and rekeying
-				       if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
-					       rest := line[bytesIdx+len("bytes_i "):]
-					       if space := strings.Index(rest, ","); space > 0 {
-						       t.BytesIn = strings.TrimSpace(rest[:space])
-					       }
-					       if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
-						       outRest := rest[outIdx+len("bytes_o "):]
-						       if space2 := strings.Index(outRest, ","); space2 > 0 {
-							       t.BytesOut = strings.TrimSpace(outRest[:space2])
-						       } else {
-							       t.BytesOut = strings.TrimSpace(outRest)
-						       }
-					       }
-					       if rekeyIdx := strings.Index(rest, "rekeying in "); rekeyIdx >= 0 {
-						       rekeyRest := rest[rekeyIdx+len("rekeying in "):]
-						       if space3 := strings.Index(rekeyRest, ","); space3 > 0 {
-							       t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest[:space3])
-						       } else {
-							       t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest)
-						       }
-					       }
-				       }
-			       }
-		       }
+		// CHILD_SA lines for bytes and rekeying
+		if idx := strings.Index(line, "{"); idx > 0 {
+			name := strings.TrimSpace(line[:idx])
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			if strings.Contains(line, "INSTALLED") {
+				t.Phase2Status = "UP"
+				if t.Health == "" {
+					t.Health = "green"
+				}
+			}
+			// Bytes and rekeying
+			if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
+				rest := line[bytesIdx+len("bytes_i "):]
+				if space := strings.Index(rest, ","); space > 0 {
+					t.BytesIn = strings.TrimSpace(rest[:space])
+				}
+				if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
+					outRest := rest[outIdx+len("bytes_o "):]
+					if space2 := strings.Index(outRest, ","); space2 > 0 {
+						t.BytesOut = strings.TrimSpace(outRest[:space2])
+					} else {
+						t.BytesOut = strings.TrimSpace(outRest)
+					}
+				}
+				if rekeyIdx := strings.Index(rest, "rekeying in "); rekeyIdx >= 0 {
+					rekeyRest := rest[rekeyIdx+len("rekeying in "):]
+					if space3 := strings.Index(rekeyRest, ","); space3 > 0 {
+						t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest[:space3])
+					} else {
+						t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest)
+					}
+				}
+			}
+		}
+	}
 
 	// Finalize defaults and flatten map into a slice.
 	res := make([]IPsecTunnel, 0, len(byName))
@@ -407,112 +412,112 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 	byName := make(map[string]*IPsecTunnel)
 	var current *IPsecTunnel
 
-	       for scanner.Scan() {
-		       // Remove comments (start with #, ;, or //) and trim whitespace
-		       line := scanner.Text()
-		       if idx := strings.IndexAny(line, "#;"); idx >= 0 {
-			       line = line[:idx]
-		       }
-		       if idx := strings.Index(line, "//"); idx >= 0 {
-			       line = line[:idx]
-		       }
-		       line = strings.TrimSpace(line)
-		       if line == "" {
-			       continue
-		       }
+	for scanner.Scan() {
+		// Remove comments (start with #, ;, or //) and trim whitespace
+		line := scanner.Text()
+		if idx := strings.IndexAny(line, "#;"); idx >= 0 {
+			line = line[:idx]
+		}
+		if idx := strings.Index(line, "//"); idx >= 0 {
+			line = line[:idx]
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
 
-		       if strings.HasPrefix(line, "conn ") {
-			       namePart := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
-			       nameFields := strings.Fields(namePart)
-			       if len(nameFields) == 0 {
-				       current = nil
-				       continue
-			       }
-			       name := nameFields[0]
-			       if name == "" || name == "%default" {
-				       current = nil
-				       continue
-			       }
-			       t := &IPsecTunnel{ID: name, Name: name}
-			       byName[name] = t
-			       current = t
-			       continue
-		       }
+		if strings.HasPrefix(line, "conn ") {
+			namePart := strings.TrimSpace(strings.TrimPrefix(line, "conn "))
+			nameFields := strings.Fields(namePart)
+			if len(nameFields) == 0 {
+				current = nil
+				continue
+			}
+			name := nameFields[0]
+			if name == "" || name == "%default" {
+				current = nil
+				continue
+			}
+			t := &IPsecTunnel{ID: name, Name: name}
+			byName[name] = t
+			current = t
+			continue
+		}
 
-		       if current == nil {
-			       continue
-		       }
+		if current == nil {
+			continue
+		}
 
-		       // Accept both key=value and key value (with or without equals)
-		       var key, val string
-		       if eq := strings.Index(line, "="); eq >= 0 {
-			       key = strings.TrimSpace(line[:eq])
-			       val = strings.TrimSpace(line[eq+1:])
-		       } else {
-			       fields := strings.Fields(line)
-			       if len(fields) < 2 {
-				       continue
-			       }
-			       key = fields[0]
-			       val = strings.TrimSpace(strings.Join(fields[1:], " "))
-		       }
+		// Accept both key=value and key value (with or without equals)
+		var key, val string
+		if eq := strings.Index(line, "="); eq >= 0 {
+			key = strings.TrimSpace(line[:eq])
+			val = strings.TrimSpace(line[eq+1:])
+		} else {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			key = fields[0]
+			val = strings.TrimSpace(strings.Join(fields[1:], " "))
+		}
 
-		       // Support subnets separated by comma or space
-		       switch key {
-		       case "left":
-			       current.LocalGateway = val
-		       case "right":
-			       current.RemoteGateway = val
-		       case "leftsubnet":
-			       var parts []string
-			       if strings.Contains(val, ",") {
-				       for _, p := range strings.Split(val, ",") {
-					       p = strings.TrimSpace(p)
-					       if p != "" {
-						       parts = append(parts, p)
-					       }
-				       }
-			       } else {
-				       for _, p := range strings.Fields(val) {
-					       p = strings.TrimSpace(p)
-					       if p != "" {
-						       parts = append(parts, p)
-					       }
-				       }
-			       }
-			       current.LocalSubnets = parts
-		       case "rightsubnet":
-			       var parts []string
-			       if strings.Contains(val, ",") {
-				       for _, p := range strings.Split(val, ",") {
-					       p = strings.TrimSpace(p)
-					       if p != "" {
-						       parts = append(parts, p)
-					       }
-				       }
-			       } else {
-				       for _, p := range strings.Fields(val) {
-					       p = strings.TrimSpace(p)
-					       if p != "" {
-						       parts = append(parts, p)
-					       }
-				       }
-			       }
-			       current.RemoteSubnets = parts
-		       case "leftid":
-			       current.LocalID = val
-		       case "rightid":
-			       current.RemoteID = val
-		       case "ike":
-			       current.IkeVersion = val
-		       case "esp":
-			       if current.Encryption == "" {
-				       current.Encryption = val
-			       } else {
-				       current.Encryption = current.Encryption + "; " + val
-			       }
-		       }
-	       }
+		// Support subnets separated by comma or space
+		switch key {
+		case "left":
+			current.LocalGateway = val
+		case "right":
+			current.RemoteGateway = val
+		case "leftsubnet":
+			var parts []string
+			if strings.Contains(val, ",") {
+				for _, p := range strings.Split(val, ",") {
+					p = strings.TrimSpace(p)
+					if p != "" {
+						parts = append(parts, p)
+					}
+				}
+			} else {
+				for _, p := range strings.Fields(val) {
+					p = strings.TrimSpace(p)
+					if p != "" {
+						parts = append(parts, p)
+					}
+				}
+			}
+			current.LocalSubnets = parts
+		case "rightsubnet":
+			var parts []string
+			if strings.Contains(val, ",") {
+				for _, p := range strings.Split(val, ",") {
+					p = strings.TrimSpace(p)
+					if p != "" {
+						parts = append(parts, p)
+					}
+				}
+			} else {
+				for _, p := range strings.Fields(val) {
+					p = strings.TrimSpace(p)
+					if p != "" {
+						parts = append(parts, p)
+					}
+				}
+			}
+			current.RemoteSubnets = parts
+		case "leftid":
+			current.LocalID = val
+		case "rightid":
+			current.RemoteID = val
+		case "ike":
+			current.IkeVersion = val
+		case "esp":
+			if current.Encryption == "" {
+				current.Encryption = val
+			} else {
+				current.Encryption = current.Encryption + "; " + val
+			}
+		}
+	}
 
 	return byName
 }
@@ -800,6 +805,10 @@ func (h *SystemHandler) RestartBackend(w http.ResponseWriter, r *http.Request) {
 		resp.OK = true
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(0, "RESTART_BACKEND", "system", 0, "", out, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }
@@ -816,6 +825,10 @@ func (h *SystemHandler) RestartIPsec(w http.ResponseWriter, r *http.Request) {
 		resp.OK = true
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(0, "RESTART_IPSEC", "system", 0, "", out, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }
@@ -829,6 +842,10 @@ func (h *SystemHandler) DeployBackend(w http.ResponseWriter, r *http.Request) {
 		cmd := exec.Command("/usr/local/bin/deploy-backend-crdb")
 		_ = cmd.Run()
 	}()
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(0, "DEPLOY_BACKEND", "system", 0, "", "Deployment started", GetIPAddress(r))
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CommandStatusResponse{
@@ -847,6 +864,10 @@ func (h *SystemHandler) DeployFrontend(w http.ResponseWriter, r *http.Request) {
 		resp.Error = err.Error()
 	} else {
 		resp.OK = true
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(0, "DEPLOY_FRONTEND", "system", 0, "", out, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -878,6 +899,10 @@ func (h *SystemHandler) Terminal(w http.ResponseWriter, r *http.Request) {
 		resp.Error = err.Error()
 	} else {
 		resp.OK = true
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(0, "TERMINAL_COMMAND", "system", 0, "", cmd+" | "+out, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")

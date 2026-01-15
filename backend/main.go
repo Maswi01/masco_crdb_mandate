@@ -89,7 +89,11 @@ func main() {
 		DB:          db,
 		AuditLogger: auditLogger,
 	}
-	systemHandler := &handlers.SystemHandler{StartTime: time.Now(), Version: "dev"}
+	systemHandler := &handlers.SystemHandler{
+		StartTime:   time.Now(),
+		Version:     "dev",
+		AuditLogger: auditLogger,
+	}
 	rolesHandler := &handlers.RolesHandler{
 		DB:          db,
 		AuditLogger: auditLogger,

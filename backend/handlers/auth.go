@@ -345,6 +345,10 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(userID, "CHANGE_PASSWORD", "users", userID, "", "Password changed", GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
