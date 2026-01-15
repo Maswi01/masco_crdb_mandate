@@ -127,6 +127,7 @@ func main() {
 		r.With(handlers.RequirePermission("roles.manage")).Get("/api/roles/{id}/permissions", rolesHandler.GetRolePermissions)
 		r.With(handlers.RequirePermission("roles.manage")).Get("/api/permissions", rolesHandler.ListPermissions)
 		r.With(handlers.RequirePermission("roles.manage")).Post("/api/roles", rolesHandler.CreateRole)
+		r.With(handlers.RequirePermission("roles.manage")).Patch("/api/roles/{id}", rolesHandler.UpdateRole)
 		r.With(handlers.RequirePermission("roles.manage")).Patch("/api/roles/{id}/permissions", rolesHandler.UpdateRolePermissions)
 		r.With(handlers.RequirePermission("roles.manage")).Delete("/api/roles/{id}", rolesHandler.DeleteRole)
 		r.With(handlers.RequirePermission("users.manage")).Get("/api/users/{id}/roles-permissions", rolesHandler.GetUserRolesAndPermissions)

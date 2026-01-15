@@ -112,6 +112,7 @@ func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
+		PermissionIDs []int `json:"permission_ids"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -127,8 +128,53 @@ func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 
 	id, _ := result.LastInsertId()
 
+	// Attach permissions if provided
+	for _, permID := range req.PermissionIDs {
+		_, err := h.DB.Exec("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", id, permID)
+		if err != nil {
+			http.Error(w, "failed to set role permissions", http.StatusInternalServerError)
+			return
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"id": id, "message": "Role created successfully"})
+}
+
+// UpdateRole updates name/description for non-system roles
+func (h *RolesHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
+	roleID := chi.URLParam(r, "id")
+
+	var req struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	var isSystem bool
+	err := h.DB.QueryRow("SELECT is_system FROM roles WHERE id = ?", roleID).Scan(&isSystem)
+	if err != nil {
+		http.Error(w, "role not found", http.StatusNotFound)
+		return
+	}
+
+	if isSystem {
+		http.Error(w, "cannot modify system roles", http.StatusForbidden)
+		return
+	}
+
+	_, err = h.DB.Exec("UPDATE roles SET name = ?, description = ? WHERE id = ?", req.Name, req.Description, roleID)
+	if err != nil {
+		http.Error(w, "failed to update role", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"message": "Role updated successfully"})
 }
 
 func (h *RolesHandler) UpdateRolePermissions(w http.ResponseWriter, r *http.Request) {
