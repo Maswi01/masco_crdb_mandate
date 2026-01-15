@@ -18,11 +18,12 @@ type RolesHandler struct {
 }
 
 type Role struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	IsSystem    bool   `json:"is_system"`
-	CreatedAt   string `json:"created_at"`
+	ID                      int    `json:"id"`
+	Name                    string `json:"name"`
+	Description             string `json:"description"`
+	IsSystem                bool   `json:"is_system"`
+	CanHaveMultipleBranches bool   `json:"can_have_multiple_branches"`
+	CreatedAt               string `json:"created_at"`
 }
 
 type Permission struct {
@@ -39,7 +40,7 @@ type RoleWithPermissions struct {
 }
 
 func (h *RolesHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.DB.Query("SELECT id, name, description, is_system, created_at FROM roles ORDER BY id ASC")
+	rows, err := h.DB.Query("SELECT id, name, description, is_system, can_have_multiple_branches, created_at FROM roles ORDER BY id ASC")
 	if err != nil {
 		http.Error(w, "failed to fetch roles", http.StatusInternalServerError)
 		return
@@ -49,7 +50,7 @@ func (h *RolesHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	var roles []Role
 	for rows.Next() {
 		var role Role
-		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CreatedAt); err == nil {
+		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CanHaveMultipleBranches, &role.CreatedAt); err == nil {
 			roles = append(roles, role)
 		}
 	}
@@ -62,7 +63,7 @@ func (h *RolesHandler) GetRolePermissions(w http.ResponseWriter, r *http.Request
 	roleID := chi.URLParam(r, "id")
 
 	var role Role
-	err := h.DB.QueryRow("SELECT id, name, description, is_system, created_at FROM roles WHERE id = ?", roleID).Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CreatedAt)
+	err := h.DB.QueryRow("SELECT id, name, description, is_system, can_have_multiple_branches, created_at FROM roles WHERE id = ?", roleID).Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CanHaveMultipleBranches, &role.CreatedAt)
 	if err != nil {
 		http.Error(w, "role not found", http.StatusNotFound)
 		return
@@ -111,9 +112,10 @@ func (h *RolesHandler) ListPermissions(w http.ResponseWriter, r *http.Request) {
 
 func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name          string `json:"name"`
-		Description   string `json:"description"`
-		PermissionIDs []int  `json:"permission_ids"`
+		Name                    string `json:"name"`
+		Description             string `json:"description"`
+		CanHaveMultipleBranches bool   `json:"can_have_multiple_branches"`
+		PermissionIDs           []int  `json:"permission_ids"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -121,7 +123,7 @@ func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.DB.Exec("INSERT INTO roles (name, description, is_system) VALUES (?, ?, FALSE)", req.Name, req.Description)
+	result, err := h.DB.Exec("INSERT INTO roles (name, description, is_system, can_have_multiple_branches) VALUES (?, ?, FALSE, ?)", req.Name, req.Description, req.CanHaveMultipleBranches)
 	if err != nil {
 		http.Error(w, "failed to create role", http.StatusInternalServerError)
 		return
@@ -146,13 +148,14 @@ func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{"id": id, "message": "Role created successfully"})
 }
 
-// UpdateRole updates name/description for non-system roles
+// UpdateRole updates name/description/can_have_multiple_branches for non-system roles
 func (h *RolesHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	roleID := chi.URLParam(r, "id")
 
 	var req struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
+		Name                    string `json:"name"`
+		Description             string `json:"description"`
+		CanHaveMultipleBranches bool   `json:"can_have_multiple_branches"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -172,7 +175,7 @@ func (h *RolesHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.DB.Exec("UPDATE roles SET name = ?, description = ? WHERE id = ?", req.Name, req.Description, roleID)
+	_, err = h.DB.Exec("UPDATE roles SET name = ?, description = ?, can_have_multiple_branches = ? WHERE id = ?", req.Name, req.Description, req.CanHaveMultipleBranches, roleID)
 	if err != nil {
 		http.Error(w, "failed to update role", http.StatusInternalServerError)
 		return

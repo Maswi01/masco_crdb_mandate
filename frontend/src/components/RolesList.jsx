@@ -14,9 +14,9 @@ export default function RolesList() {
   const [editingPermissions, setEditingPermissions] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [viewMode, setViewMode] = useState('list'); // 'list', 'create', 'edit'
-  const [newRole, setNewRole] = useState({ name: '', description: '' });
+  const [newRole, setNewRole] = useState({ name: '', description: '', can_have_multiple_branches: false });
   const [newRolePermissions, setNewRolePermissions] = useState([]);
-  const [editRole, setEditRole] = useState({ name: '', description: '' });
+  const [editRole, setEditRole] = useState({ name: '', description: '', can_have_multiple_branches: false });
 
   useEffect(() => {
     fetchRoles();
@@ -27,7 +27,8 @@ export default function RolesList() {
     if (selectedRole) {
       setEditRole({
         name: selectedRole.role.name || '',
-        description: selectedRole.role.description || ''
+        description: selectedRole.role.description || '',
+        can_have_multiple_branches: selectedRole.role.can_have_multiple_branches || false
       });
     }
   }, [selectedRole]);
@@ -209,7 +210,7 @@ export default function RolesList() {
           <button
             onClick={() => {
               setViewMode('list');
-              setNewRole({ name: '', description: '' });
+              setNewRole({ name: '', description: '', can_have_multiple_branches: false });
               setNewRolePermissions([]);
             }}
             className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
@@ -250,6 +251,20 @@ export default function RolesList() {
                 rows="2"
                 placeholder="Describe this role's purpose..."
               />
+            </div>
+            <div className="md:col-span-2">
+              <label className="flex items-center gap-2 p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30">
+                <input
+                  type="checkbox"
+                  checked={newRole.can_have_multiple_branches}
+                  onChange={(e) => setNewRole({ ...newRole, can_have_multiple_branches: e.target.checked })}
+                  className="w-4 h-4"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-900 dark:text-white">Can Have Multiple Branch Assignment</div>
+                  <div className="text-xs text-gray-600 dark:text-gray-400">Users with this role can be assigned to multiple branches</div>
+                </div>
+              </label>
             </div>
             <div className="md:col-span-2 space-y-3">
               <div className="text-sm font-medium text-gray-700 dark:text-gray-300">Assign Permissions</div>
@@ -417,6 +432,20 @@ export default function RolesList() {
                         rows="2"
                       />
                     </div>
+                    <div className="md:col-span-2">
+                      <label className="flex items-center gap-2 p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600">
+                        <input
+                          type="checkbox"
+                          checked={editRole.can_have_multiple_branches}
+                          onChange={(e) => setEditRole({ ...editRole, can_have_multiple_branches: e.target.checked })}
+                          className="w-4 h-4"
+                        />
+                        <div>
+                          <div className="text-sm font-medium text-gray-900 dark:text-white">Can Have Multiple Branch Assignment</div>
+                          <div className="text-xs text-gray-600 dark:text-gray-400">Users with this role can be assigned to multiple branches</div>
+                        </div>
+                      </label>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -429,7 +458,8 @@ export default function RolesList() {
                     <button
                       onClick={() => setEditRole({
                         name: selectedRole.role.name || '',
-                        description: selectedRole.role.description || ''
+                        description: selectedRole.role.description || '',
+                        can_have_multiple_branches: selectedRole.role.can_have_multiple_branches || false
                       })}
                       className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
                     >

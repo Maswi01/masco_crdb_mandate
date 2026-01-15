@@ -105,8 +105,8 @@ export function UserRegistration() {
     if ((name.includes('system') && name.includes('admin')) || name.includes('director')) {
       return 'all';
     }
-    // Zonal Manager -> multi-branch selection
-    if (name.includes('zonal')) {
+    // If role is configured to allow multiple branches -> multi
+    if (selectedRoleObj.can_have_multiple_branches) {
       return 'multi';
     }
     // Branch Manager / Staff -> single branch
@@ -192,12 +192,12 @@ export function UserRegistration() {
       }
       userBranchId = hqBranch.id;
     } else if (mode === 'multi') {
-      // Zonal: need at least one branch selected OR select all
+      // Multi-branch role: need at least one branch selected OR select all
       if (selectedBranches.length === 0) {
         Swal.fire({
           icon: 'warning',
           title: 'Select branches',
-          text: 'Zonal role requires at least one branch selected.',
+          text: `${selectedRoleObj.name} role requires at least one branch selected.`,
         });
         return;
       }
