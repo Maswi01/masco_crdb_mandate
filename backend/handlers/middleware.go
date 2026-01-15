@@ -19,8 +19,9 @@ const (
 
 // AuthMiddleware handles authentication and authorization
 type AuthMiddleware struct {
-	DB        *sql.DB
-	JWTSecret []byte
+	DB             *sql.DB
+	JWTSecret      []byte
+	SessionManager *SessionManager
 }
 
 // RequireAuth validates JWT and loads user permissions into context
@@ -65,6 +66,15 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			return
 		}
 		userID := int(userIDFloat)
+
+		// Validate session in database (check if not revoked, expired)
+		if am.SessionManager != nil {
+			validUserID, valid := am.SessionManager.ValidateSession(tokenString)
+			if !valid || validUserID != userID {
+				http.Error(w, "Session expired or revoked", http.StatusUnauthorized)
+				return
+			}
+		}
 
 		// Load user permissions from database
 		query := `

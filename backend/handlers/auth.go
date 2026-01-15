@@ -14,8 +14,10 @@ import (
 )
 
 type AuthHandler struct {
-	DB        *sql.DB
-	JWTSecret []byte
+	DB             *sql.DB
+	JWTSecret      []byte
+	SessionManager *SessionManager
+	AuditLogger    *AuditLogger
 }
 
 type LoginRequest struct {
@@ -61,7 +63,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		LIMIT 1;
 	`
 	var (
-		userID           int
+		userID                     int
 		firstName, lastName, email string
 		passwordHash               string
 		branchIDsStr               string
@@ -195,13 +197,42 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		"user_id": userID,
 		"sub":     userID,
 		"email":   email,
-		"exp":     time.Now().Add(8 * time.Hour).Unix(),
+		"exp":     time.Now().Add(SessionDuration).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(h.JWTSecret)
 	if err != nil {
 		http.Error(w, "error issuing token", http.StatusInternalServerError)
 		return
+	}
+
+	// Generate refresh token
+	refreshClaims := jwt.MapClaims{
+		"user_id": userID,
+		"type":    "refresh",
+		"exp":     time.Now().Add(RefreshTokenDuration).Unix(),
+	}
+	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)
+	signedRefresh, err := refreshToken.SignedString(h.JWTSecret)
+	if err != nil {
+		http.Error(w, "error issuing refresh token", http.StatusInternalServerError)
+		return
+	}
+
+	// Create session in database
+	ipAddress := GetIPAddress(r)
+	userAgent := r.Header.Get("User-Agent")
+	deviceInfo := extractDeviceInfo(userAgent)
+
+	sessionID, err := h.SessionManager.CreateSession(userID, signed, signedRefresh, deviceInfo, ipAddress, userAgent)
+	if err != nil {
+		fmt.Printf("[SESSION ERROR] Failed to create session: %v\n", err)
+		// Continue even if session creation fails (for backward compatibility)
+	}
+
+	// Log successful login
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(userID, "LOGIN", "users", userID, "", fmt.Sprintf("Device: %s, IP: %s", deviceInfo, ipAddress), ipAddress)
 	}
 
 	resp := LoginResponse{
@@ -216,6 +247,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		BranchIDs:      branchIDs,
 		HasAllBranches: hasAllBranches,
 	}
+
+	fmt.Printf("[LOGIN SUCCESS] User: %s, SessionID: %s, IP: %s\n", email, sessionID, ipAddress)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
@@ -314,4 +347,101 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+// Logout revokes the current session
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		return
+	}
+
+	tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	userID, _ := r.Context().Value(UserIDKey).(int)
+	ipAddress := GetIPAddress(r)
+
+	// Revoke session
+	if h.SessionManager != nil {
+		err := h.SessionManager.RevokeSession(tokenString)
+		if err != nil {
+			fmt.Printf("[LOGOUT ERROR] Failed to revoke session: %v\n", err)
+		}
+	}
+
+	// Log logout action
+	if h.AuditLogger != nil && userID > 0 {
+		_ = h.AuditLogger.LogAction(userID, "LOGOUT", "users", userID, "", fmt.Sprintf("IP: %s", ipAddress), ipAddress)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"message": "logged out successfully"})
+}
+
+// GetActiveSessions returns all active sessions for the current user
+func (h *AuthHandler) GetActiveSessions(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(UserIDKey).(int)
+	if !ok || userID == 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	authHeader := r.Header.Get("Authorization")
+	currentToken := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+
+	sessions, err := h.SessionManager.GetActiveSessions(userID, currentToken)
+	if err != nil {
+		http.Error(w, "failed to fetch sessions", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(sessions)
+}
+
+// RevokeSession revokes a specific session by session_id
+func (h *AuthHandler) RevokeSession(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(UserIDKey).(int)
+	if !ok || userID == 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+
+	err := h.SessionManager.RevokeSessionByID(req.SessionID, userID)
+	if err != nil {
+		http.Error(w, "failed to revoke session", http.StatusInternalServerError)
+		return
+	}
+
+	ipAddress := GetIPAddress(r)
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogAction(userID, "REVOKE_SESSION", "session_tokens", 0, "", fmt.Sprintf("SessionID: %s, IP: %s", req.SessionID, ipAddress), ipAddress)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"message": "session revoked successfully"})
+}
+
+// Helper function to extract device info from User-Agent
+func extractDeviceInfo(userAgent string) string {
+	if strings.Contains(userAgent, "Mobile") {
+		return "Mobile"
+	} else if strings.Contains(userAgent, "Tablet") {
+		return "Tablet"
+	} else if strings.Contains(userAgent, "Windows") {
+		return "Windows"
+	} else if strings.Contains(userAgent, "Macintosh") || strings.Contains(userAgent, "Mac OS") {
+		return "Mac"
+	} else if strings.Contains(userAgent, "Linux") {
+		return "Linux"
+	}
+	return "Unknown"
 }

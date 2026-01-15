@@ -45,8 +45,30 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(corsMiddleware)
 
-	authHandler := &handlers.AuthHandler{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
-	authMiddleware := &handlers.AuthMiddleware{DB: db, JWTSecret: []byte(cfg.JWTSecret)}
+	// Initialize managers
+	sessionManager := handlers.NewSessionManager(db)
+	auditLogger := handlers.NewAuditLogger(db)
+
+	// Start background task for cleanup expired sessions (every hour)
+	go func() {
+		ticker := time.NewTicker(1 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			_ = sessionManager.CleanupExpiredSessions()
+		}
+	}()
+
+	authHandler := &handlers.AuthHandler{
+		DB:             db,
+		JWTSecret:      []byte(cfg.JWTSecret),
+		SessionManager: sessionManager,
+		AuditLogger:    auditLogger,
+	}
+	authMiddleware := &handlers.AuthMiddleware{
+		DB:             db,
+		JWTSecret:      []byte(cfg.JWTSecret),
+		SessionManager: sessionManager,
+	}
 	customersHandler := &handlers.CustomersHandler{DB: db}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 	mandatesHandler := &handlers.MandatesHandler{
@@ -69,6 +91,12 @@ func main() {
 		r.Use(authMiddleware.RequireAuth)
 
 		r.Post("/api/auth/change-password", authHandler.ChangePassword)
+		r.Post("/api/auth/logout", authHandler.Logout)
+		r.Get("/api/auth/sessions", authHandler.GetActiveSessions)
+		r.Post("/api/auth/revoke-session", authHandler.RevokeSession)
+
+		// Audit logs
+		r.With(handlers.RequirePermission("system.read")).Get("/api/audit-logs", auditLogger.GetAuditLogs)
 
 		// Customer routes
 		r.With(handlers.RequireAnyPermission("customers.read", "customers.create")).Get("/api/customers", customersHandler.ListCustomers)
