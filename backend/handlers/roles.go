@@ -110,9 +110,9 @@ func (h *RolesHandler) ListPermissions(w http.ResponseWriter, r *http.Request) {
 
 func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		PermissionIDs []int `json:"permission_ids"`
+		Name          string `json:"name"`
+		Description   string `json:"description"`
+		PermissionIDs []int  `json:"permission_ids"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

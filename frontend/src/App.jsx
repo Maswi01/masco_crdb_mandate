@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { AppContext, createPermissionHelpers } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
@@ -24,13 +24,20 @@ import RolesList from './components/RolesList';
 
 
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState(null);
-  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
+  const [user, setUser] = useState(() => {
+    const stored = localStorage.getItem('authUser');
+    try {
+      return stored ? JSON.parse(stored) : null;
+    } catch (_e) {
+      return null;
+    }
+  });
+  const [isAuthenticated, setIsAuthenticated] = useState(() => !!localStorage.getItem('authToken'));
+  const [currentPage, setCurrentPage] = useState(() => localStorage.getItem('currentPage') || 'dashboard');
   const [pageParams, setPageParams] = useState(null);
   const [theme, setTheme] = useState('light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
   const handleLogin = (userData) => {
@@ -39,12 +46,18 @@ export default function App() {
     setUser(userData);
     setIsAuthenticated(true);
     if (userData.token) setAuthToken(userData.token);
+    setCurrentPage('dashboard');
+    setPageParams(null);
   };
   const handleLogout = () => { 
     setIsAuthenticated(false); 
     setUser(null); 
     setAuthToken('');
+    setCurrentPage('dashboard');
+    setPageParams(null);
     localStorage.removeItem('authToken');
+    localStorage.removeItem('authUser');
+    localStorage.removeItem('currentPage');
   };
   
   const navigateToPage = (page, params = null) => {
@@ -56,6 +69,19 @@ export default function App() {
     if (authToken) localStorage.setItem('authToken', authToken);
     else localStorage.removeItem('authToken');
   }, [authToken]);
+
+  useEffect(() => {
+    setIsAuthenticated(!!authToken);
+  }, [authToken]);
+
+  useEffect(() => {
+    if (user) localStorage.setItem('authUser', JSON.stringify(user));
+    else localStorage.removeItem('authUser');
+  }, [user]);
+
+  useEffect(() => {
+    localStorage.setItem('currentPage', currentPage);
+  }, [currentPage]);
 
   if (!isAuthenticated) return <Login onLogin={handleLogin} />;
 

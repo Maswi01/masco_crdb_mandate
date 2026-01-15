@@ -17,6 +17,8 @@ async function handleResponse(response) {
     // Auto-logout on 401 so UI returns to login screen
     if (response.status === 401) {
       localStorage.removeItem('authToken');
+      localStorage.removeItem('authUser');
+      localStorage.removeItem('currentPage');
       window.location.href = '/';
       throw new Error('Session expired. Please login again.');
     }
