@@ -12,6 +12,7 @@ export default function RolesList() {
   const [selectedRole, setSelectedRole] = useState(null);
   const [editingPermissions, setEditingPermissions] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState([]);
+  const [viewMode, setViewMode] = useState('list'); // 'list', 'create', 'edit'
   const [newRole, setNewRole] = useState({ name: '', description: '' });
   const [newRolePermissions, setNewRolePermissions] = useState([]);
   const [editRole, setEditRole] = useState({ name: '', description: '' });
@@ -91,6 +92,7 @@ export default function RolesList() {
       if (res.ok) {
         setNewRole({ name: '', description: '' });
         setNewRolePermissions([]);
+        setViewMode('list');
         fetchRoles();
       } else {
         const data = await res.json();
@@ -179,6 +181,119 @@ export default function RolesList() {
     return <div className="text-gray-600 dark:text-gray-300">Loading roles...</div>;
   }
 
+  // Create Role View
+  if (viewMode === 'create') {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Create New Role</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Define a new role and assign permissions</p>
+          </div>
+          <button
+            onClick={() => {
+              setViewMode('list');
+              setNewRole({ name: '', description: '' });
+              setNewRolePermissions([]);
+            }}
+            className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Cancel
+          </button>
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+            <AlertCircle className="w-4 h-4" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label htmlFor="role_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Role Name</label>
+              <input
+                id="role_name"
+                name="role_name"
+                type="text"
+                value={newRole.name}
+                onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                placeholder="e.g., Custom Manager"
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="role_description" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Description</label>
+              <textarea
+                id="role_description"
+                name="role_description"
+                value={newRole.description}
+                onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                rows="2"
+                placeholder="Describe this role's purpose..."
+              />
+            </div>
+            <div className="md:col-span-2 space-y-3">
+              <div className="text-sm font-medium text-gray-700 dark:text-gray-300">Assign Permissions</div>
+              {Object.entries(groupPermissionsByResource()).map(([resource, perms]) => (
+                <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
+                  <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
+                  <div className="space-y-2">
+                    {perms.map(perm => {
+                      const checkboxId = `new-perm-${resource}-${perm.id}`;
+                      return (
+                        <label key={perm.id} htmlFor={checkboxId} className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            id={checkboxId}
+                            type="checkbox"
+                            checked={newRolePermissions.includes(perm.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setNewRolePermissions([...newRolePermissions, perm.id]);
+                              } else {
+                                setNewRolePermissions(newRolePermissions.filter(id => id !== perm.id));
+                              }
+                            }}
+                            className="mt-1"
+                          />
+                          <div>
+                            <div className="text-sm font-medium text-gray-900 dark:text-white">{perm.name}</div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={createRole}
+              disabled={!newRole.name.trim()}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Create Role
+            </button>
+            <button
+              onClick={() => {
+                setNewRole({ name: '', description: '' });
+                setNewRolePermissions([]);
+              }}
+              className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // List View
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -187,7 +302,7 @@ export default function RolesList() {
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Manage system roles and their permissions</p>
         </div>
         <button
-          onClick={() => document.getElementById('create-role-form')?.scrollIntoView({ behavior: 'smooth' })}
+          onClick={() => setViewMode('create')}
           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-sm"
         >
           <Plus className="w-4 h-4" />
@@ -202,107 +317,11 @@ export default function RolesList() {
         </div>
       )}
 
-      <div id="create-role-form" className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Create Role</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Define a new role and assign permissions</p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label htmlFor="role_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Role Name</label>
-            <input
-              id="role_name"
-              name="role_name"
-              type="text"
-              value={newRole.name}
-              onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-              placeholder="e.g., Custom Manager"
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="role_description" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Description</label>
-            <textarea
-              id="role_description"
-              name="role_description"
-              value={newRole.description}
-              onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-              rows="2"
-              placeholder="Describe this role's purpose..."
-            />
-          </div>
-          <div className="md:col-span-2 space-y-3">
-            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">Assign Permissions</div>
-            {Object.entries(groupPermissionsByResource()).map(([resource, perms]) => (
-              <div key={resource} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
-                <h4 className="font-medium text-gray-900 dark:text-white mb-2 capitalize">{resource}</h4>
-                <div className="space-y-2">
-                  {perms.map(perm => {
-                    const checkboxId = `new-perm-${resource}-${perm.id}`;
-                    return (
-                      <label key={perm.id} htmlFor={checkboxId} className="flex items-start gap-2 cursor-pointer">
-                        <input
-                          id={checkboxId}
-                          type="checkbox"
-                          checked={newRolePermissions.includes(perm.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setNewRolePermissions([...newRolePermissions, perm.id]);
-                            } else {
-                              setNewRolePermissions(newRolePermissions.filter(id => id !== perm.id));
-                            }
-                          }}
-                          className="mt-1"
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-gray-900 dark:text-white">{perm.name}</div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">{perm.description}</div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={createRole}
-            disabled={!newRole.name.trim()}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Create Role
-          </button>
-          <button
-            onClick={() => {
-              setNewRole({ name: '', description: '' });
-              setNewRolePermissions([]);
-            }}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
-
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Roles</h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Select a role to view and edit permissions</p>
-            </div>
-            <button
-              onClick={() => document.getElementById('create-role-form')?.scrollIntoView({ behavior: 'smooth' })}
-              className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
-            >
-              <Plus className="w-4 h-4" />
-              New
-            </button>
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Roles</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400">Select a role to view and edit permissions</p>
           </div>
 
           <div className="space-y-2">
