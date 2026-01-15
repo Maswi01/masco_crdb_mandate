@@ -142,6 +142,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 <FileText className="w-4 h-4" /> Callback Audit Log
               </button>
               <button
+                id="nav_audit_log"
+                name="nav_audit_log"
+                type="button"
+                onClick={() => setCurrentPage('auditLog')}
+                className={itemClasses('auditLog')}
+              >
+                <Shield className="w-4 h-4" /> Audit Log
+              </button>
+              <button
                 id="nav_ipsec_tunnels"
                 name="nav_ipsec_tunnels"
                 type="button"
@@ -361,6 +370,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               className={itemClasses('callbackAuditLog')}
             >
               <FileText className="w-4 h-4" /> Callback Audit Log
+            </button>
+            <button
+              id="nav_audit_log_mobile"
+              name="nav_audit_log_mobile"
+              type="button"
+              onClick={() => {
+                setCurrentPage('auditLog');
+                setSidebarOpen(false);
+              }}
+              className={itemClasses('auditLog')}
+            >
+              <Shield className="w-4 h-4" /> Audit Log
             </button>
             <button
               id="nav_ipsec_tunnels_mobile"

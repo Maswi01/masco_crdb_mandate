@@ -21,6 +21,7 @@ import { CustomerReports } from './components/CustomerReports';
 import CallbackAuditLog from './components/CallbackAuditLog';
 import CrdbRequestsLog from './components/CrdbRequestsLog';
 import RolesList from './components/RolesList';
+import AuditLog from './components/AuditLog';
 
 
 export default function App() {
@@ -143,6 +144,7 @@ export default function App() {
               {currentPage === 'callbackAuditLog' && <CallbackAuditLog />}
               {currentPage === 'crdbRequestsLog' && <CrdbRequestsLog />}
               {currentPage === 'roles' && <RolesList />}
+              {currentPage === 'auditLog' && <AuditLog />}
             </div>
           </div>
         </div>
