@@ -1,14 +1,15 @@
 package handlers
 
 import (
-	"masco_crdb_backend/models"
 	"database/sql"
 	"encoding/json"
+	"masco_crdb_backend/models"
 	"net/http"
 )
 
 type SettingsHandler struct {
-	DB *sql.DB
+	DB          *sql.DB
+	AuditLogger *AuditLogger
 }
 
 // ListSettings returns all stored settings.
@@ -74,6 +75,10 @@ func (h *SettingsHandler) UpdateSettings(w http.ResponseWriter, r *http.Request)
 	if err := tx.Commit(); err != nil {
 		http.Error(w, "failed to commit settings", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_SETTINGS", "settings", 0, nil, incoming, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")

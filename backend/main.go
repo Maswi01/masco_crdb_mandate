@@ -69,18 +69,31 @@ func main() {
 		JWTSecret:      []byte(cfg.JWTSecret),
 		SessionManager: sessionManager,
 	}
-	customersHandler := &handlers.CustomersHandler{DB: db}
+	customersHandler := &handlers.CustomersHandler{
+		DB:          db,
+		AuditLogger: auditLogger,
+	}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 	mandatesHandler := &handlers.MandatesHandler{
 		DB:              db,
 		TokenManager:    handlers.NewTokenManager(),
 		PaymentsHandler: paymentsHandler,
+		AuditLogger:     auditLogger,
 	}
 	reportHandler := &handlers.ReportHandler{DB: db}
-	usersHandler := &handlers.UsersHandler{DB: db}
-	settingsHandler := &handlers.SettingsHandler{DB: db}
+	usersHandler := &handlers.UsersHandler{
+		DB:          db,
+		AuditLogger: auditLogger,
+	}
+	settingsHandler := &handlers.SettingsHandler{
+		DB:          db,
+		AuditLogger: auditLogger,
+	}
 	systemHandler := &handlers.SystemHandler{StartTime: time.Now(), Version: "dev"}
-	rolesHandler := &handlers.RolesHandler{DB: db}
+	rolesHandler := &handlers.RolesHandler{
+		DB:          db,
+		AuditLogger: auditLogger,
+	}
 
 	// Public routes (no auth required)
 	r.Post("/api/auth/login", authHandler.Login)

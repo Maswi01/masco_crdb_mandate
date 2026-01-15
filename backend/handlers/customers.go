@@ -12,7 +12,8 @@ import (
 )
 
 type CustomersHandler struct {
-	DB *sql.DB
+	DB          *sql.DB
+	AuditLogger *AuditLogger
 }
 
 // Branch represents a bank branch for dropdowns and listings.
@@ -132,6 +133,10 @@ func (h *CustomersHandler) CreateBranch(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "CREATE_BRANCH", "branches", int(id), nil, req, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -208,6 +213,10 @@ func (h *CustomersHandler) CreateCustomer(w http.ResponseWriter, r *http.Request
 		log.Printf("CreateCustomer: failed to read inserted id: %v", err)
 		http.Error(w, "failed to read inserted id", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "CREATE_CUSTOMER", "customers", int(id), nil, req, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")

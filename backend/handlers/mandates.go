@@ -24,6 +24,7 @@ type MandatesHandler struct {
 	DB              *sql.DB
 	TokenManager    *TokenManager
 	PaymentsHandler *PaymentsHandler
+	AuditLogger     *AuditLogger
 }
 
 // CreateMandateRequest is the payload for creating a mandate
@@ -491,6 +492,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(userID, "CREATE_MANDATE", "mandates", 0, nil, req, GetIPAddress(r))
+	}
+
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"status":     "SUCCESS",
@@ -733,6 +738,10 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		fmt.Printf("[LIQUIDATION UPDATE ERROR] %v\n", err)
 		http.Error(w, "db update failed", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(userID, "LIQUIDATE_MANDATE", "mandates", req.MandateID, nil, req, GetIPAddress(r))
 	}
 
 	w.WriteHeader(http.StatusCreated)

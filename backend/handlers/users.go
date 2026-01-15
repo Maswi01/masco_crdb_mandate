@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -12,7 +13,8 @@ import (
 )
 
 type UsersHandler struct {
-	DB *sql.DB
+	DB          *sql.DB
+	AuditLogger *AuditLogger
 }
 
 type CreateUserRequest struct {
@@ -232,6 +234,11 @@ func (h *UsersHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.AuditLogger != nil {
+		uid, _ := strconv.Atoi(userID)
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_USER", "users", uid, nil, req, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
@@ -259,6 +266,11 @@ func (h *UsersHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request) 
 	if _, err := h.DB.Exec(q, req.Status, userID); err != nil {
 		http.Error(w, "failed to update status", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		uid, _ := strconv.Atoi(userID)
+		_ = h.AuditLogger.LogAction(0, "UPDATE_USER_STATUS", "users", uid, "", req.Status, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -337,6 +349,11 @@ func (h *UsersHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request)
 	if _, err := h.DB.Exec(q, string(hash), userID); err != nil {
 		http.Error(w, "failed to reset password", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		uid, _ := strconv.Atoi(userID)
+		_ = h.AuditLogger.LogAction(0, "RESET_USER_PASSWORD", "users", uid, "", "Password reset", GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")

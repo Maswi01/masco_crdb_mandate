@@ -13,7 +13,8 @@ import (
 )
 
 type RolesHandler struct {
-	DB *sql.DB
+	DB          *sql.DB
+	AuditLogger *AuditLogger
 }
 
 type Role struct {
@@ -137,6 +138,10 @@ func (h *RolesHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "CREATE_ROLE", "roles", int(id), nil, req, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"id": id, "message": "Role created successfully"})
 }
@@ -171,6 +176,11 @@ func (h *RolesHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "failed to update role", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		rid, _ := strconv.Atoi(roleID)
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_ROLE", "roles", rid, nil, req, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -215,6 +225,11 @@ func (h *RolesHandler) UpdateRolePermissions(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	if h.AuditLogger != nil {
+		rid, _ := strconv.Atoi(roleID)
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_ROLE_PERMISSIONS", "role_permissions", rid, nil, req.PermissionIDs, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"message": "Role permissions updated successfully"})
 }
@@ -238,6 +253,11 @@ func (h *RolesHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "failed to delete role", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		rid, _ := strconv.Atoi(roleID)
+		_ = h.AuditLogger.LogAction(0, "DELETE_ROLE", "roles", rid, "", "", GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -337,6 +357,10 @@ func (h *RolesHandler) UpdateUserRoles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_USER_ROLES", "user_roles", userID, nil, req.RoleIDs, GetIPAddress(r))
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"message": "User roles updated successfully"})
 }
@@ -378,6 +402,10 @@ func (h *RolesHandler) UpdateUserBranchAccess(w http.ResponseWriter, r *http.Req
 		log.Printf("Failed to update branch_id for user %d: %v", userID, err)
 		http.Error(w, "failed to update branch access", http.StatusInternalServerError)
 		return
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_USER_BRANCH_ACCESS", "users", userID, nil, req, GetIPAddress(r))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
