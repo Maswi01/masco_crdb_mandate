@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Edit, Trash2, Plus, AlertCircle } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { API_BASE_URL } from '../api';
 import { useApp } from '../context/AppContext';
 
@@ -150,7 +151,19 @@ export default function RolesList() {
   };
 
   const deleteRole = async (roleId) => {
-    if (!confirm('Are you sure you want to delete this role?')) return;
+    const result = await Swal.fire({
+      title: 'Delete Role?',
+      text: 'This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel'
+    });
+
+    if (!result.isConfirmed) return;
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/roles/${roleId}`, {
         method: 'DELETE',
@@ -159,12 +172,15 @@ export default function RolesList() {
       if (res.ok) {
         fetchRoles();
         setSelectedRole(null);
+        Swal.fire('Deleted!', 'Role has been deleted.', 'success');
       } else {
         const data = await res.json();
         setError(data.message || 'Failed to delete role');
+        Swal.fire('Error', data.message || 'Failed to delete role', 'error');
       }
     } catch (err) {
       setError('Error: ' + err.message);
+      Swal.fire('Error', err.message, 'error');
     }
   };
 
@@ -337,12 +353,9 @@ export default function RolesList() {
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-start gap-2">
-                    <Shield className={`w-5 h-5 mt-0.5 ${role.is_system ? 'text-amber-500' : 'text-indigo-600'}`} />
+                    <Shield className="w-5 h-5 mt-0.5 text-indigo-600 dark:text-indigo-400" />
                     <div>
                       <div className="font-medium text-gray-900 dark:text-white">{role.name}</div>
-                      {role.is_system && (
-                        <span className="text-xs text-amber-600 dark:text-amber-400">System Role</span>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -359,35 +372,28 @@ export default function RolesList() {
                 <div>
                   <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedRole.role.name}</h2>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{selectedRole.role.description}</p>
-                  {selectedRole.role.is_system && (
-                    <span className="inline-block mt-2 text-xs px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 rounded">
-                      System Role (Read Only)
-                    </span>
-                  )}
                 </div>
-                {!selectedRole.role.is_system && (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setEditingPermissions(!editingPermissions)}
-                      className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium"
-                    >
-                      <Edit className="w-4 h-4" />
-                      {editingPermissions ? 'Done Editing' : 'Edit Permissions'}
-                    </button>
-                    <button
-                      onClick={() => deleteRole(selectedRole.role.id)}
-                      className="inline-flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 font-medium"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Delete Role
-                    </button>
-                  </div>
-                )}
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setEditingPermissions(!editingPermissions)}
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium"
+                  >
+                    <Edit className="w-4 h-4" />
+                    {editingPermissions ? 'Done Editing' : 'Edit Permissions'}
+                  </button>
+                  <button
+                    onClick={() => deleteRole(selectedRole.role.id)}
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 font-medium"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Role
+                  </button>
+                </div>
               </div>
 
-              {!selectedRole.role.is_system && (
-                <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3 bg-blue-50 dark:bg-blue-900/20">
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">✏️ Edit Role Details</h3>
+              {/* Edit Role Details */}
+              <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3 bg-blue-50 dark:bg-blue-900/20">
+                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">✏️ Edit Role Details</h3>
                   <div className="grid md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label htmlFor="edit_role_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Role Name</label>
@@ -431,12 +437,12 @@ export default function RolesList() {
                     </button>
                   </div>
                 </div>
-              )}
 
+              {/* Permissions Section */}
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Permissions</h3>
-                  {!selectedRole.role.is_system && !editingPermissions && (
+                  {!editingPermissions && (
                     <button
                       onClick={() => setEditingPermissions(true)}
                       className="text-xs px-2 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded hover:bg-indigo-200 dark:hover:bg-indigo-900/50"
@@ -445,7 +451,7 @@ export default function RolesList() {
                     </button>
                   )}
                 </div>
-                {editingPermissions && !selectedRole.role.is_system ? (
+                {editingPermissions ? (
                   <div className="space-y-4 border border-indigo-200 dark:border-indigo-700 rounded-lg p-4 bg-indigo-50 dark:bg-indigo-900/20">
                     <div className="flex items-center justify-between mb-3">
                       <h4 className="font-medium text-gray-900 dark:text-white">Update Permissions</h4>
