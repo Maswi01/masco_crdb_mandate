@@ -74,9 +74,14 @@ func main() {
 		AuditLogger: auditLogger,
 	}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
+	tokenManager := handlers.NewTokenManager()
+
+	// Start background token refresh (fetches immediately, then every 55 minutes)
+	tokenManager.StartBackgroundRefresh()
+
 	mandatesHandler := &handlers.MandatesHandler{
 		DB:              db,
-		TokenManager:    handlers.NewTokenManager(),
+		TokenManager:    tokenManager,
 		PaymentsHandler: paymentsHandler,
 		AuditLogger:     auditLogger,
 	}

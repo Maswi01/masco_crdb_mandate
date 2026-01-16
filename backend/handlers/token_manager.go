@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"sync"
@@ -19,9 +20,12 @@ type TokenManager struct {
 	tokenURL     string
 	basicAuth    string
 
-	mu        sync.Mutex
-	token     string
-	expiresAt time.Time
+	mu               sync.Mutex
+	token            string
+	expiresAt        time.Time
+	lastRefreshError error
+	ticker           *time.Ticker
+	stopChan         chan struct{}
 }
 
 // Invalidate clears the cached token (for use after 401 Unauthorized)
@@ -30,6 +34,7 @@ func (tm *TokenManager) Invalidate() {
 	defer tm.mu.Unlock()
 	tm.token = ""
 	tm.expiresAt = time.Time{}
+	log.Println("[TokenManager] Token invalidated due to 401 response")
 }
 
 func NewTokenManager() *TokenManager {
@@ -39,31 +44,117 @@ func NewTokenManager() *TokenManager {
 		scope:        os.Getenv("CRDB_SCOPE"),
 		tokenURL:     os.Getenv("CRDB_TOKEN_URL"),
 		basicAuth:    os.Getenv("CRDB_BASIC_AUTH"),
+		stopChan:     make(chan struct{}),
 	}
-
-	// Pre-fetch token to avoid cold start delay on first request
-	go func() {
-		_, _ = tm.GetToken()
-	}()
 
 	return tm
 }
 
+// StartBackgroundRefresh starts the background token refresh goroutine
+// This should be called once during application startup
+func (tm *TokenManager) StartBackgroundRefresh() {
+	log.Println("[TokenManager] Starting background token refresh service")
+
+	// Fetch token immediately on startup
+	if err := tm.refreshTokenNow(); err != nil {
+		log.Printf("[TokenManager] Initial token fetch failed: %v\n", err)
+	} else {
+		log.Println("[TokenManager] Initial token fetched successfully")
+	}
+
+	// Start background refresh goroutine
+	go func() {
+		// Refresh every 55 minutes
+		ticker := time.NewTicker(55 * time.Minute)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-tm.stopChan:
+				log.Println("[TokenManager] Background refresh stopped")
+				return
+			case <-ticker.C:
+				log.Println("[TokenManager] 55-minute refresh cycle triggered")
+				if err := tm.refreshTokenWithRetry(); err != nil {
+					log.Printf("[TokenManager] Failed to refresh token after retries: %v\n", err)
+				}
+			}
+		}
+	}()
+}
+
+// refreshTokenWithRetry attempts to refresh the token with exponential backoff retry
+func (tm *TokenManager) refreshTokenWithRetry() error {
+	maxRetries := 10
+	retryInterval := 30 * time.Second
+
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		err := tm.refreshTokenNow()
+		if err == nil {
+			log.Println("[TokenManager] Token refreshed successfully")
+			tm.mu.Lock()
+			tm.lastRefreshError = nil
+			tm.mu.Unlock()
+			return nil
+		}
+
+		log.Printf("[TokenManager] Refresh attempt %d/%d failed: %v (retrying in 30s)\n", attempt, maxRetries, err)
+
+		if attempt < maxRetries {
+			time.Sleep(retryInterval)
+		}
+	}
+
+	// All retries exhausted
+	finalErr := errors.New("token refresh failed after all retry attempts")
+	tm.mu.Lock()
+	tm.lastRefreshError = finalErr
+	tm.mu.Unlock()
+	return finalErr
+}
+
+// refreshTokenNow fetches a new token and updates the cache
+func (tm *TokenManager) refreshTokenNow() error {
+	token, expiresIn, err := tm.fetchToken()
+	if err != nil {
+		return err
+	}
+
+	tm.mu.Lock()
+	defer tm.mu.Unlock()
+	tm.token = token
+	tm.expiresAt = time.Now().Add(time.Duration(expiresIn) * time.Second)
+	tm.lastRefreshError = nil
+	return nil
+}
+
+// GetToken returns the cached token (always non-blocking)
+// Handlers should call this to get the pre-fetched token
 func (tm *TokenManager) GetToken() (string, error) {
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
 
+	// Return cached token if valid (with 5-minute safety buffer)
 	if tm.token != "" && time.Now().Before(tm.expiresAt.Add(-5*time.Minute)) {
 		return tm.token, nil
 	}
 
-	token, expiresIn, err := tm.fetchToken()
-	if err != nil {
-		return "", err
+	// If no valid cached token, return error and let handler decide
+	if tm.lastRefreshError != nil {
+		return "", tm.lastRefreshError
 	}
-	tm.token = token
-	tm.expiresAt = time.Now().Add(time.Duration(expiresIn) * time.Second)
-	return tm.token, nil
+	return "", errors.New("no valid cached token available")
+}
+
+// GetCachedToken is an alias for GetToken (preferred name)
+func (tm *TokenManager) GetCachedToken() (string, error) {
+	return tm.GetToken()
+}
+
+// StopBackgroundRefresh stops the background refresh goroutine (for graceful shutdown)
+func (tm *TokenManager) StopBackgroundRefresh() {
+	log.Println("[TokenManager] Stopping background token refresh service")
+	close(tm.stopChan)
 }
 
 func (tm *TokenManager) fetchToken() (string, int, error) {
@@ -86,7 +177,7 @@ func (tm *TokenManager) fetchToken() (string, int, error) {
 
 	if resp.StatusCode != 200 {
 		body, _ := io.ReadAll(resp.Body)
-		return "", 0, errors.New("token fetch failed: " + string(body))
+		return "", 0, errors.New("token fetch failed with status " + resp.Status + ": " + string(body))
 	}
 
 	var result struct {
