@@ -55,9 +55,11 @@ func NewTokenManager() *TokenManager {
 func (tm *TokenManager) StartBackgroundRefresh() {
 	log.Println("[TokenManager] Starting background token refresh service")
 
-	// Fetch token immediately on startup
-	if err := tm.refreshTokenNow(); err != nil {
-		log.Printf("[TokenManager] Initial token fetch failed: %v\n", err)
+	// Fetch token immediately on startup with persistent retry
+	log.Println("[TokenManager] Fetching initial token...")
+	if err := tm.refreshTokenWithRetry(); err != nil {
+		log.Printf("[TokenManager] CRITICAL: Initial token fetch failed after all retries: %v\n", err)
+		log.Println("[TokenManager] Will retry on next 55-minute cycle")
 	} else {
 		log.Println("[TokenManager] Initial token fetched successfully")
 	}
