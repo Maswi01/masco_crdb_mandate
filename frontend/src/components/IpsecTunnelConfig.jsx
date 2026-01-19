@@ -343,7 +343,11 @@ export function IpsecTunnelConfig() {
                     onChange={(e) => setFormData((prev) => ({ ...prev, remoteSubnets: e.target.value }))}
                   />
                 </div>
-              </div>htmlFor="local-id-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="local-id-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Local ID
                   </label>
                   <input
@@ -362,26 +366,22 @@ export function IpsecTunnelConfig() {
                   <input
                     id="remote-id-input"
                     name="remoteId"
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Remote ID
-                  </label>
-                  <input
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-sm"
                     value={formData.remoteId}
                     onChange={(e) => setFormData((prev) => ({ ...prev, remoteId: e.target.value }))}
                   />
-                </div>htmlFor="psk-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="psk-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Pre-Shared Key (PSK)
                 </label>
                 <div className="flex items-center gap-2">
                   <input
                     id="psk-input"
-                    name="psk"lassName="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Pre-Shared Key (PSK)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
+                    name="psk"
                     type={showPsk ? 'text' : 'password'}
                     className="flex-1 px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-sm"
                     placeholder="Leave blank to keep existing secret"
