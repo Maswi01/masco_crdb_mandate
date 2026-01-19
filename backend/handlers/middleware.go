@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -166,6 +168,65 @@ func RequireAnyPermission(permissions ...string) func(http.Handler) http.Handler
 				http.Error(w, fmt.Sprintf("Missing any of required permissions: %v", permissions), http.StatusForbidden)
 				return
 			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RateLimitMiddleware provides a simple fixed-window rate limiter per client IP.
+// It defaults to allowing maxRequests within the given window duration.
+func RateLimitMiddleware(maxRequests int, window time.Duration) func(http.Handler) http.Handler {
+	type clientBucket struct {
+		count     int
+		expiresAt time.Time
+	}
+
+	buckets := make(map[string]*clientBucket)
+	var mu sync.Mutex
+
+	// Cleanup goroutine to remove expired buckets periodically
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			mu.Lock()
+			now := time.Now()
+			for ip, bucket := range buckets {
+				if now.After(bucket.expiresAt) {
+					delete(buckets, ip)
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ip := r.RemoteAddr
+			mu.Lock()
+			bucket, ok := buckets[ip]
+			now := time.Now()
+			if !ok || now.After(bucket.expiresAt) {
+				bucket = &clientBucket{count: 0, expiresAt: now.Add(window)}
+				buckets[ip] = bucket
+			}
+
+			bucket.count++
+			remaining := maxRequests - bucket.count
+			resetSeconds := int(bucket.expiresAt.Sub(now).Seconds())
+
+			// Set rate limit headers for transparency
+			w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", maxRequests))
+			w.Header().Set("X-RateLimit-Remaining", fmt.Sprintf("%d", remaining))
+			w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", resetSeconds))
+
+			if bucket.count > maxRequests {
+				mu.Unlock()
+				http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+				return
+			}
+			mu.Unlock()
 
 			next.ServeHTTP(w, r)
 		})

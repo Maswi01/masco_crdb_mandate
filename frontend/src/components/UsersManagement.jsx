@@ -1,23 +1,34 @@
-import React, { useEffect, useState } from 'react';
-import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield, UserPlus, Search } from 'lucide-react';
 import UserRolesEditor from './UserRolesEditor';
 import Swal from 'sweetalert2';
 import { fetchUsers, updateUserStatus, resetUserPassword } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function UsersManagement() {
-  const { user, authToken, setCurrentPage } = useApp();
-  const [users, setUsers] = useState([]);
+  const { user, authToken, setCurrentPage, getViewState, updateViewState } = useApp();
   const [loading, setLoading] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [showRolesEditor, setShowRolesEditor] = useState(false);
+  const viewState = getViewState('users');
+  const { search = '', page = 1, pageSize = 20 } = viewState;
+  const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
 
   useEffect(() => {
     const load = async () => {
       try {
         setLoading(true);
-        const data = await fetchUsers(authToken);
-        setUsers(data || []);
+        const result = await fetchUsers(authToken, { page, pageSize, search });
+        // Handle both paginated response (with data/page/total) and legacy array response
+        if (result && typeof result === 'object') {
+          if (Array.isArray(result)) {
+            setResponse({ data: result, page: 1, page_size: result.length, total: result.length, total_pages: 1 });
+          } else {
+            setResponse(result);
+          }
+        } else {
+          setResponse({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
+        }
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('Failed to load users', err);
@@ -27,7 +38,7 @@ export function UsersManagement() {
       }
     };
     load();
-  }, [authToken]);
+  }, [authToken, page, pageSize, search]);
 
   const canManageUsers = Array.isArray(user?.permissions)
     && user.permissions.some((p) => p === 'users.manage');
@@ -46,9 +57,10 @@ export function UsersManagement() {
     if (!confirm.isConfirmed) return;
     try {
       await updateUserStatus(targetUser.id, newStatus, authToken);
-      setUsers((prev) =>
-        prev.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u))
-      );
+      setResponse((prev) => ({
+        ...prev,
+        data: prev.data.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u)),
+      }));
       Swal.fire({
         icon: 'success',
         title: 'Status updated',
@@ -94,6 +106,9 @@ export function UsersManagement() {
     return 'bg-gray-100 text-gray-700';
   };
 
+  const filteredUsers = response.data || [];
+  const totalPages = response.total_pages || 1;
+
   if (!canManageUsers) {
     return (
       <div className="p-6 bg-white dark:bg-gray-800 rounded-lg shadow">
@@ -117,6 +132,17 @@ export function UsersManagement() {
             </p>
           </div>
         </div>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => updateViewState('users', { search: e.target.value })}
+              placeholder="Search name, email, branch"
+              className="pl-9 pr-3 py-2 text-sm border rounded-lg dark:bg-gray-800 dark:border-gray-700"
+            />
+          </div>
         <button
           type="button"
           onClick={() => setCurrentPage('userRegistration')}
@@ -124,8 +150,7 @@ export function UsersManagement() {
         >
           <UserPlus className="w-4 h-4" />
           New User
-        </button>
-      </div>
+        </button>        </div>      </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
         <table className="w-full min-w-[900px]">
@@ -156,7 +181,7 @@ export function UsersManagement() {
                 </td>
               </tr>
             )}
-            {!loading && users.length === 0 && (
+            {!loading && filteredUsers.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-500">
                   No users found.
@@ -164,7 +189,7 @@ export function UsersManagement() {
               </tr>
             )}
             {!loading &&
-              users.map((u) => {
+              filteredUsers.map((u) => {
                 // Parse branch_ids from users table
                 const branchIdsStr = u.branch_id || u.branch || '';
                 const branchIds = branchIdsStr
@@ -244,6 +269,39 @@ export function UsersManagement() {
               })}
             </tbody>
         </table>
+      </div>
+
+      <div className="flex items-center justify-between py-4">
+        <div className="text-sm text-gray-600 dark:text-gray-400">
+          {response.total > 0 ? (
+            <>
+              Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, response.total)} of {response.total} users
+            </>
+          ) : (
+            'No users'
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => updateViewState('users', { page: page - 1 })}
+            className="px-3 py-2 text-sm font-medium border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600"
+          >
+            Previous
+          </button>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => updateViewState('users', { page: page + 1 })}
+            className="px-3 py-2 text-sm font-medium border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600"
+          >
+            Next
+          </button>
+        </div>
       </div>
 
       {showRolesEditor && editingUser && (

@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Users, Phone, Building2, CreditCard, UserPlus, Search } from 'lucide-react';
 import { fetchCustomers } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function CustomerList() {
-  const { setCurrentPage, user, authToken } = useApp();
+  const { setCurrentPage, user, authToken, getViewState, updateViewState } = useApp();
   const [showRegistration, setShowRegistration] = useState(false);
-  const [search, setSearch] = useState('');
-  const [customers, setCustomers] = useState([]);
+  const viewState = getViewState('customers');
+  const { search = '', page = 1, pageSize = 20 } = viewState;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
 
   useEffect(() => {
     let mounted = true;
@@ -17,9 +18,18 @@ export function CustomerList() {
       setLoading(true);
       setError('');
       try {
-        const data = await fetchCustomers(authToken);
+        const result = await fetchCustomers(authToken, { page, pageSize, search });
         if (!mounted) return;
-        setCustomers(data || []);
+        // Handle both paginated response (with data/page/total) and legacy array response
+        if (result && typeof result === 'object') {
+          if (Array.isArray(result)) {
+            setResponse({ data: result, page: 1, page_size: result.length, total: result.length, total_pages: 1 });
+          } else {
+            setResponse(result);
+          }
+        } else {
+          setResponse({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
+        }
       } catch (err) {
         console.error(err);
         if (mounted) setError('Failed to load customers');
@@ -31,57 +41,25 @@ export function CustomerList() {
     return () => {
       mounted = false;
     };
-  }, [authToken]);
+  }, [authToken, page, pageSize, search]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
-  const visibleCustomers = useMemo(() => {
-    if (!customers) return [];
-    
-    // If user has all branches access, show all customers
-    if (userHasAllBranches) return customers;
-
-    // If user has specific branch IDs, filter by those
+  // Filter visible customers by branch
+  const visibleCustomers = response.data.filter((c) => {
+    if (userHasAllBranches) return true;
     if (userBranchIds.length > 0) {
-      return customers.filter((c) => {
-        const custBranchId = c.branch_id || c.branchId;
-        return custBranchId && userBranchIds.includes(custBranchId);
-      });
+      const custBranchId = c.branch_id || c.branchId;
+      return custBranchId && userBranchIds.includes(custBranchId);
     }
-
-    // Fallback: filter by branch name (for backwards compatibility)
     if (userBranchName) {
-      return customers.filter((c) => {
-        const branch = c.branchName || c.branch_name || c.branch;
-        return branch === userBranchName;
-      });
+      const branch = c.branchName || c.branch_name || c.branch;
+      return branch === userBranchName;
     }
-
-    return customers;
-  }, [customers, userHasAllBranches, userBranchIds, userBranchName]);
-
-  const filteredCustomers = useMemo(() => {
-    const term = search.toLowerCase();
-    if (!term) return visibleCustomers;
-
-    return visibleCustomers.filter((c) => {
-      const firstName = c.firstName || c.first_name;
-      const middleName = c.middleName || c.middle_name;
-      const surname = c.surname;
-      const name = [firstName, middleName, surname].filter(Boolean).join(' ').toLowerCase();
-      const account = (c.accountNumber || c.account_number || '').toLowerCase();
-      const check = (c.checkNumber || c.check_number || '').toLowerCase();
-      const phone = (c.phoneNumber || c.phone_number || c.phone || '').toLowerCase();
-      return (
-        name.includes(term) ||
-        account.includes(term) ||
-        check.includes(term) ||
-        phone.includes(term)
-      );
-    });
-  }, [search, visibleCustomers]);
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -113,7 +91,7 @@ export function CustomerList() {
             name="customerlist_search"
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => updateViewState('customers', { search: e.target.value, page: 1 })}
             className="w-full pl-9 pr-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
             placeholder="Search by name, account, check or phone"
           />
@@ -139,9 +117,9 @@ export function CustomerList() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-            {filteredCustomers.map((c, index) => (
+            {visibleCustomers.map((c, index) => (
               <tr key={c.id}>
-                <td className="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{index + 1}</td>
+                <td className="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{(page - 1) * pageSize + index + 1}</td>
                 <td className="px-6 py-4 text-sm">
                   <div className="font-semibold text-gray-900 dark:text-gray-100">
                     {(c.firstName || c.first_name) && `${c.firstName || c.first_name} `}
@@ -172,6 +150,39 @@ export function CustomerList() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="flex items-center justify-between py-4">
+        <div className="text-sm text-gray-600 dark:text-gray-400">
+          {response.total > 0 ? (
+            <>
+              Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, response.total)} of {response.total} customers
+            </>
+          ) : (
+            'No customers'
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => updateViewState('customers', { page: page - 1 })}
+            className="px-3 py-2 text-sm font-medium border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600"
+          >
+            Previous
+          </button>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Page {page} of {response.total_pages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= response.total_pages}
+            onClick={() => updateViewState('customers', { page: page + 1 })}
+            className="px-3 py-2 text-sm font-medium border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600"
+          >
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

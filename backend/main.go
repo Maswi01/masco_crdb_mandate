@@ -44,6 +44,7 @@ func main() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(corsMiddleware)
+	r.Use(handlers.RateLimitMiddleware(100, 5*time.Minute))
 
 	// Initialize managers
 	sessionManager := handlers.NewSessionManager(db)
@@ -107,6 +108,7 @@ func main() {
 	// Public routes (no auth required)
 	r.Post("/api/auth/login", authHandler.Login)
 	r.Post("/api/crdb/callback", mandatesHandler.CrdbUnifiedCallback)
+	r.Get("/api/docs", handlers.APIDocs)
 
 	// Protected routes (auth required)
 	r.Group(func(r chi.Router) {

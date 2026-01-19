@@ -41,8 +41,13 @@ export async function apiLogin(email, password) {
   return handleResponse(res);
 }
 
-export async function fetchCustomers(authToken) {
-  const res = await fetch(`${API_BASE_URL}/api/customers`, {
+export async function fetchCustomers(authToken, { page, pageSize, search } = {}) {
+  const params = new URLSearchParams();
+  if (page) params.append('page', page);
+  if (pageSize) params.append('page_size', pageSize);
+  if (search) params.append('search', search);
+  const url = `${API_BASE_URL}/api/customers${params.toString() ? '?' + params.toString() : ''}`;
+  const res = await fetch(url, {
     headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);
@@ -106,8 +111,13 @@ export async function liquidateMandate(payload, authToken) {
 }
 
 // Users management APIs
-export async function fetchUsers(authToken) {
-  const res = await fetch(`${API_BASE_URL}/api/users`, {
+export async function fetchUsers(authToken, { page, pageSize, search } = {}) {
+  const params = new URLSearchParams();
+  if (page) params.append('page', page);
+  if (pageSize) params.append('page_size', pageSize);
+  if (search) params.append('search', search);
+  const url = `${API_BASE_URL}/api/users${params.toString() ? '?' + params.toString() : ''}`;
+  const res = await fetch(url, {
     headers: getAuthHeaders(authToken),
   });
   return handleResponse(res);

@@ -39,8 +39,16 @@ export default function App() {
   const [pageParams, setPageParams] = useState(null);
   const [theme, setTheme] = useState('light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [uiState, setUiState] = useState(() => ({
+    users: { search: '', page: 1, pageSize: 20 },
+    customers: { search: '', page: 1, pageSize: 20 },
+  }));
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
+  const getViewState = (view) => uiState[view] || {};
+  const updateViewState = (view, partial) => {
+    setUiState((prev) => ({ ...prev, [view]: { ...(prev[view] || {}), ...partial } }));
+  };
   const handleLogin = (userData) => {
     // userData now includes: token, email, first_name, last_name, branch_id, branch_name, 
     // permissions (array), roles (array), branch_ids (array), has_all_branches (bool)
@@ -89,7 +97,7 @@ export default function App() {
   const permissionHelpers = createPermissionHelpers(user);
 
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage: navigateToPage, pageParams, authToken, setAuthToken, ...permissionHelpers }}>
+    <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage: navigateToPage, pageParams, authToken, setAuthToken, uiState, getViewState, updateViewState, ...permissionHelpers }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
         <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
           <Sidebar

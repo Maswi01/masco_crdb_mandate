@@ -6,6 +6,7 @@ import (
 	"log"
 	"masco_crdb_backend/models"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-sql-driver/mysql"
@@ -34,15 +35,96 @@ type CreateBranchRequest struct {
 }
 
 func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request) {
-	const q = `
+	queryParams := r.URL.Query()
+	pageStr := queryParams.Get("page")
+	pageSizeStr := queryParams.Get("page_size")
+	search := strings.TrimSpace(queryParams.Get("search"))
+	usePagination := pageStr != "" || pageSizeStr != "" || search != ""
+
+	page := 1
+	pageSize := 20
+	if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+		page = p
+	}
+	if ps, err := strconv.Atoi(pageSizeStr); err == nil && ps > 0 && ps <= 200 {
+		pageSize = ps
+	}
+
+	// If no pagination/search params provided, return full list (backwards compatible)
+	if !usePagination {
+		const q = `
+			SELECT c.id, c.first_name, c.middle_name, c.surname,
+			       c.check_number, c.account_number, c.phone_number,
+			       c.branch_id, b.branch_name, c.status, c.created_at
+			FROM customers c
+			JOIN branches b ON c.branch_id = b.id
+			WHERE c.deleted_at IS NULL;
+		`
+		rows, err := h.DB.Query(q)
+		if err != nil {
+			http.Error(w, "failed to query customers", http.StatusInternalServerError)
+			return
+		}
+		defer rows.Close()
+
+		var customers []models.Customer
+		for rows.Next() {
+			var c models.Customer
+			if err := rows.Scan(
+				&c.ID,
+				&c.FirstName,
+				&c.MiddleName,
+				&c.Surname,
+				&c.CheckNumber,
+				&c.AccountNumber,
+				&c.PhoneNumber,
+				&c.BranchID,
+				&c.BranchName,
+				&c.Status,
+				&c.CreatedAt,
+			); err != nil {
+				http.Error(w, "failed to scan row", http.StatusInternalServerError)
+				return
+			}
+			customers = append(customers, c)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(customers)
+		return
+	}
+
+	// Paginated + searchable query
+	whereParts := []string{"c.deleted_at IS NULL"}
+	args := []any{}
+
+	if search != "" {
+		pattern := "%" + search + "%"
+		whereParts = append(whereParts, "(c.first_name LIKE ? OR c.middle_name LIKE ? OR c.surname LIKE ? OR c.account_number LIKE ? OR c.phone_number LIKE ?)")
+		args = append(args, pattern, pattern, pattern, pattern, pattern)
+	}
+
+	whereClause := strings.Join(whereParts, " AND ")
+	countQuery := "SELECT COUNT(*) FROM customers c JOIN branches b ON c.branch_id = b.id WHERE " + whereClause
+
+	var total int
+	if err := h.DB.QueryRow(countQuery, args...).Scan(&total); err != nil {
+		http.Error(w, "failed to count customers", http.StatusInternalServerError)
+		return
+	}
+
+	listQuery := `
 		SELECT c.id, c.first_name, c.middle_name, c.surname,
 		       c.check_number, c.account_number, c.phone_number,
 		       c.branch_id, b.branch_name, c.status, c.created_at
 		FROM customers c
 		JOIN branches b ON c.branch_id = b.id
-		WHERE c.deleted_at IS NULL;
+		WHERE ` + whereClause + `
+		ORDER BY c.created_at DESC
+		LIMIT ? OFFSET ?;
 	`
-	rows, err := h.DB.Query(q)
+	argsWithPage := append(args, pageSize, (page-1)*pageSize)
+	rows, err := h.DB.Query(listQuery, argsWithPage...)
 	if err != nil {
 		http.Error(w, "failed to query customers", http.StatusInternalServerError)
 		return
@@ -72,7 +154,18 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(customers)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data":      customers,
+		"page":      page,
+		"page_size": pageSize,
+		"total":     total,
+		"total_pages": func() int {
+			if pageSize == 0 {
+				return 0
+			}
+			return (total + pageSize - 1) / pageSize
+		}(),
+	})
 }
 
 // ListBranches returns all active branches for use in dropdowns.
