@@ -55,7 +55,7 @@ export function IpsecTunnelConfig() {
               remoteSubnets: remoteSubnetsStr,
               localId: pageParams.tunnel.localId || pageParams.tunnel.local_id || '',
               remoteId: pageParams.tunnel.remoteId || pageParams.tunnel.remote_id || '',
-              psk: '',
+              psk: pageParams.tunnel.psk || pageParams.tunnel.PSK || '',
               restartAfterSave: false,
             });
           }
@@ -89,7 +89,7 @@ export function IpsecTunnelConfig() {
       remoteSubnets: remoteSubnetsStr,
       localId: tunnel.localId || tunnel.local_id || '',
       remoteId: tunnel.remoteId || tunnel.remote_id || '',
-      psk: '',
+      psk: tunnel.psk || tunnel.PSK || '',
       restartAfterSave: false,
     });
   };
@@ -340,7 +340,7 @@ export function IpsecTunnelConfig() {
               <div className="flex justify-end gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => setSelectedTunnel(null)}
+                  onClick={() => setCurrentPage('ipsecTunnels')}
                   className="px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 font-semibold"
                 >
                   Cancel
