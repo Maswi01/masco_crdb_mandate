@@ -608,26 +608,60 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 			pskValue = line[firstQuote+1 : lastQuote]
 		}
 
+		// Try to match this PSK line to a tunnel
+		matched := false
+		
 		for _, t := range tunnels {
-			// Also allow matching by connection name in case the secrets
-			// file is keyed by conn name instead of IDs.
-			match := false
+			if matched {
+				break
+			}
+			
+			// Priority 1: Match by exact connection name (most specific)
 			for _, id := range ids {
-				if t.LocalID != "" && strings.Contains(id, t.LocalID) {
-					match = true
-				}
-				if t.RemoteID != "" && strings.Contains(id, t.RemoteID) {
-					match = true
-				}
-				if t.Name != "" && strings.Contains(id, t.Name) {
-					match = true
+				if t.Name != "" && id == t.Name {
+					t.PskPresent = true
+					if pskValue != "" {
+						t.PSK = pskValue
+					}
+					matched = true
+					break
 				}
 			}
-			if match {
+			
+			if matched {
+				break
+			}
+			
+			// Priority 2: Match by LocalID and RemoteID together
+			idSet := make(map[string]bool)
+			for _, id := range ids {
+				idSet[id] = true
+			}
+			
+			if t.LocalID != "" && idSet[t.LocalID] {
+				// Found LocalID match - look for RemoteID or accept if only LocalID
+				if t.RemoteID == "" || idSet[t.RemoteID] {
+					t.PskPresent = true
+					if pskValue != "" {
+						t.PSK = pskValue
+					}
+					matched = true
+					break
+				}
+			}
+			
+			if matched {
+				break
+			}
+			
+			if t.RemoteID != "" && idSet[t.RemoteID] {
+				// Found RemoteID match
 				t.PskPresent = true
 				if pskValue != "" {
 					t.PSK = pskValue
 				}
+				matched = true
+				break
 			}
 		}
 	}
