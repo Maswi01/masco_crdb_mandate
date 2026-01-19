@@ -9,6 +9,7 @@ import { RegisterCustomer } from './components/RegisterCustomer';
 import { BranchList } from './components/BranchList';
 import { RegisterBranch } from './components/RegisterBranch';
 import { Reports } from './components/Reports';
+import { CustomerReports } from './components/CustomerReports';
 import { LiquidateMandate } from './components/LiquidateMandate';
 import { UsersManagement } from './components/UsersManagement';
 import { SettingsPage } from './components/SettingsPage';
