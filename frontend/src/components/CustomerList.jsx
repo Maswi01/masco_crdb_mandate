@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Users, Phone, Building2, CreditCard, UserPlus, Search } from 'lucide-react';
-import { fetchCustomers } from '../api';
+import { fetchCustomers, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function CustomerList() {
   const { setCurrentPage, user, authToken, getViewState, updateViewState } = useApp();
   const [showRegistration, setShowRegistration] = useState(false);
   const viewState = getViewState('customers');
-  const { search = '', page = 1, pageSize = 20 } = viewState;
+  const { search = '', page = 1, pageSize = 20, branchFilter = 'all' } = viewState;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
+  const [branches, setBranches] = useState([]);
 
   useEffect(() => {
     let mounted = true;
@@ -43,23 +44,83 @@ export function CustomerList() {
     };
   }, [authToken, page, pageSize, search]);
 
+  // Load branches for filtering
+  useEffect(() => {
+    let mounted = true;
+    const loadBranches = async () => {
+      try {
+        const data = await fetchBranches(authToken);
+        if (!mounted) return;
+        setBranches(data || []);
+      } catch (err) {
+        console.error('Failed to load branches', err);
+      }
+    };
+    loadBranches();
+    return () => {
+      mounted = false;
+    };
+  }, [authToken]);
+
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
-  // Filter visible customers by branch
-  const visibleCustomers = response.data.filter((c) => {
-    if (userHasAllBranches) return true;
+  // Determine allowed branch names based on user's access
+  const allowedBranchNames = useMemo(() => {
+    if (userHasAllBranches) return null; // null = unrestricted
     if (userBranchIds.length > 0) {
-      const custBranchId = c.branch_id || c.branchId;
-      return custBranchId && userBranchIds.includes(custBranchId);
+      const idToName = new Map();
+      (branches || []).forEach((b) => {
+        const name = b.branch_name || b.branchName || b.branch;
+        if (name) idToName.set(String(b.id), name.toString());
+      });
+      const names = userBranchIds
+        .map((id) => idToName.get(String(id)))
+        .filter(Boolean);
+      return new Set(names);
     }
-    if (userBranchName) {
-      const branch = c.branchName || c.branch_name || c.branch;
-      return branch === userBranchName;
+    if (userBranchName) return new Set([userBranchName.toString()]);
+    return new Set();
+  }, [branches, userHasAllBranches, userBranchIds, userBranchName]);
+
+  // Branch options for dropdown
+  const branchOptions = useMemo(() => {
+    const names = (branches || [])
+      .map((b) => (b.branch_name || b.branchName || b.branch || '').toString())
+      .filter(Boolean);
+    let all = Array.from(new Set(names)).sort();
+
+    // If restricted, keep only allowed branch names
+    if (allowedBranchNames instanceof Set) {
+      all = all.filter((b) => allowedBranchNames.has(b));
     }
-    return true;
-  });
+
+    return all;
+  }, [branches, allowedBranchNames]);
+
+  // Filter visible customers by branch and user access
+  const visibleCustomers = useMemo(() => {
+    const data = response.data || [];
+    return data.filter((c) => {
+      const custBranchName = (c.branchName || c.branch_name || c.branch || '').toString();
+      
+      // Check user access
+      if (userHasAllBranches) {
+        // User can see all branches; apply UI filter
+        return branchFilter === 'all' || custBranchName === branchFilter;
+      } else if (userBranchIds.length > 0) {
+        // Zonal: only show customers from allowed branches
+        const isAllowed = allowedBranchNames === null || (allowedBranchNames instanceof Set && allowedBranchNames.has(custBranchName));
+        return isAllowed && (branchFilter === 'all' || custBranchName === branchFilter);
+      } else if (userBranchName) {
+        // Single branch user
+        return custBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
+      }
+      
+      return true;
+    });
+  }, [response.data, userHasAllBranches, userBranchIds, userBranchName, branchFilter, allowedBranchNames]);
 
   return (
     <div className="space-y-6">
@@ -81,21 +142,48 @@ export function CustomerList() {
         </button>
       </div>
 
-      <div className="flex justify-end">
-        <div className="relative w-full md:w-72">
-          <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
-            <Search className="w-4 h-4" />
-          </span>
-          <input
-            id="customerlist_search"
-            name="customerlist_search"
-            type="text"
-            value={search}
-            onChange={(e) => updateViewState('customers', { search: e.target.value, page: 1 })}
-            className="w-full pl-9 pr-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
-            placeholder="Search by name, account, check or phone"
-          />
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex-1 min-w-[200px]">
+          <label htmlFor="customerlist_search" className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+            Search
+          </label>
+          <div className="relative">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+              <Search className="w-4 h-4" />
+            </span>
+            <input
+              id="customerlist_search"
+              name="searchCustomers"
+              type="text"
+              value={search}
+              onChange={(e) => updateViewState('customers', { search: e.target.value, page: 1 })}
+              className="w-full pl-9 pr-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
+              placeholder="Search by name, account, check or phone"
+            />
+          </div>
         </div>
+        
+        {(userHasAllBranches || userBranchIds.length > 0) && (
+          <div className="min-w-[180px]">
+            <label htmlFor="customerlist_branch_filter" className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+              Branch
+            </label>
+            <select
+              id="customerlist_branch_filter"
+              name="branchFilter"
+              value={branchFilter}
+              onChange={(e) => updateViewState('customers', { branchFilter: e.target.value, page: 1 })}
+              className="w-full px-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
+            >
+              <option value="all">All branches</option>
+              {branchOptions.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
