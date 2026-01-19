@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server, Plus, Eye, EyeOff, Settings } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
+import { LogViewer } from './LogViewer';
 import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel, fetchIpsecTunnelLogs } from '../api';
 
 function healthClasses(health) {
@@ -49,6 +50,8 @@ export function IpsecTunnels() {
   const [tunnelGroups, setTunnelGroups] = useState([]);
   const [backendStatus, setBackendStatus] = useState({ output: '', error: '' });
   const [loading, setLoading] = useState(false);
+  const [logViewerOpen, setLogViewerOpen] = useState(false);
+  const [logViewerData, setLogViewerData] = useState({ title: '', logs: '' });
 
   const canView = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read');
 
@@ -243,12 +246,11 @@ export function IpsecTunnels() {
                           try {
                             const res = await fetchIpsecTunnelLogs(tunnel.name, authToken);
                             const output = res.output || res.Output || '';
-                            Swal.fire({
-                              icon: res.ok ? 'info' : 'warning',
+                            setLogViewerData({
                               title: `Logs for ${tunnel.name}`,
-                              text: output || 'No log lines found for this tunnel.',
-                              width: 800,
+                              logs: output || 'No log lines found for this tunnel.',
                             });
+                            setLogViewerOpen(true);
                           } catch (err) {
                             Swal.fire({
                               icon: 'error',
@@ -300,6 +302,13 @@ export function IpsecTunnels() {
           </pre>
         )}
       </section>
+
+      <LogViewer
+        isOpen={logViewerOpen}
+        onClose={() => setLogViewerOpen(false)}
+        title={logViewerData.title}
+        logs={logViewerData.logs}
+      />
     </div>
   );
 }
