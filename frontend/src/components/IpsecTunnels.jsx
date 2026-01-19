@@ -263,7 +263,7 @@ export function IpsecTunnels() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setCurrentPage('ipsecTunnelConfig')}
+                        onClick={() => setCurrentPage('ipsecTunnelConfig', { tunnel, group })}
                         className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
                         Edit

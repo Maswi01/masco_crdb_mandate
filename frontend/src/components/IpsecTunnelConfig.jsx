@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { fetchIpsecTunnels, updateIpsecTunnel, restartIpsec } from '../api';
 
 export function IpsecTunnelConfig() {
-  const { setCurrentPage, authToken, user } = useApp();
+  const { setCurrentPage, authToken, user, pageParams } = useApp();
   const [tunnelGroups, setTunnelGroups] = useState([]);
   const [selectedTunnel, setSelectedTunnel] = useState(null);
   const [showPsk, setShowPsk] = useState(false);
@@ -34,6 +34,31 @@ export function IpsecTunnelConfig() {
         const data = await fetchIpsecTunnels(authToken);
         if (Array.isArray(data)) {
           setTunnelGroups(data);
+          
+          // If tunnel was passed via pageParams, auto-select it
+          if (pageParams?.tunnel && pageParams?.group) {
+            const localSubnetsStr = (pageParams.tunnel.localSubnets || pageParams.tunnel.local_subnets || []).join(', ');
+            const remoteSubnetsStr = (pageParams.tunnel.remoteSubnets || pageParams.tunnel.remote_subnets || []).join(', ');
+            
+            setSelectedTunnel({
+              tunnelKey: pageParams.tunnel.id || pageParams.tunnel.name,
+              tunnel: pageParams.tunnel,
+              group: pageParams.group,
+            });
+            
+            setFormData({
+              groupId: pageParams.group.id,
+              name: pageParams.tunnel.name,
+              localGateway: pageParams.tunnel.localGateway || pageParams.tunnel.local_gateway || '',
+              remoteGateway: pageParams.tunnel.remoteGateway || pageParams.tunnel.remote_gateway || '',
+              localSubnets: localSubnetsStr,
+              remoteSubnets: remoteSubnetsStr,
+              localId: pageParams.tunnel.localId || pageParams.tunnel.local_id || '',
+              remoteId: pageParams.tunnel.remoteId || pageParams.tunnel.remote_id || '',
+              psk: '',
+              restartAfterSave: false,
+            });
+          }
         }
       } catch (err) {
         Swal.fire({ icon: 'error', title: 'Failed to load tunnels', text: err.message });
