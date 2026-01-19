@@ -12,6 +12,30 @@ function healthClasses(health) {
   return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
 }
 
+function formatBytes(value) {
+  if (!value) return '0 B';
+  
+  // If already formatted with unit, return as-is
+  if (typeof value === 'string' && /[KMGT]?B$/.test(value)) {
+    return value;
+  }
+  
+  // If numeric, convert to bytes format
+  const bytes = Number(value);
+  if (isNaN(bytes) || bytes === 0) return '0 B';
+  
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = bytes;
+  let unitIndex = 0;
+  
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024;
+    unitIndex++;
+  }
+  
+  return `${size.toFixed(2)} ${units[unitIndex]}`;
+}
+
 const TUNNEL_GROUP_OVERRIDES_KEY = 'ipsecTunnelGroupOverrides';
 
 function applyGroupOverrides(groups) {
@@ -190,8 +214,8 @@ export function IpsecTunnels() {
 
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-700 dark:text-gray-300">
                       <span className="font-semibold text-gray-800 dark:text-gray-100">Traffic:</span>
-                      <span>{(tunnel.trafficOut || tunnel.bytes_out || '0B')} ↑</span>
-                      <span>{(tunnel.trafficIn || tunnel.bytes_in || '0B')} ↓</span>
+                      <span>{formatBytes(tunnel.trafficOut || tunnel.bytes_out || tunnel.bytesOut || tunnel.traffic_out || 0)} ↑</span>
+                      <span>{formatBytes(tunnel.trafficIn || tunnel.bytes_in || tunnel.bytesIn || tunnel.traffic_in || 0)} ↓</span>
                       <span className="text-gray-500 dark:text-gray-400">Last established: {tunnel.lastEstablished || tunnel.last_established || 'n/a'}</span>
                       <span className="text-gray-500 dark:text-gray-400">Uptime: {tunnel.uptime}</span>
                   </div>
