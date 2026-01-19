@@ -177,49 +177,105 @@ export function IpsecTunnelConfig() {
     );
   }
 
-  if (selectedTunnel || (loading === false && !selectedTunnel)) {
+  // If no tunnel was passed via params, show tunnel selection list
+  if (!pageParams?.tunnel || !pageParams?.group) {
     return (
       <div className="max-w-2xl space-y-4">
         <div className="flex items-center gap-2 mb-6">
           <button
             type="button"
-            onClick={() => setSelectedTunnel(null)}
+            onClick={() => setCurrentPage('ipsecTunnels')}
             className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Tunnels
           </button>
         </div>
 
-        {selectedTunnel ? (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
-              Edit Tunnel: {selectedTunnel.tunnel.name}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Environment Group
-                  </label>
-                  <select
-                    className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
-                    value={formData.groupId}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, groupId: e.target.value }))}
-                  >
-                    <option value="">Select group</option>
-                    {tunnelGroups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Tunnel Configuration</h2>
+          
+          {tunnelGroups.length === 0 ? (
+            <p className="text-gray-600 dark:text-gray-400">No tunnels configured yet.</p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-gray-600 dark:text-gray-400">Select a tunnel to edit:</p>
+              {tunnelGroups.map((group) => (
+                <div key={group.id}>
+                  <h3 className="font-semibold text-gray-700 dark:text-gray-300 text-sm mb-2">{group.name}</h3>
+                  <div className="space-y-2">
+                    {(group.tunnels || []).map((tunnel) => (
+                      <button
+                        key={tunnel.id || tunnel.name}
+                        onClick={() => setCurrentPage('ipsecTunnelConfig', { tunnel, group })}
+                        className="w-full text-left px-4 py-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-gray-900 dark:text-gray-100">{tunnel.name}</span>
+                          <span className={`text-xs px-2 py-1 rounded ${
+                            tunnel.health === 'green'
+                              ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                              : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
+                          }`}>
+                            {tunnel.health === 'green' ? 'UP' : 'DOWN'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          {tunnel.remoteGateway || tunnel.remote_gateway}
+                        </p>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Tunnel Name
-                  </label>
-                  <input
-                    type="text"
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Tunnel is selected via pageParams - show edit form
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="flex items-center gap-2 mb-6">
+        <button
+          type="button"
+          onClick={() => setCurrentPage('ipsecTunnels')}
+          className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Tunnels
+        </button>
+      </div>
+
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+          Edit Tunnel: {formData.name}
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Environment Group
+              </label>
+              <select
+                className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
+                value={formData.groupId}
+                onChange={(e) => setFormData((prev) => ({ ...prev, groupId: e.target.value }))}
+              >
+                <option value="">Select group</option>
+                {tunnelGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Tunnel Name
+              </label>
+              <input
+                type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
                     value={formData.name}
                     disabled
@@ -340,7 +396,7 @@ export function IpsecTunnelConfig() {
               <div className="flex justify-end gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage('ipsecTunnels')}
+                  onClick={() => setCurrentPage('ipsecTunnels', null)}
                   className="px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 font-semibold"
                 >
                   Cancel
@@ -354,78 +410,6 @@ export function IpsecTunnelConfig() {
               </div>
             </form>
           </div>
-        ) : (
-          <div className="text-center py-8">
-            {loading ? (
-              <p className="text-gray-500">Loading tunnels...</p>
-            ) : (
-              <>
-                <p className="text-gray-600 dark:text-gray-400 mb-4">No tunnel selected</p>
-                <button
-                  onClick={() => setCurrentPage('ipsecTunnels')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
-                >
-                  <ArrowLeft className="w-4 h-4" /> Back to Tunnels
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-2xl space-y-4">
-      <div className="flex items-center gap-2 mb-6">
-        <button
-          type="button"
-          onClick={() => setCurrentPage('ipsecTunnels')}
-          className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back to Tunnels
-        </button>
-      </div>
-
-      <div className="space-y-4">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Tunnel Configuration</h2>
-        
-        {tunnelGroups.length === 0 ? (
-          <p className="text-gray-600 dark:text-gray-400">No tunnels configured yet.</p>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Select a tunnel to edit:</p>
-            {tunnelGroups.map((group) => (
-              <div key={group.id}>
-                <h3 className="font-semibold text-gray-700 dark:text-gray-300 text-sm mb-2">{group.name}</h3>
-                <div className="space-y-2">
-                  {(group.tunnels || []).map((tunnel) => (
-                    <button
-                      key={tunnel.id || tunnel.name}
-                      onClick={() => handleSelectTunnel(group, tunnel)}
-                      className="w-full text-left px-4 py-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-gray-900 dark:text-gray-100">{tunnel.name}</span>
-                        <span className={`text-xs px-2 py-1 rounded ${
-                          tunnel.health === 'green'
-                            ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                            : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
-                        }`}>
-                          {tunnel.health === 'green' ? 'UP' : 'DOWN'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {tunnel.remoteGateway || tunnel.remote_gateway}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+        </div>
+      );
 }
