@@ -254,10 +254,12 @@ export function IpsecTunnelConfig() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="tunnel-group-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Environment Group
               </label>
               <select
+                id="tunnel-group-select"
+                name="groupId"
                 className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
                 value={formData.groupId}
                 onChange={(e) => setFormData((prev) => ({ ...prev, groupId: e.target.value }))}
@@ -271,10 +273,12 @@ export function IpsecTunnelConfig() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="tunnel-name-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Tunnel Name
               </label>
               <input
+                id="tunnel-name-input"
+                name="tunnelName"
                 type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
                     value={formData.name}
@@ -285,10 +289,12 @@ export function IpsecTunnelConfig() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="local-gateway-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Local Gateway
                   </label>
                   <input
+                    id="local-gateway-input"
+                    name="localGateway"
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
                     value={formData.localGateway}
@@ -296,10 +302,12 @@ export function IpsecTunnelConfig() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="remote-gateway-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Remote Gateway
                   </label>
                   <input
+                    id="remote-gateway-input"
+                    name="remoteGateway"
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900"
                     value={formData.remoteGateway}
@@ -310,10 +318,12 @@ export function IpsecTunnelConfig() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="local-subnets-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Local Subnets (comma separated)
                   </label>
                   <input
+                    id="local-subnets-input"
+                    name="localSubnets"
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-sm"
                     value={formData.localSubnets}
@@ -321,24 +331,24 @@ export function IpsecTunnelConfig() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="remote-subnets-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Remote Subnets (comma separated)
                   </label>
                   <input
+                    id="remote-subnets-input"
+                    name="remoteSubnets"
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-sm"
                     value={formData.remoteSubnets}
                     onChange={(e) => setFormData((prev) => ({ ...prev, remoteSubnets: e.target.value }))}
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              </div>htmlFor="local-id-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Local ID
                   </label>
                   <input
+                    id="local-id-input"
+                    name="localId"
                     type="text"
                     className="w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-900 text-sm"
                     value={formData.localId}
@@ -346,6 +356,12 @@ export function IpsecTunnelConfig() {
                   />
                 </div>
                 <div>
+                  <label htmlFor="remote-id-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Remote ID
+                  </label>
+                  <input
+                    id="remote-id-input"
+                    name="remoteId"
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Remote ID
                   </label>
@@ -355,11 +371,13 @@ export function IpsecTunnelConfig() {
                     value={formData.remoteId}
                     onChange={(e) => setFormData((prev) => ({ ...prev, remoteId: e.target.value }))}
                   />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                </div>htmlFor="psk-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Pre-Shared Key (PSK)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="psk-input"
+                    name="psk"lassName="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Pre-Shared Key (PSK)
                 </label>
                 <div className="flex items-center gap-2">

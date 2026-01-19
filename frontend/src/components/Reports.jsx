@@ -308,7 +308,7 @@ export function Reports() {
       </div>
 
       {/* Date range selector */}
-      <div className="flex flex-wrap items-end gap-4 bg-white dark:bg-gray-800 rounded-lg shadow px-4 py-3">
+      <form className="flex flex-wrap items-end gap-4 bg-white dark:bg-gray-800 rounded-lg shadow px-4 py-3">
         <div>
           <label
             htmlFor="reports_from_date"
@@ -318,7 +318,7 @@ export function Reports() {
           </label>
           <input
             id="reports_from_date"
-            name="reports_from_date"
+            name="fromDate"
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
@@ -334,7 +334,7 @@ export function Reports() {
           </label>
           <input
             id="reports_to_date"
-            name="reports_to_date"
+            name="toDate"
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
@@ -378,7 +378,7 @@ export function Reports() {
           </label>
           <input
             id="reports_search"
-            name="reports_search"
+            name="searchTerm"
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -400,7 +400,7 @@ export function Reports() {
         >
           Clear filters
         </button>
-      </div>
+      </form>
 
       <div className="flex gap-6 border-b border-gray-200 dark:border-gray-700">
         <button
@@ -427,7 +427,7 @@ export function Reports() {
             <label htmlFor="mandate_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
             <select
               id="mandate_status_filter"
-              name="mandate_status_filter"
+              name="mandateFilter"
               value={mandateFilter}
               onChange={(e) => setMandateFilter(e.target.value)}
               className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
@@ -574,7 +574,7 @@ export function Reports() {
             <label htmlFor="payment_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
             <select
               id="payment_status_filter"
-              name="payment_status_filter"
+              name="paymentFilter"
               value={paymentFilter}
               onChange={(e) => setPaymentFilter(e.target.value)}
               className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
