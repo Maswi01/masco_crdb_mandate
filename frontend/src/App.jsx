@@ -17,7 +17,8 @@ import { IpsecTunnels } from './components/IpsecTunnels';
 import { ServerTerminal } from './components/ServerTerminal';
 import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
-import { CustomerReports } from './components/CustomerReports';
+import { ApiDocs } from './pages/ApiDocs';
+
 import CallbackAuditLog from './components/CallbackAuditLog';
 import CrdbRequestsLog from './components/CrdbRequestsLog';
 import RolesList from './components/RolesList';
@@ -153,6 +154,7 @@ export default function App() {
               {currentPage === 'crdbRequestsLog' && <CrdbRequestsLog />}
               {currentPage === 'roles' && <RolesList />}
               {currentPage === 'auditLog' && <AuditLog />}
+              {currentPage === 'apiDocs' && <ApiDocs />}
             </div>
           </div>
         </div>

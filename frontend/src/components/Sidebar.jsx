@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare, Shield } from 'lucide-react';
+import { Building2, Home, User, CreditCard, FileText, Users, Settings, LogOut, Server, Activity, TerminalSquare, Shield, BookOpen } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import logo from '../assets/masco_logo.png';
 
@@ -16,7 +16,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
     <>
       {/* Desktop sidebar */}
       <div className="w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 p-4 hidden md:flex flex-col">
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-2 mb-6">
           <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
           <span className="font-bold text-lg text-gray-900 dark:text-gray-100">MASCO FINANCE</span>
         </div>
@@ -179,6 +179,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Settings className="w-4 h-4" /> Settings
         </button>
+        {hasPermission('system.read') && (
+          <button
+            id="nav_api_docs"
+            name="nav_api_docs"
+            type="button"
+            onClick={() => setCurrentPage('apiDocs')}
+            className={itemClasses('apiDocs')}
+            title="API Documentation - Requires system.read permission"
+          >
+            <BookOpen className="w-4 h-4" /> API Docs
+          </button>
+        )}
       </nav>
       <button
         onClick={onLogout}
@@ -421,6 +433,21 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <Settings className="w-4 h-4" /> Settings
               </button>
+              {hasPermission('system.read') && (
+                <button
+                  id="nav_api_docs_mobile"
+                  name="nav_api_docs_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('apiDocs');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('apiDocs')}
+                  title="API Documentation - Requires system.read permission"
+                >
+                  <BookOpen className="w-4 h-4" /> API Docs
+                </button>
+              )}
             </nav>
             <button
               onClick={() => {
