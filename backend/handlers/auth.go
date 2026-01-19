@@ -134,27 +134,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Get all permissions from user's roles and direct assignments (DISTINCT)
+	// Get all permissions from user's roles (DISTINCT)
 	perms := []string{}
 	permRows, err := h.DB.Query(`
 		SELECT DISTINCT CONCAT(p.resource, '.', p.action) as permission_code
-		FROM permissions p
-		WHERE p.id IN (
-			-- Permissions from roles
-			SELECT DISTINCT rp.permission_id
-			FROM user_roles ur
-			JOIN role_permissions rp ON ur.role_id = rp.role_id
-			WHERE ur.user_id = ?
-			
-			UNION
-			
-			-- Direct user permissions
-			SELECT DISTINCT up.permission_id
-			FROM user_permissions up
-			WHERE up.user_id = ?
-		)
+		FROM user_roles ur
+		JOIN role_permissions rp ON ur.role_id = rp.role_id
+		JOIN permissions p ON rp.permission_id = p.id
+		WHERE ur.user_id = ?
 		ORDER BY permission_code
-	`, userID, userID)
+	`, userID)
 	if err == nil {
 		defer permRows.Close()
 		for permRows.Next() {
