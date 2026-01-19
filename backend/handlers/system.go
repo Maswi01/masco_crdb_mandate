@@ -291,6 +291,14 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 		// Match connection name lines (e.g. crdb-prod: ...)
 		if idx := strings.Index(line, ":"); idx > 0 {
 			name := normalizeConnName(strings.TrimSpace(line[:idx]))
+			
+			// Skip summary/header lines that aren't actual connection names
+			if strings.Contains(strings.ToLower(name), "security association") ||
+			   strings.Contains(strings.ToLower(name), "listening") ||
+			   strings.Contains(strings.ToLower(name), "connection") {
+				continue
+			}
+			
 			t := byName[name]
 			if t == nil {
 				t = &IPsecTunnel{ID: name, Name: name}
