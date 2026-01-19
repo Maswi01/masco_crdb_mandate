@@ -144,7 +144,11 @@ export function ApiDocs() {
           <h3 className="font-semibold text-indigo-900 dark:text-indigo-100 mb-2">Your Access Level</h3>
           <div className="text-sm text-indigo-800 dark:text-indigo-200">
             <p className="mb-2"><strong>User:</strong> {user?.email || 'Unknown'}</p>
-            <p className="mb-2"><strong>Roles:</strong> {user?.roles?.join(', ') || 'None'}</p>
+            <p className="mb-2">
+              <strong>Roles:</strong> {user?.roles && user.roles.length > 0 
+                ? user.roles.map(r => typeof r === 'string' ? r : r.name).join(', ')
+                : 'None (Using direct permissions)'}
+            </p>
             <p className="mb-2"><strong>Permissions:</strong> {user?.permissions?.length || 0} permissions granted</p>
             <p className="text-xs mt-2 text-indigo-700 dark:text-indigo-300">
               <strong>Note:</strong> This API documentation requires <code className="bg-indigo-100 dark:bg-indigo-900/40 px-1 rounded">system.read</code> permission to access.

@@ -37,6 +37,7 @@ export function Login({ onLogin }) {
           data.last_name || data.lastName || ''
         }`.trim() || data.email,
         permissions: data.permissions || [],
+        roles: data.roles || [],
         branchId: data.branch_id ?? data.branchId ?? null,
         branchName: data.branch_name ?? data.branchName ?? '',
         branch_ids: data.branch_ids || [],
