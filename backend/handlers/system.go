@@ -445,6 +445,7 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 
 	scanner := bufio.NewScanner(f)
 	byName := make(map[string]*IPsecTunnel)
+	alsoMap := make(map[string]string) // Track which conn inherits from which
 	var current *IPsecTunnel
 
 	for scanner.Scan() {
@@ -499,6 +500,9 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 
 		// Support subnets separated by comma or space
 		switch key {
+		case "also":
+			// Track inheritance relationship
+			alsoMap[current.Name] = val
 		case "left":
 			current.LocalGateway = val
 		case "right":
@@ -551,6 +555,42 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 			} else {
 				current.Encryption = current.Encryption + "; " + val
 			}
+		}
+	}
+
+	// Apply inheritance from 'also=' directives
+	// This allows connections to inherit settings from other connections
+	for childName, parentName := range alsoMap {
+		child, childOK := byName[childName]
+		parent, parentOK := byName[parentName]
+		if !childOK || !parentOK {
+			continue
+		}
+
+		// Inherit values that weren't explicitly set in the child
+		if child.LocalGateway == "" {
+			child.LocalGateway = parent.LocalGateway
+		}
+		if child.RemoteGateway == "" {
+			child.RemoteGateway = parent.RemoteGateway
+		}
+		if len(child.LocalSubnets) == 0 {
+			child.LocalSubnets = parent.LocalSubnets
+		}
+		if len(child.RemoteSubnets) == 0 {
+			child.RemoteSubnets = parent.RemoteSubnets
+		}
+		if child.LocalID == "" {
+			child.LocalID = parent.LocalID
+		}
+		if child.RemoteID == "" {
+			child.RemoteID = parent.RemoteID
+		}
+		if child.IkeVersion == "" {
+			child.IkeVersion = parent.IkeVersion
+		}
+		if child.Encryption == "" {
+			child.Encryption = parent.Encryption
 		}
 	}
 
@@ -610,12 +650,12 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 
 		// Try to match this PSK line to a tunnel
 		matched := false
-		
+
 		for _, t := range tunnels {
 			if matched {
 				break
 			}
-			
+
 			// Priority 1: Match by exact connection name (most specific)
 			for _, id := range ids {
 				if t.Name != "" && id == t.Name {
@@ -627,17 +667,17 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 					break
 				}
 			}
-			
+
 			if matched {
 				break
 			}
-			
+
 			// Priority 2: Match by LocalID and RemoteID together
 			idSet := make(map[string]bool)
 			for _, id := range ids {
 				idSet[id] = true
 			}
-			
+
 			if t.LocalID != "" && idSet[t.LocalID] {
 				// Found LocalID match - look for RemoteID or accept if only LocalID
 				if t.RemoteID == "" || idSet[t.RemoteID] {
@@ -649,11 +689,11 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 					break
 				}
 			}
-			
+
 			if matched {
 				break
 			}
-			
+
 			if t.RemoteID != "" && idSet[t.RemoteID] {
 				// Found RemoteID match
 				t.PskPresent = true
