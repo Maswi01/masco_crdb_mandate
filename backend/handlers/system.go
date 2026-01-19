@@ -324,19 +324,23 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 			if t.Health == "" {
 				t.Health = "green"
 			}
-			// Extract bytes in/out
-			if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
-				rest := line[bytesIdx+len("bytes_i "):]
-				if space := strings.Index(rest, ","); space > 0 {
-					t.BytesIn = strings.TrimSpace(rest[:space])
+			// Extract bytes in/out - format: "52606 bytes_i (112 pkts, 11s ago), 30268 bytes_o"
+			if bytesIdx := strings.Index(line, " bytes_i"); bytesIdx > 0 {
+				// Find the number before "bytes_i"
+				beforeBytes := line[:bytesIdx]
+				// Get last token which should be the number
+				fields := strings.Fields(beforeBytes)
+				if len(fields) > 0 {
+					t.BytesIn = fields[len(fields)-1]
 				}
-				if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
-					outRest := rest[outIdx+len("bytes_o "):]
-					if space2 := strings.Index(outRest, ","); space2 > 0 {
-						t.BytesOut = strings.TrimSpace(outRest[:space2])
-					} else {
-						t.BytesOut = strings.TrimSpace(outRest)
-					}
+			}
+			if bytesIdx := strings.Index(line, " bytes_o"); bytesIdx > 0 {
+				// Find the number before "bytes_o"
+				beforeBytes := line[:bytesIdx]
+				// Get last token which should be the number
+				fields := strings.Fields(beforeBytes)
+				if len(fields) > 0 {
+					t.BytesOut = fields[len(fields)-1]
 				}
 			}
 			continue
