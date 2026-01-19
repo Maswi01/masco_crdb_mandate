@@ -260,6 +260,17 @@ func (h *SystemHandler) UpdateIPsecTunnel(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// normalizeConnName removes ephemeral suffixes added by charon, such as
+// [148] (IKE SA instance) or {137} (CHILD SA instance), so we collapse
+// all observations back onto the base connection name.
+func normalizeConnName(name string) string {
+	// Trim anything after a '[' or '{' (e.g., masco[148]: or masco{137}:)
+	if idx := strings.IndexAny(name, "[{"); idx > 0 {
+		name = name[:idx]
+	}
+	return strings.TrimSpace(name)
+}
+
 // parseIPsecStatus makes a best-effort attempt to discover existing
 // tunnels from `ipsec status` output. It only reports tunnels that the
 // backend can actually see, so there are no fake Masco/masco entries.
@@ -279,7 +290,7 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 
 		// Match connection name lines (e.g. crdb-prod: ...)
 		if idx := strings.Index(line, ":"); idx > 0 {
-			name := strings.TrimSpace(line[:idx])
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
 			t := byName[name]
 			if t == nil {
 				t = &IPsecTunnel{ID: name, Name: name}
@@ -309,8 +320,16 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 				if len(parts) == 2 {
 					left := strings.TrimSpace(strings.TrimPrefix(parts[0], "child:"))
 					right := strings.TrimSpace(parts[1])
-					t.LocalSubnets = []string{strings.Fields(left)[0]}
-					t.RemoteSubnets = []string{strings.Fields(right)[0]}
+
+					leftFields := strings.Fields(left)
+					rightFields := strings.Fields(right)
+
+					if len(leftFields) > 0 {
+						t.LocalSubnets = []string{leftFields[0]}
+					}
+					if len(rightFields) > 0 {
+						t.RemoteSubnets = append([]string{}, rightFields...)
+					}
 				}
 			}
 			continue
@@ -318,7 +337,7 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 
 		// ESTABLISHED line
 		if idx := strings.Index(line, "["); idx > 0 && strings.Contains(line, "ESTABLISHED") {
-			name := strings.TrimSpace(line[:idx])
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
 			t := byName[name]
 			if t == nil {
 				t = &IPsecTunnel{ID: name, Name: name}
@@ -340,7 +359,7 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 
 		// CHILD_SA lines for bytes and rekeying
 		if idx := strings.Index(line, "{"); idx > 0 {
-			name := strings.TrimSpace(line[:idx])
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
 			t := byName[name]
 			if t == nil {
 				t = &IPsecTunnel{ID: name, Name: name}
