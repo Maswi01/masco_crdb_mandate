@@ -288,7 +288,94 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 			continue
 		}
 
-		// Match connection name lines (e.g. crdb-prod: ...)
+		// Check for ESTABLISHED lines first (Phase 1 status)
+		if strings.Contains(line, "ESTABLISHED") && strings.Index(line, "[") > 0 {
+			idx := strings.Index(line, "[")
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			t.Phase1Status = "UP"
+			t.Health = "green"
+			if estIdx := strings.Index(line, "ESTABLISHED"); estIdx >= 0 {
+				rest := strings.TrimSpace(line[estIdx+len("ESTABLISHED"):])
+				if comma := strings.Index(rest, ","); comma > 0 {
+					t.Uptime = strings.TrimSpace(rest[:comma])
+					if lastIdx := strings.Index(rest, "ago"); lastIdx > 0 {
+						t.LastEstablish = strings.TrimSpace(rest[:lastIdx+3])
+					}
+				}
+			}
+			continue
+		}
+
+		// Check for INSTALLED lines (Phase 2 status)
+		if strings.Contains(line, "INSTALLED") && strings.Index(line, "{") > 0 {
+			idx := strings.Index(line, "{")
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			t.Phase2Status = "UP"
+			if t.Health == "" {
+				t.Health = "green"
+			}
+			// Extract bytes in/out
+			if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
+				rest := line[bytesIdx+len("bytes_i "):]
+				if space := strings.Index(rest, ","); space > 0 {
+					t.BytesIn = strings.TrimSpace(rest[:space])
+				}
+				if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
+					outRest := rest[outIdx+len("bytes_o "):]
+					if space2 := strings.Index(outRest, ","); space2 > 0 {
+						t.BytesOut = strings.TrimSpace(outRest[:space2])
+					} else {
+						t.BytesOut = strings.TrimSpace(outRest)
+					}
+				}
+			}
+			continue
+		}
+
+		// Match connection name lines with subnets (e.g., "connname: local === remote")
+		if idx := strings.Index(line, ":"); idx > 0 && strings.Contains(line, "===") {
+			name := normalizeConnName(strings.TrimSpace(line[:idx]))
+			t := byName[name]
+			if t == nil {
+				t = &IPsecTunnel{ID: name, Name: name}
+				byName[name] = t
+			}
+			parts := strings.Split(line, "===")
+			if len(parts) == 2 {
+				left := strings.TrimSpace(strings.TrimPrefix(parts[0], ":"))
+				for i := 0; i < len(left)-1; i++ {
+					if left[i] == ':' {
+						left = left[i+1:]
+						break
+					}
+				}
+				left = strings.TrimSpace(left)
+				right := strings.TrimSpace(parts[1])
+
+				leftFields := strings.Fields(left)
+				rightFields := strings.Fields(right)
+
+				if len(leftFields) > 0 {
+					t.LocalSubnets = []string{leftFields[0]}
+				}
+				if len(rightFields) > 0 {
+					t.RemoteSubnets = append([]string{}, rightFields...)
+				}
+			}
+			continue
+		}
+
+		// Match connection name lines (e.g. "connname: local: ... remote: ...")
 		if idx := strings.Index(line, ":"); idx > 0 {
 			name := normalizeConnName(strings.TrimSpace(line[:idx]))
 
@@ -322,86 +409,7 @@ func parseIPsecStatus(out string, byName map[string]*IPsecTunnel) []IPsecTunnel 
 					}
 				}
 			}
-			// Child SA (subnets)
-			if strings.Contains(line, "child:") && strings.Contains(line, "===") {
-				parts := strings.Split(line, "===")
-				if len(parts) == 2 {
-					left := strings.TrimSpace(strings.TrimPrefix(parts[0], "child:"))
-					right := strings.TrimSpace(parts[1])
-
-					leftFields := strings.Fields(left)
-					rightFields := strings.Fields(right)
-
-					if len(leftFields) > 0 {
-						t.LocalSubnets = []string{leftFields[0]}
-					}
-					if len(rightFields) > 0 {
-						t.RemoteSubnets = append([]string{}, rightFields...)
-					}
-				}
-			}
 			continue
-		}
-
-		// ESTABLISHED line
-		if idx := strings.Index(line, "["); idx > 0 && strings.Contains(line, "ESTABLISHED") {
-			name := normalizeConnName(strings.TrimSpace(line[:idx]))
-			t := byName[name]
-			if t == nil {
-				t = &IPsecTunnel{ID: name, Name: name}
-				byName[name] = t
-			}
-			t.Phase1Status = "UP"
-			t.Health = "green"
-			if estIdx := strings.Index(line, "ESTABLISHED"); estIdx >= 0 {
-				rest := strings.TrimSpace(line[estIdx+len("ESTABLISHED"):])
-				if comma := strings.Index(rest, ","); comma > 0 {
-					t.Uptime = strings.TrimSpace(rest[:comma])
-					if lastIdx := strings.Index(rest, "ago"); lastIdx > 0 {
-						t.LastEstablish = strings.TrimSpace(rest[:lastIdx+3])
-					}
-				}
-			}
-			continue
-		}
-
-		// CHILD_SA lines for bytes and rekeying
-		if idx := strings.Index(line, "{"); idx > 0 {
-			name := normalizeConnName(strings.TrimSpace(line[:idx]))
-			t := byName[name]
-			if t == nil {
-				t = &IPsecTunnel{ID: name, Name: name}
-				byName[name] = t
-			}
-			if strings.Contains(line, "INSTALLED") {
-				t.Phase2Status = "UP"
-				if t.Health == "" {
-					t.Health = "green"
-				}
-			}
-			// Bytes and rekeying
-			if bytesIdx := strings.Index(line, "bytes_i "); bytesIdx > 0 {
-				rest := line[bytesIdx+len("bytes_i "):]
-				if space := strings.Index(rest, ","); space > 0 {
-					t.BytesIn = strings.TrimSpace(rest[:space])
-				}
-				if outIdx := strings.Index(rest, "bytes_o "); outIdx >= 0 {
-					outRest := rest[outIdx+len("bytes_o "):]
-					if space2 := strings.Index(outRest, ","); space2 > 0 {
-						t.BytesOut = strings.TrimSpace(outRest[:space2])
-					} else {
-						t.BytesOut = strings.TrimSpace(outRest)
-					}
-				}
-				if rekeyIdx := strings.Index(rest, "rekeying in "); rekeyIdx >= 0 {
-					rekeyRest := rest[rekeyIdx+len("rekeying in "):]
-					if space3 := strings.Index(rekeyRest, ","); space3 > 0 {
-						t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest[:space3])
-					} else {
-						t.Encryption = "rekeying in " + strings.TrimSpace(rekeyRest)
-					}
-				}
-			}
 		}
 	}
 
