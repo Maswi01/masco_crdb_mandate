@@ -15,6 +15,7 @@ import { UsersManagement } from './components/UsersManagement';
 import { SettingsPage } from './components/SettingsPage';
 import { SystemPanel } from './components/SystemPanel';
 import { IpsecTunnels } from './components/IpsecTunnels';
+import { IpsecTunnelConfig } from './components/IpsecTunnelConfig';
 import { ServerTerminal } from './components/ServerTerminal';
 import { UserRegistration } from './components/UserRegistration';
 import { CustomerList } from './components/CustomerList';
@@ -150,6 +151,7 @@ export default function App() {
               {currentPage === 'settings' && <SettingsPage />}
               {currentPage === 'systemPanel' && <SystemPanel />}
               {currentPage === 'ipsecTunnels' && <IpsecTunnels />}
+              {currentPage === 'ipsecTunnelConfig' && <IpsecTunnelConfig />}
               {currentPage === 'serverTerminal' && <ServerTerminal />}
               {currentPage === 'callbackAuditLog' && <CallbackAuditLog />}
               {currentPage === 'crdbRequestsLog' && <CrdbRequestsLog />}
