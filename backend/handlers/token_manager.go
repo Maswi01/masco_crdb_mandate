@@ -127,6 +127,7 @@ func (tm *TokenManager) refreshTokenNow() error {
 	tm.token = token
 	tm.expiresAt = time.Now().Add(time.Duration(expiresIn) * time.Second)
 	tm.lastRefreshError = nil
+	log.Printf("[TokenManager] Cached new token; expires at %s (in ~%d seconds)\n", tm.expiresAt.Format(time.RFC3339), expiresIn)
 	return nil
 }
 
