@@ -135,18 +135,31 @@ func (tm *TokenManager) refreshTokenNow() error {
 // Handlers should call this to get the pre-fetched token
 func (tm *TokenManager) GetToken() (string, error) {
 	tm.mu.Lock()
-	defer tm.mu.Unlock()
-
 	// Return cached token if valid (with 5-minute safety buffer)
 	if tm.token != "" && time.Now().Before(tm.expiresAt.Add(-5*time.Minute)) {
-		return tm.token, nil
+		token := tm.token
+		tm.mu.Unlock()
+		return token, nil
+	}
+	tm.mu.Unlock()
+
+	// Attempt on-demand refresh to avoid first-request failure
+	log.Println("[TokenManager] No valid cached token; performing on-demand refresh")
+	if err := tm.refreshTokenNow(); err != nil {
+		log.Printf("[TokenManager] On-demand refresh failed: %v\n", err)
+		if tm.lastRefreshError != nil {
+			return "", tm.lastRefreshError
+		}
+		return "", err
 	}
 
-	// If no valid cached token, return error and let handler decide
-	if tm.lastRefreshError != nil {
-		return "", tm.lastRefreshError
+	tm.mu.Lock()
+	token := tm.token
+	tm.mu.Unlock()
+	if token == "" {
+		return "", errors.New("no token available after refresh")
 	}
-	return "", errors.New("no valid cached token available")
+	return token, nil
 }
 
 // GetCachedToken is an alias for GetToken (preferred name)
@@ -171,7 +184,8 @@ func (tm *TokenManager) fetchToken() (string, int, error) {
 		req.Header.Set("Authorization", "Basic "+tm.basicAuth)
 	}
 
-	client := &http.Client{Timeout: 15 * time.Second}
+	// Token endpoint can be slow on pre-prod; use a slightly higher timeout
+	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", 0, err
