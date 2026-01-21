@@ -106,6 +106,7 @@ export function SettingsPage() {
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               onFocus={(e) => e.target.removeAttribute('readonly')}
+              onInput={(e) => e.target.removeAttribute('readonly')}
               onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               autoComplete="new-password"
               spellCheck="false"
@@ -129,6 +130,7 @@ export function SettingsPage() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               onFocus={(e) => e.target.removeAttribute('readonly')}
+              onInput={(e) => e.target.removeAttribute('readonly')}
               onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               autoComplete="new-password"
               spellCheck="false"
@@ -152,6 +154,7 @@ export function SettingsPage() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               onFocus={(e) => e.target.removeAttribute('readonly')}
+              onInput={(e) => e.target.removeAttribute('readonly')}
               onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               autoComplete="new-password"
               spellCheck="false"

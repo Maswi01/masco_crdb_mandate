@@ -63,9 +63,18 @@ export function RegisterCustomer() {
       // Only allow digits (0-9)
       let normalized = value.replace(/\D/g, '');
 
-      // If it starts with 0, replace leading 0 with 255
-      if (normalized.startsWith('0')) {
-        normalized = `255${normalized.slice(1)}`;
+      // Always ensure it starts with 255
+      if (!normalized.startsWith('255')) {
+        // If it starts with 0, replace with 255
+        if (normalized.startsWith('0')) {
+          normalized = `255${normalized.slice(1)}`;
+        } else if (normalized.length > 0) {
+          // Any other digit, prepend 255
+          normalized = `255${normalized}`;
+        } else {
+          // Empty, start with 255
+          normalized = '255';
+        }
       }
 
       setFormData({ ...formData, [name]: normalized });
