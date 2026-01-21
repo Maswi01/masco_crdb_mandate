@@ -10,21 +10,24 @@
       window.addEventListener('load', () => {
         const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea, input:not([type])');
         inputs.forEach(input => {
-          // Skip if readonly (managed by component)
-          if (input.hasAttribute('readonly')) {
+          // Skip login form (has autocomplete="email" or "current-password")
+          if (input.getAttribute('autocomplete') === 'email' || input.getAttribute('autocomplete') === 'current-password') {
             return;
           }
           
           if (input.type === 'password') {
-            // Skip if already has current-password (login form)
-            if (input.getAttribute('autocomplete') !== 'current-password') {
-              input.setAttribute('autocomplete', 'new-password');
-            }
+            input.setAttribute('autocomplete', 'new-password');
           } else {
             input.setAttribute('autocomplete', 'off');
           }
           input.setAttribute('data-lpignore', 'true');
           input.setAttribute('data-form-type', 'other');
+          
+          // Prevent dropdown on focus for sensitive fields
+          input.addEventListener('focus', (e) => {
+            e.preventDefault();
+            e.target.setAttribute('autocomplete', 'off');
+          }, true);
         });
       });
       
@@ -34,34 +37,32 @@
           mutation.addedNodes.forEach((node) => {
             if (node.nodeType === 1) { // Element node
               if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea')) {
-                // Skip if readonly
-                if (node.hasAttribute('readonly')) {
+                // Skip login form
+                if (node.getAttribute('autocomplete') === 'email' || node.getAttribute('autocomplete') === 'current-password') {
                   return;
                 }
                 if (node.type === 'password') {
-                  if (node.getAttribute('autocomplete') !== 'current-password') {
-                    node.setAttribute('autocomplete', 'new-password');
-                  }
+                  node.setAttribute('autocomplete', 'new-password');
                 } else {
                   node.setAttribute('autocomplete', 'off');
                 }
                 node.setAttribute('data-lpignore', 'true');
+                node.setAttribute('data-form-type', 'other');
               }
               // Also check children
               const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea');
               inputs?.forEach(input => {
-                // Skip if readonly
-                if (input.hasAttribute('readonly')) {
+                // Skip login form
+                if (input.getAttribute('autocomplete') === 'email' || input.getAttribute('autocomplete') === 'current-password') {
                   return;
                 }
                 if (input.type === 'password') {
-                  if (input.getAttribute('autocomplete') !== 'current-password') {
-                    input.setAttribute('autocomplete', 'new-password');
-                  }
+                  input.setAttribute('autocomplete', 'new-password');
                 } else {
                   input.setAttribute('autocomplete', 'off');
                 }
                 input.setAttribute('data-lpignore', 'true');
+                input.setAttribute('data-form-type', 'other');
               });
             }
           });
