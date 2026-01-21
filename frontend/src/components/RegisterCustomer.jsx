@@ -209,37 +209,50 @@ export function RegisterCustomer() {
         </div>
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input
-              id="firstName"
-              type="text"
-              name="firstName"
-              value={formData.firstName}
-              onChange={handleChange}
-              placeholder="First Name *"
-              readOnly={!!accountInfo}
-              className="px-4 py-2 border rounded-lg dark:bg-gray-700"
-            />
-            <input
-              id="middleName"
-              type="text"
-              name="middleName"
-              value={formData.middleName}
-              onChange={handleChange}
-              placeholder="Middle Name"
-              readOnly={!!accountInfo}
-              className="px-4 py-2 border rounded-lg dark:bg-gray-700"
-            />
-            <input
-              id="surname"
-              type="text"
-              name="surname"
-              value={formData.surname}
-              onChange={handleChange}
-              placeholder="Surname *"
-              readOnly={!!accountInfo}
-              className="px-4 py-2 border rounded-lg dark:bg-gray-700"
-            />
+            <div>
+              <input
+                id="firstName"
+                type="text"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                placeholder="First Name *"
+                disabled={!accountInfo}
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-200 dark:disabled:bg-gray-600"
+              />
+            </div>
+            <div>
+              <input
+                id="middleName"
+                type="text"
+                name="middleName"
+                value={formData.middleName}
+                onChange={handleChange}
+                placeholder="Middle Name"
+                disabled={!accountInfo}
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-200 dark:disabled:bg-gray-600"
+              />
+            </div>
+            <div>
+              <input
+                id="surname"
+                type="text"
+                name="surname"
+                value={formData.surname}
+                onChange={handleChange}
+                placeholder="Surname *"
+                disabled={!accountInfo}
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-200 dark:disabled:bg-gray-600"
+              />
+            </div>
           </div>
+          {!accountInfo && (
+            <div className="p-3 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                <strong>Fetch account details first</strong> to populate name fields from CRDB
+              </p>
+            </div>
+          )}
           <input
             id="checkNumber"
             type="text"

@@ -47,6 +47,8 @@ export default function App() {
     customers: { search: '', page: 1, pageSize: 20 },
   }));
 
+  const SESSION_IDLE_TIMEOUT = 15 * 60 * 1000; // 15 minutes in milliseconds
+
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
   const getViewState = (view) => uiState[view] || {};
   const updateViewState = (view, partial) => {
@@ -60,6 +62,8 @@ export default function App() {
     if (userData.token) setAuthToken(userData.token);
     setCurrentPage('dashboard');
     setPageParams(null);
+    // Reset idle timer on login
+    resetIdleTimer();
   };
   const handleLogout = () => { 
     setIsAuthenticated(false); 
@@ -70,12 +74,64 @@ export default function App() {
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
     localStorage.removeItem('currentPage');
+    clearIdleTimer();
   };
   
   const navigateToPage = (page, params = null) => {
     setCurrentPage(page);
     setPageParams(params);
   };
+
+  // Idle timeout management
+  const idleTimerRef = React.useRef(null);
+  const lastActivityRef = React.useRef(Date.now());
+
+  const resetIdleTimer = () => {
+    lastActivityRef.current = Date.now();
+    
+    // Clear existing timer
+    if (idleTimerRef.current) {
+      clearTimeout(idleTimerRef.current);
+    }
+
+    // Set new timer - logout if no activity for 15 minutes
+    idleTimerRef.current = setTimeout(() => {
+      console.log('[SESSION] Idle timeout - logging out');
+      handleLogout();
+    }, SESSION_IDLE_TIMEOUT);
+  };
+
+  const clearIdleTimer = () => {
+    if (idleTimerRef.current) {
+      clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  };
+
+  // Track user activity (clicks, key presses) to reset idle timer
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleActivity = () => {
+      resetIdleTimer();
+    };
+
+    // Listen for user activity events
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach(event => {
+      document.addEventListener(event, handleActivity, { passive: true });
+    });
+
+    // Initialize timer on mount
+    resetIdleTimer();
+
+    return () => {
+      events.forEach(event => {
+        document.removeEventListener(event, handleActivity);
+      });
+      clearIdleTimer();
+    };
+  }, [isAuthenticated]);
 
   React.useEffect(() => {
     if (authToken) localStorage.setItem('authToken', authToken);
