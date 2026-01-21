@@ -65,6 +65,9 @@ export function RegisterBranch() {
                 name="branch_name"
                 value={formData.branch_name}
                 onChange={handleChange}
+                autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
                 required
               />
@@ -79,6 +82,9 @@ export function RegisterBranch() {
                 name="branch_code"
                 value={formData.branch_code}
                 onChange={handleChange}
+                autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
                 required
               />
@@ -98,6 +104,9 @@ export function RegisterBranch() {
                   name="location"
                   value={formData.location}
                   onChange={handleChange}
+                  autoComplete="off"
+                  spellCheck="false"
+                  onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                   className="w-full pl-9 pr-3 py-2 border rounded-lg dark:bg-gray-700"
                 />
               </div>
@@ -114,6 +123,9 @@ export function RegisterBranch() {
                   name="contact_phone"
                   value={formData.contact_phone}
                   onChange={handleChange}
+                  autoComplete="off"
+                  spellCheck="false"
+                  onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                   className="w-full pl-9 pr-3 py-2 border rounded-lg dark:bg-gray-700"
                 />
               </div>

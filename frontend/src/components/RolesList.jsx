@@ -236,6 +236,9 @@ export default function RolesList() {
                 type="text"
                 value={newRole.name}
                 onChange={(e) => setNewRole({ ...newRole, name: e.target.value })}
+                autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                 placeholder="e.g., Custom Manager"
               />
@@ -418,6 +421,9 @@ export default function RolesList() {
                         type="text"
                         value={editRole.name}
                         onChange={(e) => setEditRole({ ...editRole, name: e.target.value })}
+                        autoComplete="off"
+                        spellCheck="false"
+                        onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                         className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                       />
                     </div>

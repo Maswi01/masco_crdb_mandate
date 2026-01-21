@@ -293,14 +293,19 @@ export function RegisterCustomer() {
           </div>
           <input
             id="phoneNumber"
-            type="text"
+            type="tel"
             name="phoneNumber"
             value={formData.phoneNumber}
             onChange={handleChange}
             placeholder="Phone Number"
             autoComplete="off"
             spellCheck="false"
-            onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
+            data-lpignore="true"
+            data-form-type="other"
+            onFocus={(e) => {
+              e.target.setAttribute('autocomplete', 'off');
+              e.target.setAttribute('data-lpignore', 'true');
+            }}
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
           <select

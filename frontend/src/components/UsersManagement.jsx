@@ -139,6 +139,9 @@ export function UsersManagement() {
               type="text"
               value={search}
               onChange={(e) => updateViewState('users', { search: e.target.value })}
+              autoComplete="off"
+              spellCheck="false"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               placeholder="Search name, email, branch"
               className="pl-9 pr-3 py-2 text-sm border rounded-lg dark:bg-gray-800 dark:border-gray-700"
             />

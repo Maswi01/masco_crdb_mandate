@@ -664,8 +664,10 @@ export function SystemPanel() {
                 type="text"
                 value={partnerId}
                 onChange={(e) => setPartnerId(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
                 autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
             <div>
@@ -697,6 +699,9 @@ export function SystemPanel() {
                 type="text"
                 value={simbankingEp}
                 onChange={(e) => setSimbankingEp(e.target.value)}
+                autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
                 placeholder="http://172.17.158.252:3030"
               />
@@ -714,6 +719,9 @@ export function SystemPanel() {
                 type="text"
                 value={accountDetailsEp}
                 onChange={(e) => setAccountDetailsEp(e.target.value)}
+                autoComplete="off"
+                spellCheck="false"
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
                 placeholder="https://pre-prod-esb-wso2am-gw.crdbbank.co.tz/common/account-basic-details/1.0.0/accounts"
               />

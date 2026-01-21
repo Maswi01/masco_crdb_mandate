@@ -382,6 +382,9 @@ export function Reports() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            autoComplete="off"
+            spellCheck="false"
+            onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
             className="w-full px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
             placeholder="Type to filter mandates and payments"
           />

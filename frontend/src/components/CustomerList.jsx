@@ -157,6 +157,9 @@ export function CustomerList() {
               type="text"
               value={search}
               onChange={(e) => updateViewState('customers', { search: e.target.value, page: 1 })}
+              autoComplete="off"
+              spellCheck="false"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full pl-9 pr-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
               placeholder="Search by name, account, check or phone"
             />

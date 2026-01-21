@@ -226,6 +226,9 @@ export function LiquidateMandate() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full pl-9 pr-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-700"
               placeholder="Search by customer, mandate ID or check number"
             />
