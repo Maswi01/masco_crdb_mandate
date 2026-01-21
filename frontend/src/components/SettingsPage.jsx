@@ -109,9 +109,7 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -133,9 +131,7 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -157,9 +153,7 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
