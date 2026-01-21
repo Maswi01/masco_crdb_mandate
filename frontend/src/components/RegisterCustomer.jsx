@@ -71,6 +71,20 @@ export function RegisterCustomer() {
       return;
     }
 
+    // If account number changes, clear fetched info to prevent mismatch
+    if (name === 'accountNumber') {
+      setAccountInfo(null);
+      setAccountError('');
+      setFormData({
+        ...formData,
+        accountNumber: value,
+        firstName: '',
+        middleName: '',
+        surname: '',
+      });
+      return;
+    }
+
     setFormData({ ...formData, [name]: value });
   };
 
@@ -113,6 +127,11 @@ export function RegisterCustomer() {
   const handleSubmit = async () => {
     if (!accountInfo) {
       Swal.fire({ icon: 'warning', title: 'Fetch account details first', text: 'Use Fetch Details to populate name from CRDB.' });
+      return;
+    }
+
+    if (accountInfo?.account_number && accountInfo.account_number !== formData.accountNumber) {
+      Swal.fire({ icon: 'warning', title: 'Account number changed', text: 'Please refetch details for the new account number before submitting.' });
       return;
     }
 
@@ -264,6 +283,9 @@ export function RegisterCustomer() {
               )}
               {accountError && (
                 <span className="text-sm text-red-600">{accountError}</span>
+              )}
+              {!accountInfo && !accountError && formData.accountNumber && (
+                <span className="text-xs text-gray-500">Changing account number clears fetched details. Fetch again to continue.</span>
               )}
             </div>
           </div>
