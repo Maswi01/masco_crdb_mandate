@@ -6,7 +6,7 @@
     <title>MASCO DIRECT DEBIT</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Disable autocomplete globally
+      // Disable autocomplete globally - protect non-login password fields
       window.addEventListener('load', () => {
         const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea, input:not([type])');
         inputs.forEach(input => {
@@ -14,8 +14,10 @@
             // Skip if already has current-password (login form)
             if (input.getAttribute('autocomplete') !== 'current-password') {
               input.setAttribute('autocomplete', 'new-password');
-              // Clear password fields (except login which has current-password)
-              input.value = '';
+              // Ensure readonly is set for non-login password fields
+              if (!input.hasAttribute('readonly')) {
+                input.setAttribute('readonly', 'readonly');
+              }
             }
           } else {
             input.setAttribute('autocomplete', 'off');
@@ -25,12 +27,13 @@
         });
       });
       
-      // Intercept autofill attempts - listen for input changes
+      // Intercept autofill attempts - clear only non-login password fields
       document.addEventListener('change', (e) => {
         if (e.target.type === 'password' && e.target.getAttribute('autocomplete') !== 'current-password') {
-          // This is change password or register, clear it
-          e.target.value = '';
-          e.target.setAttribute('autocomplete', 'new-password');
+          // This is change password or register, clear it if it got autofilled
+          if (e.target.value && !e.target.hasAttribute('readonly')) {
+            e.target.value = '';
+          }
         }
       }, true);
       
@@ -43,6 +46,9 @@
                 if (node.type === 'password') {
                   if (node.getAttribute('autocomplete') !== 'current-password') {
                     node.setAttribute('autocomplete', 'new-password');
+                    if (!node.hasAttribute('readonly')) {
+                      node.setAttribute('readonly', 'readonly');
+                    }
                   }
                 } else {
                   node.setAttribute('autocomplete', 'off');
@@ -55,6 +61,9 @@
                 if (input.type === 'password') {
                   if (input.getAttribute('autocomplete') !== 'current-password') {
                     input.setAttribute('autocomplete', 'new-password');
+                    if (!input.hasAttribute('readonly')) {
+                      input.setAttribute('readonly', 'readonly');
+                    }
                   }
                 } else {
                   input.setAttribute('autocomplete', 'off');
@@ -67,12 +76,6 @@
       });
       
       observer.observe(document.documentElement, { childList: true, subtree: true });
-      
-      // Disable autocomplete on all forms
-      const originalQuerySelector = document.querySelector;
-      document.addEventListener('submit', (e) => {
-        e.target.setAttribute('autocomplete', 'off');
-      }, true);
     </script>
   </head>
   <body class="bg-gray-50">
