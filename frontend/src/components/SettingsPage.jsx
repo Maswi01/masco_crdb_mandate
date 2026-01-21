@@ -32,40 +32,18 @@ export function SettingsPage() {
       return;
     }
 
-    // Temporarily change to type="password" so password manager detects the change
-    const currentField = document.getElementById('current_password');
-    const newField = document.getElementById('new_password');
-    const confirmField = document.getElementById('confirm_password');
-    if (currentField) currentField.type = 'password';
-    if (newField) newField.type = 'password';
-    if (confirmField) confirmField.type = 'password';
-
     setLoading(true);
     try {
       await changePassword(currentPassword, newPassword, user?.token);
-      
-      // Keep as password type briefly to let password manager detect it
-      setTimeout(() => {
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-        // Switch back to text type for security
-        if (currentField) currentField.type = 'text';
-        if (newField) newField.type = 'text';
-        if (confirmField) confirmField.type = 'text';
-      }, 100);
-      
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
       Swal.fire({
         icon: 'success',
         title: 'Password changed',
         text: 'Your password has been updated.',
       });
     } catch (err) {
-      // Switch back to text type on error
-      if (currentField) currentField.type = 'text';
-      if (newField) newField.type = 'text';
-      if (confirmField) confirmField.type = 'text';
-      
       Swal.fire({
         icon: 'error',
         title: 'Change failed',
@@ -123,26 +101,21 @@ export function SettingsPage() {
             <input
               id="current_password"
               name="current_password"
-              type="text"
+              type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              placeholder="••••••••"
               onFocus={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
+                // Prevent dropdown by clearing selection and resetting
+                setTimeout(() => {
+                  e.target.value = currentPassword;
+                  e.target.setSelectionRange(0, 0);
+                }, 0);
               }}
-              onMouseDown={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
-              }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
-              style={{
-                letterSpacing: '0.5em',
-                fontFamily: '"Courier New", monospace',
-                textShadow: '0 0 8px rgba(0,0,0,0.5)',
-              }}
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
           <div>
@@ -155,26 +128,21 @@ export function SettingsPage() {
             <input
               id="new_password"
               name="new_password"
-              type="text"
+              type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              placeholder="••••••••"
               onFocus={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
+                // Prevent dropdown by clearing selection and resetting
+                setTimeout(() => {
+                  e.target.value = newPassword;
+                  e.target.setSelectionRange(0, 0);
+                }, 0);
               }}
-              onMouseDown={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
-              }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
-              style={{
-                letterSpacing: '0.5em',
-                fontFamily: '"Courier New", monospace',
-                textShadow: '0 0 8px rgba(0,0,0,0.5)',
-              }}
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
           <div>
@@ -187,26 +155,21 @@ export function SettingsPage() {
             <input
               id="confirm_password"
               name="confirm_password"
-              type="text"
+              type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              placeholder="••••••••"
               onFocus={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
+                // Prevent dropdown by clearing selection and resetting
+                setTimeout(() => {
+                  e.target.value = confirmPassword;
+                  e.target.setSelectionRange(0, 0);
+                }, 0);
               }}
-              onMouseDown={(e) => {
-                e.target.setAttribute('autocomplete', 'off');
-              }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
-              style={{
-                letterSpacing: '0.5em',
-                fontFamily: '"Courier New", monospace',
-                textShadow: '0 0 8px rgba(0,0,0,0.5)',
-              }}
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
           <button
