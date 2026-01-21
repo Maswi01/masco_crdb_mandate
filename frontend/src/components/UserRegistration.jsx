@@ -333,7 +333,7 @@ export function UserRegistration() {
             <input
               id="first_name"
               name="first_name"
-              type="text"
+              type="search"
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
@@ -351,7 +351,7 @@ export function UserRegistration() {
             <input
               id="last_name"
               name="last_name"
-              type="text"
+              type="search"
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
@@ -373,7 +373,7 @@ export function UserRegistration() {
             <input
               id="user_email"
               name="email"
-              type="email"
+              type="search"
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
