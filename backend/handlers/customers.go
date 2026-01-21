@@ -326,6 +326,12 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 		return strings.EqualFold(strings.TrimSpace(v), "true")
 	}
 
+	// Treat empty account/name as not found instead of returning a blank record
+	if strings.TrimSpace(respData.AccountId) == "" || strings.TrimSpace(respData.AccountName) == "" {
+		http.Error(w, "account not found", http.StatusNotFound)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"account_number":      respData.AccountId,
