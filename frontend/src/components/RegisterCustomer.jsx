@@ -60,7 +60,8 @@ export function RegisterCustomer() {
 
     // Normalize phone numbers to start with 255 instead of 0
     if (name === 'phoneNumber') {
-      let normalized = value.replace(/\s+/g, '');
+      // Only allow digits (0-9)
+      let normalized = value.replace(/\D/g, '');
 
       // If it starts with 0, replace leading 0 with 255
       if (normalized.startsWith('0')) {

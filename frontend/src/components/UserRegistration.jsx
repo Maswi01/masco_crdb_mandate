@@ -380,13 +380,15 @@ export function UserRegistration() {
               id="user_email"
               name="email"
               type="email"
+              readOnly
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
+              onFocus={(e) => e.target.removeAttribute('readonly')}
+              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
               required
             />
