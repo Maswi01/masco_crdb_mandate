@@ -357,13 +357,17 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		cfg.SimbankingEP, requestID, tokenPrefix, len(body))
 
 	// Use configurable timeout for CRDB gateway (default 120s)
-	// Create fresh client with no connection pooling to avoid stale connections
+	// Force HTTP/1.1 and disable keep-alive to match curl behavior
 	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
 	transport := &http.Transport{
-		DisableKeepAlives:   true,
-		MaxIdleConns:        0,
-		MaxIdleConnsPerHost: 0,
-		IdleConnTimeout:     0,
+		DisableKeepAlives:     true,
+		MaxIdleConns:          0,
+		MaxIdleConnsPerHost:   0,
+		IdleConnTimeout:       0,
+		ForceAttemptHTTP2:     false,            // Force HTTP/1.1
+		TLSHandshakeTimeout:   10 * time.Second, // Fail fast on TLS issues
+		ResponseHeaderTimeout: 30 * time.Second, // Fail fast if no headers
+		ExpectContinueTimeout: 1 * time.Second,
 	}
 	client := &http.Client{
 		Timeout:   crdbTimeout,
@@ -371,8 +375,10 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	startTime := time.Now()
+	fmt.Printf("[CRDB] Sending request to %s...\n", cfg.SimbankingEP)
 	resp, err := client.Do(httpReq)
 	elapsed := time.Since(startTime)
+	fmt.Printf("[CRDB] Request completed in %v (err=%v)\n", elapsed, err)
 
 	if err != nil {
 		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v Duration=%v\n", cfg.SimbankingEP, err, elapsed)
