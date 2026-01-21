@@ -349,15 +349,49 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	// Use configurable timeout for CRDB gateway (default 120s)
 	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
 	client := &http.Client{Timeout: crdbTimeout}
+	
+	startTime := time.Now()
 	resp, err := client.Do(httpReq)
+	elapsed := time.Since(startTime)
+	
 	if err != nil {
-		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)
+		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v Duration=%v\n", cfg.SimbankingEP, err, elapsed)
 		http.Error(w, fmt.Sprintf("CRDB unreachable: %v", err), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
 
 	rawResp, _ := io.ReadAll(resp.Body)
+	fmt.Printf("[CRDB MANDATE RESPONSE] StatusCode=%d Duration=%v\n", resp.StatusCode, elapsed)
+	
+	// Handle 401 Unauthorized - token might be expired/invalid
+	if resp.StatusCode == http.StatusUnauthorized {
+		fmt.Println("[CRDB AUTH ERROR] Received 401 - invalidating cached token and retrying once")
+		h.TokenManager.Invalidate()
+		
+		// Retry once with fresh token
+		newToken, retryErr := h.TokenManager.GetToken()
+		if retryErr != nil {
+			http.Error(w, "failed to refresh CRDB token", http.StatusBadGateway)
+			return
+		}
+		
+		// Build new request with fresh token
+		httpReq.Header.Set("Authorization", "Bearer "+newToken)
+		retryStart := time.Now()
+		resp, err = client.Do(httpReq)
+		retryElapsed := time.Since(retryStart)
+		
+		if err != nil {
+			fmt.Printf("[CRDB RETRY ERROR] URL=%s Error=%v Duration=%v\n", cfg.SimbankingEP, err, retryElapsed)
+			http.Error(w, fmt.Sprintf("CRDB unreachable after retry: %v", err), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+		rawResp, _ = io.ReadAll(resp.Body)
+		fmt.Printf("[CRDB RETRY RESPONSE] StatusCode=%d Duration=%v\n", resp.StatusCode, retryElapsed)
+		token = newToken // Update token for logging
+	}
 
 	// Build curl command for frontend display (multiline for readability)
 	curlCmd := fmt.Sprintf(
