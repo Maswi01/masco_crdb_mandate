@@ -111,6 +111,7 @@ export function SettingsPage() {
               data-form-type="other"
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               onFocus={(e) => { e.target.setAttribute('autocomplete', 'new-password'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
+              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
@@ -135,6 +136,7 @@ export function SettingsPage() {
               data-form-type="other"
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               onFocus={(e) => { e.target.setAttribute('autocomplete', 'new-password'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
+              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
@@ -159,6 +161,7 @@ export function SettingsPage() {
               data-form-type="other"
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               onFocus={(e) => { e.target.setAttribute('autocomplete', 'new-password'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
+              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
