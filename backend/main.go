@@ -49,6 +49,7 @@ func main() {
 	// Initialize managers
 	sessionManager := handlers.NewSessionManager(db)
 	auditLogger := handlers.NewAuditLogger(db)
+	tokenManager := handlers.NewTokenManager()
 
 	// Start background task for cleanup expired sessions (every hour)
 	go func() {
@@ -71,11 +72,11 @@ func main() {
 		SessionManager: sessionManager,
 	}
 	customersHandler := &handlers.CustomersHandler{
-		DB:          db,
-		AuditLogger: auditLogger,
+		DB:           db,
+		AuditLogger:  auditLogger,
+		TokenManager: tokenManager,
 	}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
-	tokenManager := handlers.NewTokenManager()
 
 	// Start background token refresh (fetches immediately, then every 55 minutes)
 	tokenManager.StartBackgroundRefresh()
@@ -129,6 +130,7 @@ func main() {
 		// Branch routes
 		r.Get("/api/branches", customersHandler.ListBranches)
 		r.Post("/api/branches", customersHandler.CreateBranch)
+		r.With(handlers.RequireAnyPermission("customers.create", "customers.read")).Get("/api/crdb/account-details/{account}", customersHandler.GetAccountBasicDetails)
 
 		// Mandate routes
 		r.With(handlers.RequireAnyPermission("mandates.create", "reports.read")).Get("/api/mandates", reportHandler.ListMandatesReport)

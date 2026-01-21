@@ -10,6 +10,7 @@ export function SystemPanel() {
   const [partnerId, setPartnerId] = useState('');
   const [hashingSalt, setHashingSalt] = useState('');
   const [simbankingEp, setSimbankingEp] = useState('');
+  const [accountDetailsEp, setAccountDetailsEp] = useState('');
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [bearerToken, setBearerToken] = useState(authToken || '');
   const [showDeveloper, setShowDeveloper] = useState(false);
@@ -51,6 +52,7 @@ export function SystemPanel() {
         setPartnerId(map.CRDB_PARTNER_ID || '');
         setHashingSalt(map.CRDB_HASHING_SALT || '');
         setSimbankingEp(map.SIMBANKING_EP || '');
+        setAccountDetailsEp(map.CRDB_ACCOUNT_DETAILS_EP || '');
       } catch (err) {
         // Silent for now; user can still edit manually
       } finally {
@@ -135,11 +137,11 @@ export function SystemPanel() {
   const handleSaveCrdbSettings = async (e) => {
     e.preventDefault();
 
-    if (!partnerId || !hashingSalt || !simbankingEp) {
+    if (!partnerId || !hashingSalt || !simbankingEp || !accountDetailsEp) {
       Swal.fire({
         icon: 'warning',
         title: 'Missing information',
-        text: 'Please fill PartnerId, HASHING_SALT, and Simbanking endpoint.',
+        text: 'Please fill PartnerId, HASHING_SALT, Simbanking endpoint, and Account Details endpoint.',
       });
       return;
     }
@@ -155,6 +157,7 @@ export function SystemPanel() {
           { key: 'CRDB_PARTNER_ID', value: partnerId },
           { key: 'CRDB_HASHING_SALT', value: hashingSalt },
           { key: 'SIMBANKING_EP', value: simbankingEp },
+          { key: 'CRDB_ACCOUNT_DETAILS_EP', value: accountDetailsEp },
         ]),
       });
 
@@ -683,23 +686,6 @@ export function SystemPanel() {
             </div>
             <div>
               <label
-                htmlFor="bearer_token"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-              >
-                Authorization Bearer Token
-              </label>
-              <textarea
-                id="bearer_token"
-                name="bearer_token"
-                rows={2}
-                value={bearerToken}
-                onChange={(e) => setBearerToken(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                placeholder="Paste Bearer token here"
-              />
-            </div>
-            <div>
-              <label
                 htmlFor="simbanking_ep"
                 className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
               >
@@ -713,6 +699,23 @@ export function SystemPanel() {
                 onChange={(e) => setSimbankingEp(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
                 placeholder="http://172.17.158.252:3030"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="account_details_ep"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
+              >
+                Account Details Endpoint (CRDB_ACCOUNT_DETAILS_EP)
+              </label>
+              <input
+                id="account_details_ep"
+                name="account_details_ep"
+                type="text"
+                value={accountDetailsEp}
+                onChange={(e) => setAccountDetailsEp(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
+                placeholder="https://pre-prod-esb-wso2am-gw.crdbbank.co.tz/common/account-basic-details/1.0.0/accounts"
               />
             </div>
             <button

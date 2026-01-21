@@ -3,18 +3,23 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"io"
 	"log"
 	"masco_crdb_backend/models"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/go-sql-driver/mysql"
+	"github.com/google/uuid"
 )
 
 type CustomersHandler struct {
-	DB          *sql.DB
-	AuditLogger *AuditLogger
+	DB           *sql.DB
+	AuditLogger  *AuditLogger
+	TokenManager *TokenManager
 }
 
 // Branch represents a bank branch for dropdowns and listings.
@@ -238,6 +243,101 @@ func (h *CustomersHandler) CreateBranch(w http.ResponseWriter, r *http.Request) 
 		"branch_code":   req.BranchCode,
 		"location":      req.Location,
 		"contact_phone": req.ContactPhone,
+	})
+}
+
+// GetAccountBasicDetails fetches account info (name and status flags) from CRDB.
+func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http.Request) {
+	account := strings.TrimSpace(chi.URLParam(r, "account"))
+	if account == "" {
+		http.Error(w, "account number is required", http.StatusBadRequest)
+		return
+	}
+
+	if h.TokenManager == nil {
+		http.Error(w, "token manager not configured", http.StatusInternalServerError)
+		return
+	}
+
+	cfg := loadCRDBConfig(h.DB)
+	if cfg.AccountBasicDetailsEP == "" {
+		http.Error(w, "CRDB account details endpoint not configured", http.StatusInternalServerError)
+		return
+	}
+
+	token, err := h.TokenManager.GetToken()
+	if err != nil {
+		http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
+		return
+	}
+
+	requestID := uuid.New().String()
+	url := strings.TrimRight(cfg.AccountBasicDetailsEP, "/") + "/" + account
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		http.Error(w, "failed to build request", http.StatusInternalServerError)
+		return
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("RequestId", requestID)
+	req.Header.Set("Channel", "IB")
+	req.Header.Set("AppId", "IB-MOB")
+	req.Header.Set("AppVersion", "1.0.0")
+
+	client := &http.Client{Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Printf("[CRDB ACCOUNT DETAILS] request failed: %v", err)
+		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+
+	if resp.StatusCode == http.StatusNotFound {
+		http.Error(w, "account not found", http.StatusNotFound)
+		return
+	}
+	if resp.StatusCode >= 400 {
+		http.Error(w, "CRDB rejected account lookup", http.StatusBadGateway)
+		return
+	}
+
+	var parsed struct {
+		ResponseData *struct {
+			AccountId          string `json:"AccountId"`
+			AccountName        string `json:"AccountName"`
+			AccountDescription string `json:"AccountDescription"`
+			CurrencyCode       string `json:"CurrencyCode"`
+			BranchSortCode     string `json:"BranchSortCode"`
+			Dormant            string `json:"Dormant"`
+			Stopped            string `json:"Stopped"`
+			Closed             string `json:"Closed"`
+		} `json:"ResponseData"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil || parsed.ResponseData == nil {
+		http.Error(w, "invalid response from CRDB", http.StatusBadGateway)
+		return
+	}
+
+	respData := parsed.ResponseData
+	toBool := func(v string) bool {
+		return strings.EqualFold(strings.TrimSpace(v), "true")
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"account_number":      respData.AccountId,
+		"account_name":        respData.AccountName,
+		"account_description": respData.AccountDescription,
+		"currency_code":       respData.CurrencyCode,
+		"branch_sort_code":    respData.BranchSortCode,
+		"status": map[string]bool{
+			"dormant": toBool(respData.Dormant),
+			"stopped": toBool(respData.Stopped),
+			"closed":  toBool(respData.Closed),
+		},
 	})
 }
 

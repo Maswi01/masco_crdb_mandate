@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createCustomer, fetchBranches } from '../api';
+import { createCustomer, fetchBranches, fetchAccountDetails } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
@@ -18,6 +18,9 @@ export function RegisterCustomer() {
 
   const [branches, setBranches] = useState([]);
   const [loadingBranches, setLoadingBranches] = useState(false);
+  const [accountInfo, setAccountInfo] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -71,7 +74,53 @@ export function RegisterCustomer() {
     setFormData({ ...formData, [name]: value });
   };
 
+  const splitName = (fullName) => {
+    const parts = (fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return { first: '', middle: '', surname: '' };
+    if (parts.length === 1) return { first: parts[0], middle: '', surname: '' };
+    if (parts.length === 2) return { first: parts[0], middle: '', surname: parts[1] };
+    return { first: parts[0], middle: parts.slice(1, -1).join(' '), surname: parts[parts.length - 1] };
+  };
+
+  const handleFetchAccount = async () => {
+    const acct = formData.accountNumber.trim();
+    if (!acct) {
+      Swal.fire({ icon: 'warning', title: 'Account number required', text: 'Enter account number then fetch details.' });
+      return;
+    }
+
+    setAccountLoading(true);
+    setAccountError('');
+    try {
+      const resp = await fetchAccountDetails(acct, authToken);
+      setAccountInfo(resp);
+      const parts = splitName(resp.account_name);
+      setFormData((prev) => ({
+        ...prev,
+        firstName: parts.first,
+        middleName: parts.middle,
+        surname: parts.surname,
+      }));
+    } catch (err) {
+      setAccountInfo(null);
+      setAccountError(err?.message || 'Failed to fetch account details');
+      Swal.fire({ icon: 'error', title: 'Account lookup failed', text: err?.message || 'Could not fetch account details.' });
+    } finally {
+      setAccountLoading(false);
+    }
+  };
+
   const handleSubmit = async () => {
+    if (!accountInfo) {
+      Swal.fire({ icon: 'warning', title: 'Fetch account details first', text: 'Use Fetch Details to populate name from CRDB.' });
+      return;
+    }
+
+    if (accountInfo?.status?.stopped || accountInfo?.status?.closed || accountInfo?.status?.dormant) {
+      Swal.fire({ icon: 'error', title: 'Account not eligible', text: 'Registration blocked because the account is stopped, closed, or dormant.' });
+      return;
+    }
+
     if (!formData.firstName || !formData.surname || !formData.checkNumber || !formData.accountNumber || !formData.branchId) {
       Swal.fire({
         icon: 'warning',
@@ -148,6 +197,7 @@ export function RegisterCustomer() {
               value={formData.firstName}
               onChange={handleChange}
               placeholder="First Name *"
+              readOnly={!!accountInfo}
               className="px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
             <input
@@ -157,6 +207,7 @@ export function RegisterCustomer() {
               value={formData.middleName}
               onChange={handleChange}
               placeholder="Middle Name"
+              readOnly={!!accountInfo}
               className="px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
             <input
@@ -166,6 +217,7 @@ export function RegisterCustomer() {
               value={formData.surname}
               onChange={handleChange}
               placeholder="Surname *"
+              readOnly={!!accountInfo}
               className="px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -178,15 +230,43 @@ export function RegisterCustomer() {
             placeholder="Check Number *"
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
-          <input
-            id="accountNumber"
-            type="text"
-            name="accountNumber"
-            value={formData.accountNumber}
-            onChange={handleChange}
-            placeholder="Account Number *"
-            className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
-          />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            <input
+              id="accountNumber"
+              type="text"
+              name="accountNumber"
+              value={formData.accountNumber}
+              onChange={handleChange}
+              placeholder="Account Number *"
+              className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+            />
+            <div className="md:col-span-2 flex flex-wrap gap-3 items-center">
+              <button
+                onClick={handleFetchAccount}
+                disabled={accountLoading}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {accountLoading ? 'Fetching...' : 'Fetch Details'}
+              </button>
+              {accountInfo && (
+                <div className="flex flex-wrap gap-2 text-sm">
+                  <span className="px-2 py-1 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Account found</span>
+                  {accountInfo.status?.stopped && (
+                    <span className="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Stopped</span>
+                  )}
+                  {accountInfo.status?.closed && (
+                    <span className="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Closed</span>
+                  )}
+                  {accountInfo.status?.dormant && !accountInfo.status?.stopped && !accountInfo.status?.closed && (
+                    <span className="px-2 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Dormant</span>
+                  )}
+                </div>
+              )}
+              {accountError && (
+                <span className="text-sm text-red-600">{accountError}</span>
+              )}
+            </div>
+          </div>
           <input
             id="phoneNumber"
             type="text"

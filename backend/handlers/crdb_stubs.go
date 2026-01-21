@@ -11,18 +11,19 @@ import (
 /* -------------------- CRDB CONFIG STUB -------------------- */
 
 type crdbConfig struct {
-	PartnerID      string
-	HashingSalt    string
-	SimbankingEP   string
-	AuthToken      string
-	TimeoutSeconds int
+	PartnerID             string
+	HashingSalt           string
+	SimbankingEP          string
+	AuthToken             string
+	TimeoutSeconds        int
+	AccountBasicDetailsEP string
 }
 
 func loadCRDBConfig(db *sql.DB) crdbConfig {
 	// Try to load from DB settings table first
 	settings := map[string]string{}
-	rows, err := db.Query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?, ?)",
-		"CRDB_PARTNER_ID", "CRDB_HASHING_SALT", "SIMBANKING_EP")
+	rows, err := db.Query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?, ?, ?)",
+		"CRDB_PARTNER_ID", "CRDB_HASHING_SALT", "SIMBANKING_EP", "CRDB_ACCOUNT_DETAILS_EP")
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -42,11 +43,12 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 	}
 
 	return crdbConfig{
-		PartnerID:      firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
-		HashingSalt:    firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
-		SimbankingEP:   firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
-		AuthToken:      os.Getenv("CRDB_AUTH_TOKEN"),
-		TimeoutSeconds: crdbTimeoutSec,
+		PartnerID:             firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
+		HashingSalt:           firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
+		SimbankingEP:          firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
+		AuthToken:             os.Getenv("CRDB_AUTH_TOKEN"),
+		TimeoutSeconds:        crdbTimeoutSec,
+		AccountBasicDetailsEP: firstNonEmpty(settings["CRDB_ACCOUNT_DETAILS_EP"], os.Getenv("CRDB_ACCOUNT_DETAILS_EP")),
 	}
 }
 
