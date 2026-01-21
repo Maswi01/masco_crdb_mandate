@@ -340,8 +340,6 @@ export function UserRegistration() {
               data-lpignore="true"
               data-form-type="other"
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'off')}
-              onFocus={(e) => { e.target.setAttribute('autocomplete', 'off'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
-              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
@@ -363,8 +361,6 @@ export function UserRegistration() {
               data-lpignore="true"
               data-form-type="other"
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'off')}
-              onFocus={(e) => { e.target.setAttribute('autocomplete', 'off'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
-              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
@@ -392,8 +388,6 @@ export function UserRegistration() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onMouseDown={(e) => e.target.setAttribute('autocomplete', 'off')}
-              onFocus={(e) => { e.target.setAttribute('autocomplete', 'off'); setTimeout(() => e.target.removeAttribute('readonly'), 50); }}
-              onBlur={(e) => e.target.setAttribute('readonly', 'readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
               required
