@@ -334,7 +334,6 @@ export function UserRegistration() {
               id="first_name"
               name="first_name"
               type="text"
-              readOnly
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
@@ -355,7 +354,6 @@ export function UserRegistration() {
               id="last_name"
               name="last_name"
               type="text"
-              readOnly
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
@@ -380,7 +378,6 @@ export function UserRegistration() {
               id="user_email"
               name="email"
               type="email"
-              readOnly
               autoComplete="off"
               spellCheck="false"
               data-lpignore="true"

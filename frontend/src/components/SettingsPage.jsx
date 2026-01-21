@@ -102,7 +102,6 @@ export function SettingsPage() {
               id="current_password"
               name="current_password"
               type="password"
-              readOnly
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoComplete="new-password"
@@ -125,7 +124,6 @@ export function SettingsPage() {
               id="new_password"
               name="new_password"
               type="password"
-              readOnly
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
@@ -148,7 +146,6 @@ export function SettingsPage() {
               id="confirm_password"
               name="confirm_password"
               type="password"
-              readOnly
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
