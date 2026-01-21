@@ -346,7 +346,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	httpReq.Header.Set("AppId", "INTERNET")
 	httpReq.Header.Set("Channel", "IB")
 
-	client := &http.Client{Timeout: 100 * time.Second}
+	// Use configurable timeout for CRDB gateway (default 120s)
+	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
+	client := &http.Client{Timeout: crdbTimeout}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)
@@ -639,7 +641,9 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	httpReq.Header.Set("AppId", "INTERNET")
 	httpReq.Header.Set("Channel", "IB")
 
-	client := &http.Client{Timeout: 100 * time.Second}
+	// Use configurable timeout for CRDB gateway (default 120s)
+	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
+	client := &http.Client{Timeout: crdbTimeout}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		fmt.Printf("[CRDB CONNECTION ERROR] LiquidateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)

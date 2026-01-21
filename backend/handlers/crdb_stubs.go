@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -10,10 +11,11 @@ import (
 /* -------------------- CRDB CONFIG STUB -------------------- */
 
 type crdbConfig struct {
-	PartnerID    string
-	HashingSalt  string
-	SimbankingEP string
-	AuthToken    string
+	PartnerID      string
+	HashingSalt    string
+	SimbankingEP   string
+	AuthToken      string
+	TimeoutSeconds int
 }
 
 func loadCRDBConfig(db *sql.DB) crdbConfig {
@@ -30,11 +32,21 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 			}
 		}
 	}
+
+	// Determine timeout seconds (ENV overrides; default 120s)
+	crdbTimeoutSec := 120
+	if v := os.Getenv("CRDB_HTTP_TIMEOUT_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			crdbTimeoutSec = n
+		}
+	}
+
 	return crdbConfig{
-		PartnerID:    firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
-		HashingSalt:  firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
-		SimbankingEP: firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
-		AuthToken:    os.Getenv("CRDB_AUTH_TOKEN"),
+		PartnerID:      firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
+		HashingSalt:    firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
+		SimbankingEP:   firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
+		AuthToken:      os.Getenv("CRDB_AUTH_TOKEN"),
+		TimeoutSeconds: crdbTimeoutSec,
 	}
 }
 
