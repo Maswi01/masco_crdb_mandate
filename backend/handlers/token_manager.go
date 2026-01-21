@@ -24,6 +24,8 @@ type TokenManager struct {
 	token            string
 	expiresAt        time.Time
 	lastRefreshError error
+	refreshing       bool
+	refreshWait      chan struct{}
 	ticker           *time.Ticker
 	stopChan         chan struct{}
 }
@@ -141,19 +143,60 @@ func (tm *TokenManager) GetToken() (string, error) {
 		tm.mu.Unlock()
 		return token, nil
 	}
+
+	// If another goroutine is already refreshing, wait for it
+	if tm.refreshing && tm.refreshWait != nil {
+		waitCh := tm.refreshWait
+		tm.mu.Unlock()
+		<-waitCh
+		tm.mu.Lock()
+		if tm.token != "" && time.Now().Before(tm.expiresAt.Add(-5*time.Minute)) {
+			token := tm.token
+			tm.mu.Unlock()
+			return token, nil
+		}
+		if tm.lastRefreshError != nil {
+			err := tm.lastRefreshError
+			tm.mu.Unlock()
+			return "", err
+		}
+		tm.mu.Unlock()
+		return "", errors.New("no valid token after refresh")
+	}
+
+	// Start on-demand refresh with short retry to avoid repeated first-request failures
+	log.Println("[TokenManager] No valid cached token; performing on-demand refresh")
+	refreshDone := make(chan struct{})
+	tm.refreshing = true
+	tm.refreshWait = refreshDone
 	tm.mu.Unlock()
 
-	// Attempt on-demand refresh to avoid first-request failure
-	log.Println("[TokenManager] No valid cached token; performing on-demand refresh")
-	if err := tm.refreshTokenNow(); err != nil {
-		log.Printf("[TokenManager] On-demand refresh failed: %v\n", err)
-		if tm.lastRefreshError != nil {
-			return "", tm.lastRefreshError
+	maxAttempts := 3
+	var lastErr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := tm.refreshTokenNow(); err == nil {
+			lastErr = nil
+			break
+		} else {
+			lastErr = err
+			log.Printf("[TokenManager] On-demand refresh attempt %d/%d failed: %v\n", attempt, maxAttempts, err)
+			if attempt < maxAttempts {
+				time.Sleep(5 * time.Second)
+			}
 		}
-		return "", err
 	}
 
 	tm.mu.Lock()
+	tm.refreshing = false
+	if tm.refreshWait != nil {
+		close(tm.refreshWait)
+		tm.refreshWait = nil
+	}
+	if lastErr != nil {
+		tm.lastRefreshError = lastErr
+		tm.mu.Unlock()
+		return "", lastErr
+	}
 	token := tm.token
 	tm.mu.Unlock()
 	if token == "" {
