@@ -102,14 +102,16 @@ export function SettingsPage() {
               id="current_password"
               name="current_password"
               type="password"
+              readOnly
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -124,14 +126,16 @@ export function SettingsPage() {
               id="new_password"
               name="new_password"
               type="password"
+              readOnly
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -146,14 +150,16 @@ export function SettingsPage() {
               id="confirm_password"
               name="confirm_password"
               type="password"
+              readOnly
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onFocus={(e) => e.target.removeAttribute('readonly')}
               onInput={(e) => e.target.setAttribute('autocomplete', 'new-password')}
+              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
