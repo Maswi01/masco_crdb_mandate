@@ -62,20 +62,25 @@ export function RegisterCustomer() {
     if (name === 'phoneNumber') {
       // Only allow digits (0-9)
       let normalized = value.replace(/\D/g, '');
+      const previousValue = formData.phoneNumber || '';
 
-      // Always ensure it starts with 255
-      if (!normalized.startsWith('255')) {
-        // If it starts with 0, replace with 255
-        if (normalized.startsWith('0')) {
-          normalized = `255${normalized.slice(1)}`;
-        } else if (normalized.length > 0) {
-          // Any other digit, prepend 255
-          normalized = `255${normalized}`;
-        } else {
-          // Empty, start with 255
-          normalized = '255';
+      // Only add 255 prefix if user is typing, not deleting
+      if (normalized.length > previousValue.replace(/\D/g, '').length) {
+        // User is typing/adding digits
+        if (!normalized.startsWith('255')) {
+          // If it starts with 0, replace with 255
+          if (normalized.startsWith('0')) {
+            normalized = `255${normalized.slice(1)}`;
+          } else if (normalized.length > 0) {
+            // Any other digit, prepend 255
+            normalized = `255${normalized}`;
+          } else {
+            // Empty, start with 255
+            normalized = '255';
+          }
         }
       }
+      // If user is deleting, keep the number as-is
 
       setFormData({ ...formData, [name]: normalized });
       return;

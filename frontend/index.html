@@ -10,14 +10,15 @@
       window.addEventListener('load', () => {
         const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea, input:not([type])');
         inputs.forEach(input => {
+          // Skip if readonly (managed by component)
+          if (input.hasAttribute('readonly')) {
+            return;
+          }
+          
           if (input.type === 'password') {
             // Skip if already has current-password (login form)
             if (input.getAttribute('autocomplete') !== 'current-password') {
               input.setAttribute('autocomplete', 'new-password');
-              // Ensure readonly is set for non-login password fields
-              if (!input.hasAttribute('readonly')) {
-                input.setAttribute('readonly', 'readonly');
-              }
             }
           } else {
             input.setAttribute('autocomplete', 'off');
@@ -27,28 +28,19 @@
         });
       });
       
-      // Intercept autofill attempts - clear only non-login password fields
-      document.addEventListener('change', (e) => {
-        if (e.target.type === 'password' && e.target.getAttribute('autocomplete') !== 'current-password') {
-          // This is change password or register, clear it if it got autofilled
-          if (e.target.value && !e.target.hasAttribute('readonly')) {
-            e.target.value = '';
-          }
-        }
-      }, true);
-      
-      // Handle dynamically added inputs (React)
+      // Handle dynamically added inputs (React) 
       const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
           mutation.addedNodes.forEach((node) => {
             if (node.nodeType === 1) { // Element node
               if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea')) {
+                // Skip if readonly
+                if (node.hasAttribute('readonly')) {
+                  return;
+                }
                 if (node.type === 'password') {
                   if (node.getAttribute('autocomplete') !== 'current-password') {
                     node.setAttribute('autocomplete', 'new-password');
-                    if (!node.hasAttribute('readonly')) {
-                      node.setAttribute('readonly', 'readonly');
-                    }
                   }
                 } else {
                   node.setAttribute('autocomplete', 'off');
@@ -58,12 +50,13 @@
               // Also check children
               const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea');
               inputs?.forEach(input => {
+                // Skip if readonly
+                if (input.hasAttribute('readonly')) {
+                  return;
+                }
                 if (input.type === 'password') {
                   if (input.getAttribute('autocomplete') !== 'current-password') {
                     input.setAttribute('autocomplete', 'new-password');
-                    if (!input.hasAttribute('readonly')) {
-                      input.setAttribute('readonly', 'readonly');
-                    }
                   }
                 } else {
                   input.setAttribute('autocomplete', 'off');
