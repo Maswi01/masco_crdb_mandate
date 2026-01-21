@@ -328,6 +328,12 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	}
 	body, _ := json.Marshal(payload)
 
+	token, err := h.TokenManager.GetToken()
+	if err != nil {
+		http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
+		return
+	}
+
 	httpReq, _ := http.NewRequest(
 		http.MethodPost,
 		cfg.SimbankingEP,
@@ -335,25 +341,39 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	)
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
-	token, err := h.TokenManager.GetToken()
-	if err != nil {
-		http.Error(w, "failed to get CRDB token", http.StatusBadGateway)
-		return
-	}
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
 	httpReq.Header.Set("AppVersion", "3.0.0")
 	httpReq.Header.Set("AppId", "INTERNET")
 	httpReq.Header.Set("Channel", "IB")
+	httpReq.Close = true
+
+	// Log request details for debugging
+	tokenPrefix := token
+	if len(token) > 20 {
+		tokenPrefix = token[:20]
+	}
+	fmt.Printf("[CRDB MANDATE REQUEST] URL=%s RequestId=%s TokenPrefix=%s... BodyLength=%d\n",
+		cfg.SimbankingEP, requestID, tokenPrefix, len(body))
 
 	// Use configurable timeout for CRDB gateway (default 120s)
+	// Create fresh client with no connection pooling to avoid stale connections
 	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
-	client := &http.Client{Timeout: crdbTimeout}
-	
+	transport := &http.Transport{
+		DisableKeepAlives:   true,
+		MaxIdleConns:        0,
+		MaxIdleConnsPerHost: 0,
+		IdleConnTimeout:     0,
+	}
+	client := &http.Client{
+		Timeout:   crdbTimeout,
+		Transport: transport,
+	}
+
 	startTime := time.Now()
 	resp, err := client.Do(httpReq)
 	elapsed := time.Since(startTime)
-	
+
 	if err != nil {
 		fmt.Printf("[CRDB CONNECTION ERROR] CreateMandate URL=%s Error=%v Duration=%v\n", cfg.SimbankingEP, err, elapsed)
 		http.Error(w, fmt.Sprintf("CRDB unreachable: %v", err), http.StatusBadGateway)
@@ -363,25 +383,25 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	rawResp, _ := io.ReadAll(resp.Body)
 	fmt.Printf("[CRDB MANDATE RESPONSE] StatusCode=%d Duration=%v\n", resp.StatusCode, elapsed)
-	
+
 	// Handle 401 Unauthorized - token might be expired/invalid
 	if resp.StatusCode == http.StatusUnauthorized {
 		fmt.Println("[CRDB AUTH ERROR] Received 401 - invalidating cached token and retrying once")
 		h.TokenManager.Invalidate()
-		
+
 		// Retry once with fresh token
 		newToken, retryErr := h.TokenManager.GetToken()
 		if retryErr != nil {
 			http.Error(w, "failed to refresh CRDB token", http.StatusBadGateway)
 			return
 		}
-		
+
 		// Build new request with fresh token
 		httpReq.Header.Set("Authorization", "Bearer "+newToken)
 		retryStart := time.Now()
 		resp, err = client.Do(httpReq)
 		retryElapsed := time.Since(retryStart)
-		
+
 		if err != nil {
 			fmt.Printf("[CRDB RETRY ERROR] URL=%s Error=%v Duration=%v\n", cfg.SimbankingEP, err, retryElapsed)
 			http.Error(w, fmt.Sprintf("CRDB unreachable after retry: %v", err), http.StatusBadGateway)
