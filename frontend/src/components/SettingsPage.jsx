@@ -108,12 +108,10 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => {
-                // Prevent dropdown by clearing selection and resetting
-                setTimeout(() => {
-                  e.target.value = currentPassword;
-                  e.target.setSelectionRange(0, 0);
-                }, 0);
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.target.blur();
+                setTimeout(() => e.target.focus(), 0);
               }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
@@ -135,12 +133,10 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => {
-                // Prevent dropdown by clearing selection and resetting
-                setTimeout(() => {
-                  e.target.value = newPassword;
-                  e.target.setSelectionRange(0, 0);
-                }, 0);
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.target.blur();
+                setTimeout(() => e.target.focus(), 0);
               }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
@@ -162,12 +158,10 @@ export function SettingsPage() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => {
-                // Prevent dropdown by clearing selection and resetting
-                setTimeout(() => {
-                  e.target.value = confirmPassword;
-                  e.target.setSelectionRange(0, 0);
-                }, 0);
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.target.blur();
+                setTimeout(() => e.target.focus(), 0);
               }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
