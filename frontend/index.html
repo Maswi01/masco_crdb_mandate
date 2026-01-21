@@ -6,7 +6,7 @@
     <title>MASCO DIRECT DEBIT</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Disable autocomplete on page load (except login/password manager forms)
+      // Disable autocomplete globally
       window.addEventListener('load', () => {
         const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea, input:not([type])');
         inputs.forEach(input => {
@@ -14,6 +14,8 @@
             // Skip if already has current-password (login form)
             if (input.getAttribute('autocomplete') !== 'current-password') {
               input.setAttribute('autocomplete', 'new-password');
+              // Clear password fields (except login which has current-password)
+              input.value = '';
             }
           } else {
             input.setAttribute('autocomplete', 'off');
@@ -23,6 +25,15 @@
         });
       });
       
+      // Intercept autofill attempts - listen for input changes
+      document.addEventListener('change', (e) => {
+        if (e.target.type === 'password' && e.target.getAttribute('autocomplete') !== 'current-password') {
+          // This is change password or register, clear it
+          e.target.value = '';
+          e.target.setAttribute('autocomplete', 'new-password');
+        }
+      }, true);
+      
       // Handle dynamically added inputs (React)
       const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
@@ -30,7 +41,6 @@
             if (node.nodeType === 1) { // Element node
               if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea')) {
                 if (node.type === 'password') {
-                  // Skip if already has current-password
                   if (node.getAttribute('autocomplete') !== 'current-password') {
                     node.setAttribute('autocomplete', 'new-password');
                   }
@@ -43,7 +53,6 @@
               const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea');
               inputs?.forEach(input => {
                 if (input.type === 'password') {
-                  // Skip if already has current-password
                   if (input.getAttribute('autocomplete') !== 'current-password') {
                     input.setAttribute('autocomplete', 'new-password');
                   }
@@ -58,6 +67,12 @@
       });
       
       observer.observe(document.documentElement, { childList: true, subtree: true });
+      
+      // Disable autocomplete on all forms
+      const originalQuerySelector = document.querySelector;
+      document.addEventListener('submit', (e) => {
+        e.target.setAttribute('autocomplete', 'off');
+      }, true);
     </script>
   </head>
   <body class="bg-gray-50">

@@ -306,6 +306,7 @@ export function RegisterCustomer() {
             type="tel"
             name="phoneNumber"
             inputMode="numeric"
+            readOnly
             value={formData.phoneNumber}
             onChange={handleChange}
             placeholder="Phone Number"
@@ -313,11 +314,9 @@ export function RegisterCustomer() {
             spellCheck="false"
             data-lpignore="true"
             data-form-type="other"
+            onFocus={(e) => e.target.removeAttribute('readonly')}
+            onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
             onInput={(e) => {
-              e.target.setAttribute('autocomplete', 'off');
-              e.target.setAttribute('data-lpignore', 'true');
-            }}
-            onFocus={(e) => {
               e.target.setAttribute('autocomplete', 'off');
               e.target.setAttribute('data-lpignore', 'true');
             }}
