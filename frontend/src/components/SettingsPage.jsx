@@ -101,20 +101,26 @@ export function SettingsPage() {
             <input
               id="current_password"
               name="current_password"
-              type="password"
+              type="text"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="new-password"
+              autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
+              placeholder="••••••••"
               onFocus={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
               onMouseDown={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
+              style={{
+                letterSpacing: '0.5em',
+                fontFamily: '"Courier New", monospace',
+                textShadow: '0 0 8px rgba(0,0,0,0.5)',
+              }}
             />
           </div>
           <div>
@@ -127,20 +133,26 @@ export function SettingsPage() {
             <input
               id="new_password"
               name="new_password"
-              type="password"
+              type="text"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="new-password"
+              autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
+              placeholder="••••••••"
               onFocus={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
               onMouseDown={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
+              style={{
+                letterSpacing: '0.5em',
+                fontFamily: '"Courier New", monospace',
+                textShadow: '0 0 8px rgba(0,0,0,0.5)',
+              }}
             />
           </div>
           <div>
@@ -153,20 +165,26 @@ export function SettingsPage() {
             <input
               id="confirm_password"
               name="confirm_password"
-              type="password"
+              type="text"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              autoComplete="new-password"
+              autoComplete="off"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
+              placeholder="••••••••"
               onFocus={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
               onMouseDown={(e) => {
                 e.target.setAttribute('autocomplete', 'off');
               }}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 tracking-widest font-mono"
+              style={{
+                letterSpacing: '0.5em',
+                fontFamily: '"Courier New", monospace',
+                textShadow: '0 0 8px rgba(0,0,0,0.5)',
+              }}
             />
           </div>
           <button
