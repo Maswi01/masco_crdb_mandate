@@ -339,12 +339,12 @@ export function UserRegistration() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white cursor-not-allowed opacity-60"
               required
             />
           </div>
@@ -361,12 +361,12 @@ export function UserRegistration() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white cursor-not-allowed opacity-60"
               required
             />
           </div>
@@ -389,10 +389,10 @@ export function UserRegistration() {
               data-form-type="other"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
-              className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
+              className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white cursor-not-allowed opacity-60"
               required
             />
           </div>

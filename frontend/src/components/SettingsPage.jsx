@@ -105,14 +105,14 @@ export function SettingsPage() {
               readOnly
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 cursor-not-allowed opacity-60"
             />
           </div>
           <div>
@@ -129,14 +129,14 @@ export function SettingsPage() {
               readOnly
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 cursor-not-allowed opacity-60"
             />
           </div>
           <div>
@@ -153,14 +153,14 @@ export function SettingsPage() {
               readOnly
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              onFocus={(e) => e.target.removeAttribute('readonly')}
-              onInput={(e) => e.target.removeAttribute('readonly')}
-              onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
+              onFocus={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onInput={(e) => { e.target.removeAttribute('readonly'); e.target.classList.remove('cursor-not-allowed', 'opacity-60'); }}
+              onBlur={(e) => { if (!e.target.value) { e.target.setAttribute('readonly', 'readonly'); e.target.classList.add('cursor-not-allowed', 'opacity-60'); } }}
               autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
+              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 cursor-not-allowed opacity-60"
             />
           </div>
           <button
