@@ -5,6 +5,32 @@
     <link rel="icon" type="image/png" href="/src/assets/masco_logo.png" />
     <title>MASCO DIRECT DEBIT</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Disable autocomplete globally on all inputs
+      document.addEventListener('DOMContentLoaded', () => {
+        // Prevent autofill on all inputs
+        const preventAutofill = (e) => {
+          if (e.target.matches('input[type="text"], input[type="tel"], input[type="email"], textarea, input:not([type])')) {
+            e.preventDefault();
+            e.target.setAttribute('autocomplete', 'off');
+            e.target.setAttribute('data-lpignore', 'true');
+            e.target.setAttribute('data-form-type', 'other');
+          }
+        };
+        
+        document.addEventListener('mousedown', preventAutofill);
+        document.addEventListener('focus', preventAutofill, true);
+        
+        // Override input element prototype to always disable autocomplete
+        const originalSetAttribute = HTMLInputElement.prototype.setAttribute;
+        HTMLInputElement.prototype.setAttribute = function(name, value) {
+          if (name === 'autocomplete' && (this.type === 'text' || this.type === 'tel' || this.type === 'email' || !this.type)) {
+            return originalSetAttribute.call(this, name, 'off');
+          }
+          return originalSetAttribute.call(this, name, value);
+        };
+      });
+    </script>
   </head>
   <body class="bg-gray-50">
     <div id="root"></div>

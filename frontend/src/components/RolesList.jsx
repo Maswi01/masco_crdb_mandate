@@ -258,6 +258,8 @@ export default function RolesList() {
             <div className="md:col-span-2">
               <label className="flex items-center gap-2 p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30">
                 <input
+                  id="new_role_multiple_branches"
+                  name="new_role_multiple_branches"
                   type="checkbox"
                   checked={newRole.can_have_multiple_branches}
                   onChange={(e) => setNewRole({ ...newRole, can_have_multiple_branches: e.target.checked })}
@@ -441,6 +443,8 @@ export default function RolesList() {
                     <div className="md:col-span-2">
                       <label className="flex items-center gap-2 p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600">
                         <input
+                          id="edit_role_multiple_branches"
+                          name="edit_role_multiple_branches"
                           type="checkbox"
                           checked={editRole.can_have_multiple_branches}
                           onChange={(e) => setEditRole({ ...editRole, can_have_multiple_branches: e.target.checked })}

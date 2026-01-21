@@ -295,6 +295,7 @@ export function RegisterCustomer() {
             id="phoneNumber"
             type="tel"
             name="phoneNumber"
+            inputMode="numeric"
             value={formData.phoneNumber}
             onChange={handleChange}
             placeholder="Phone Number"
@@ -302,6 +303,10 @@ export function RegisterCustomer() {
             spellCheck="false"
             data-lpignore="true"
             data-form-type="other"
+            onInput={(e) => {
+              e.target.setAttribute('autocomplete', 'off');
+              e.target.setAttribute('data-lpignore', 'true');
+            }}
             onFocus={(e) => {
               e.target.setAttribute('autocomplete', 'off');
               e.target.setAttribute('data-lpignore', 'true');
