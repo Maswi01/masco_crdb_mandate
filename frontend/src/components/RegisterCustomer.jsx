@@ -247,6 +247,7 @@ export function RegisterCustomer() {
             value={formData.checkNumber}
             onChange={handleChange}
             placeholder="Check Number *"
+            autoComplete="off"
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
@@ -257,6 +258,7 @@ export function RegisterCustomer() {
               value={formData.accountNumber}
               onChange={handleChange}
               placeholder="Account Number *"
+              autoComplete="off"
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
             <div className="md:col-span-2 flex flex-wrap gap-3 items-center">
@@ -296,6 +298,7 @@ export function RegisterCustomer() {
             value={formData.phoneNumber}
             onChange={handleChange}
             placeholder="Phone Number"
+            autoComplete="off"
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
           <select

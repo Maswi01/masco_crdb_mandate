@@ -289,6 +289,7 @@ export function RequestDirectDebit() {
               placeholder="Search..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              autoComplete="off"
               className="w-full pl-10 pr-4 py-3 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -468,6 +469,7 @@ export function RequestDirectDebit() {
               name="totalAmount"
               value={formData.totalAmount}
               onChange={handleChange}
+              autoComplete="off"
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -480,6 +482,7 @@ export function RequestDirectDebit() {
               name="installmentAmount"
               value={formData.installmentAmount}
               onChange={handleChange}
+              autoComplete="off"
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -554,6 +557,7 @@ export function RequestDirectDebit() {
               name="billDetails"
               value={formData.billDetails}
               onChange={handleChange}
+              autoComplete="off"
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
