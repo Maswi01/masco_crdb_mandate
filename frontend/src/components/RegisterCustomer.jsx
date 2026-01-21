@@ -299,6 +299,8 @@ export function RegisterCustomer() {
             onChange={handleChange}
             placeholder="Phone Number"
             autoComplete="off"
+            spellCheck="false"
+            onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
           <select
