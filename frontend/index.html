@@ -6,30 +6,37 @@
     <title>MASCO DIRECT DEBIT</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Disable autocomplete globally on all inputs
-      document.addEventListener('DOMContentLoaded', () => {
-        // Prevent autofill on all inputs
-        const preventAutofill = (e) => {
-          if (e.target.matches('input[type="text"], input[type="tel"], input[type="email"], textarea, input:not([type])')) {
-            e.preventDefault();
-            e.target.setAttribute('autocomplete', 'off');
-            e.target.setAttribute('data-lpignore', 'true');
-            e.target.setAttribute('data-form-type', 'other');
-          }
-        };
-        
-        document.addEventListener('mousedown', preventAutofill);
-        document.addEventListener('focus', preventAutofill, true);
-        
-        // Override input element prototype to always disable autocomplete
-        const originalSetAttribute = HTMLInputElement.prototype.setAttribute;
-        HTMLInputElement.prototype.setAttribute = function(name, value) {
-          if (name === 'autocomplete' && (this.type === 'text' || this.type === 'tel' || this.type === 'email' || !this.type)) {
-            return originalSetAttribute.call(this, name, 'off');
-          }
-          return originalSetAttribute.call(this, name, value);
-        };
+      // Disable autocomplete on page load
+      window.addEventListener('load', () => {
+        const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], textarea, input:not([type])');
+        inputs.forEach(input => {
+          input.setAttribute('autocomplete', 'off');
+          input.setAttribute('data-lpignore', 'true');
+          input.setAttribute('data-form-type', 'other');
+        });
       });
+      
+      // Handle dynamically added inputs (React)
+      const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+          mutation.addedNodes.forEach((node) => {
+            if (node.nodeType === 1) { // Element node
+              if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], textarea')) {
+                node.setAttribute('autocomplete', 'off');
+                node.setAttribute('data-lpignore', 'true');
+              }
+              // Also check children
+              const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], textarea');
+              inputs?.forEach(input => {
+                input.setAttribute('autocomplete', 'off');
+                input.setAttribute('data-lpignore', 'true');
+              });
+            }
+          });
+        });
+      });
+      
+      observer.observe(document.documentElement, { childList: true, subtree: true });
     </script>
   </head>
   <body class="bg-gray-50">
