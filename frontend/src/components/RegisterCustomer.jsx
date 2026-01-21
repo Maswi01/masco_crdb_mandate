@@ -251,6 +251,7 @@ export function RegisterCustomer() {
             spellCheck="false"
             data-lpignore="true"
             data-form-type="other"
+            onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
             onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
@@ -266,6 +267,7 @@ export function RegisterCustomer() {
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
+              onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
               onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />

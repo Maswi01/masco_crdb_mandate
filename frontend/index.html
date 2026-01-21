@@ -8,11 +8,19 @@
     <script>
       // Disable autocomplete on page load
       window.addEventListener('load', () => {
-        const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], textarea, input:not([type])');
+        const inputs = document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea, input:not([type])');
         inputs.forEach(input => {
-          input.setAttribute('autocomplete', 'off');
+          if (input.type === 'password') {
+            input.setAttribute('autocomplete', 'new-password');
+          } else {
+            input.setAttribute('autocomplete', 'off');
+          }
           input.setAttribute('data-lpignore', 'true');
           input.setAttribute('data-form-type', 'other');
+        });
+        // Clear password fields on page load to prevent pre-filling
+        document.querySelectorAll('input[type="password"]').forEach(pwd => {
+          pwd.value = '';
         });
       });
       
@@ -21,14 +29,22 @@
         mutations.forEach((mutation) => {
           mutation.addedNodes.forEach((node) => {
             if (node.nodeType === 1) { // Element node
-              if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], textarea')) {
-                node.setAttribute('autocomplete', 'off');
+              if (node.matches && node.matches('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea')) {
+                if (node.type === 'password') {
+                  node.setAttribute('autocomplete', 'new-password');
+                } else {
+                  node.setAttribute('autocomplete', 'off');
+                }
                 node.setAttribute('data-lpignore', 'true');
               }
               // Also check children
-              const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], textarea');
+              const inputs = node.querySelectorAll?.('input[type="text"], input[type="tel"], input[type="email"], input[type="password"], textarea');
               inputs?.forEach(input => {
-                input.setAttribute('autocomplete', 'off');
+                if (input.type === 'password') {
+                  input.setAttribute('autocomplete', 'new-password');
+                } else {
+                  input.setAttribute('autocomplete', 'off');
+                }
                 input.setAttribute('data-lpignore', 'true');
               });
             }
@@ -37,6 +53,13 @@
       });
       
       observer.observe(document.documentElement, { childList: true, subtree: true });
+      
+      // Prevent password managers from autofilling on focus
+      document.addEventListener('focus', (e) => {
+        if (e.target.type === 'password') {
+          e.target.setAttribute('autocomplete', 'new-password');
+        }
+      }, true);
     </script>
   </head>
   <body class="bg-gray-50">

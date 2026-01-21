@@ -90,7 +90,7 @@ export function SettingsPage() {
         <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">
           Update your password regularly to keep your profile secure.
         </p>
-        <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
+        <form onSubmit={handleChangePassword} autoComplete="off" className="space-y-4 max-w-md">
           <div>
             <label
               htmlFor="current_password"
@@ -104,7 +104,7 @@ export function SettingsPage() {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
@@ -125,7 +125,7 @@ export function SettingsPage() {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
@@ -146,7 +146,7 @@ export function SettingsPage() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"

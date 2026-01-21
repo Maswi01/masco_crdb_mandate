@@ -324,7 +324,7 @@ export function UserRegistration() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
+      <form onSubmit={handleSubmit} autoComplete="off" className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label htmlFor="first_name" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
@@ -336,6 +336,8 @@ export function UserRegistration() {
               type="text"
               autoComplete="off"
               spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
               onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
@@ -353,6 +355,8 @@ export function UserRegistration() {
               type="text"
               autoComplete="off"
               spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
               onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
