@@ -248,6 +248,10 @@ export function RegisterCustomer() {
             onChange={handleChange}
             placeholder="Check Number *"
             autoComplete="off"
+            spellCheck="false"
+            data-lpignore="true"
+            data-form-type="other"
+            onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
             className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
@@ -259,6 +263,10 @@ export function RegisterCustomer() {
               onChange={handleChange}
               placeholder="Account Number *"
               autoComplete="off"
+              spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
             />
             <div className="md:col-span-2 flex flex-wrap gap-3 items-center">

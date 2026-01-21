@@ -104,6 +104,11 @@ export function SettingsPage() {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -120,6 +125,11 @@ export function SettingsPage() {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
@@ -136,6 +146,11 @@ export function SettingsPage() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              data-lpignore="true"
+              data-form-type="other"
+              onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
             />
           </div>
