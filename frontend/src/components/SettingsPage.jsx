@@ -32,18 +32,40 @@ export function SettingsPage() {
       return;
     }
 
+    // Temporarily change to type="password" so password manager detects the change
+    const currentField = document.getElementById('current_password');
+    const newField = document.getElementById('new_password');
+    const confirmField = document.getElementById('confirm_password');
+    if (currentField) currentField.type = 'password';
+    if (newField) newField.type = 'password';
+    if (confirmField) confirmField.type = 'password';
+
     setLoading(true);
     try {
       await changePassword(currentPassword, newPassword, user?.token);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      
+      // Keep as password type briefly to let password manager detect it
+      setTimeout(() => {
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        // Switch back to text type for security
+        if (currentField) currentField.type = 'text';
+        if (newField) newField.type = 'text';
+        if (confirmField) confirmField.type = 'text';
+      }, 100);
+      
       Swal.fire({
         icon: 'success',
         title: 'Password changed',
         text: 'Your password has been updated.',
       });
     } catch (err) {
+      // Switch back to text type on error
+      if (currentField) currentField.type = 'text';
+      if (newField) newField.type = 'text';
+      if (confirmField) confirmField.type = 'text';
+      
       Swal.fire({
         icon: 'error',
         title: 'Change failed',
