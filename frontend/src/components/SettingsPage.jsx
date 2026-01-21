@@ -104,7 +104,7 @@ export function SettingsPage() {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
@@ -124,7 +124,7 @@ export function SettingsPage() {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
@@ -144,7 +144,7 @@ export function SettingsPage() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              autoComplete="off"
+              autoComplete="new-password"
               spellCheck="false"
               data-lpignore="true"
               data-form-type="other"
