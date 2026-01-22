@@ -373,17 +373,20 @@ export function RegisterCustomer() {
                 readOnly
                 value={formData.phoneNumber}
                 onChange={handleChange}
-                autoComplete="off"
+                autoComplete="new-password"
                 spellCheck="false"
                 data-lpignore="true"
                 data-form-type="other"
-                onFocus={(e) => e.target.removeAttribute('readonly')}
+                onFocus={(e) => {
+                  e.target.removeAttribute('readonly');
+                  e.target.setAttribute('autocomplete', 'new-password');
+                }}
                 onBlur={(e) => { if (!e.target.value) e.target.setAttribute('readonly', 'readonly'); }}
                 onInput={(e) => {
-                  e.target.setAttribute('autocomplete', 'off');
+                  e.target.setAttribute('autocomplete', 'new-password');
                   e.target.setAttribute('data-lpignore', 'true');
                 }}
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
               />
             </div>
             <div>
