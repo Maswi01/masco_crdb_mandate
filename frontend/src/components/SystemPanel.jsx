@@ -372,23 +372,36 @@ export function SystemPanel() {
         });
         if (logsRes.ok) {
           const logsData = await logsRes.json();
+          console.log('CRDB Calls logs:', logsData);
           // Find the most recent account details call for this account
           if (logsData.outbound && Array.isArray(logsData.outbound)) {
             const accountCall = logsData.outbound.find(entry =>
               entry.url && entry.url.includes(accountLookupInput)
             );
+            console.log('Found account call:', accountCall);
             if (accountCall && accountCall.curl) {
               curl = accountCall.curl;
             }
           }
         }
       } catch (err) {
-        // If we can't fetch logs, we'll just use empty curl
+        // If we can't fetch logs, we'll just use the settings endpoint
         console.log('Could not fetch logs:', err);
       }
 
+      // Fallback: if no curl found in logs, construct from accountDetailsEp setting
+      if (!curl && accountDetailsEp) {
+        curl = `curl -X GET "${accountDetailsEp}${encodeURIComponent(accountLookupInput)}" \\
+  -H "Accept: application/json" \\
+  -H "Authorization: Bearer ${authToken}" \\
+  -H "RequestId: [generated-uuid]" \\
+  -H "Channel: IB" \\
+  -H "AppId: IB-MOB" \\
+  -H "AppVersion: 1.0.0"`;
+      }
+
       setAccountLookupResult({
-        curl: curl || 'cURL command not yet logged',
+        curl: curl || 'cURL command not yet logged (check backend logs)',
         response: JSON.stringify(data, null, 2),
         timestamp: new Date().toLocaleString(),
       });
