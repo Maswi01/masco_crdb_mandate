@@ -126,6 +126,7 @@ func main() {
 		// Customer routes
 		r.With(handlers.RequireAnyPermission("customers.read", "customers.create")).Get("/api/customers", customersHandler.ListCustomers)
 		r.With(handlers.RequirePermission("customers.create")).Post("/api/customers", customersHandler.CreateCustomer)
+		r.With(handlers.RequirePermission("customers.create")).Put("/api/customers/{id}", customersHandler.UpdateCustomer)
 
 		// Branch routes
 		r.Get("/api/branches", customersHandler.ListBranches)

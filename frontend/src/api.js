@@ -62,6 +62,15 @@ export async function createCustomer(payload, authToken) {
   return handleResponse(res);
 }
 
+export async function updateCustomer(customerId, payload, authToken) {
+  const res = await fetch(`${API_BASE_URL}/api/customers/${customerId}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(authToken),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function fetchAccountDetails(accountNumber, authToken) {
   const encoded = encodeURIComponent(accountNumber);
   const res = await fetch(`${API_BASE_URL}/api/crdb/account-details/${encoded}`, {

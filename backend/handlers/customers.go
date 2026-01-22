@@ -444,3 +444,85 @@ func (h *CustomersHandler) CreateCustomer(w http.ResponseWriter, r *http.Request
 		"status":         "Active",
 	})
 }
+
+// UpdateCustomerRequest represents the payload to update a customer.
+type UpdateCustomerRequest struct {
+	CheckNumber string `json:"check_number"`
+	PhoneNumber string `json:"phone_number"`
+	BranchID    int    `json:"branch_id"`
+}
+
+// UpdateCustomer updates an existing customer in the database.
+func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request) {
+	customerIDStr := chi.URLParam(r, "id")
+	customerID, err := strconv.Atoi(customerIDStr)
+	if err != nil {
+		http.Error(w, "invalid customer id", http.StatusBadRequest)
+		return
+	}
+
+	var req UpdateCustomerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid payload", http.StatusBadRequest)
+		return
+	}
+
+	if req.CheckNumber == "" || req.BranchID == 0 {
+		http.Error(w, "missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	// Check if customer exists
+	var existsID int
+	if err := h.DB.QueryRow("SELECT id FROM customers WHERE id = ? AND deleted_at IS NULL", customerID).Scan(&existsID); err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "customer not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed to check customer", http.StatusInternalServerError)
+		return
+	}
+
+	const q = `
+		UPDATE customers
+		SET check_number = ?, phone_number = ?, branch_id = ?
+		WHERE id = ? AND deleted_at IS NULL
+	`
+
+	_, err = h.DB.Exec(q,
+		req.CheckNumber,
+		req.PhoneNumber,
+		req.BranchID,
+		customerID,
+	)
+	if err != nil {
+		log.Printf("UpdateCustomer: failed to update customer: %v", err)
+
+		// Return clear validation-style errors for duplicate keys
+		if mysqlErr, ok := err.(*mysql.MySQLError); ok && mysqlErr.Number == 1062 {
+			msg := "duplicate value"
+			if strings.Contains(mysqlErr.Message, "check_number") {
+				msg = "check number already exists"
+			}
+			http.Error(w, msg, http.StatusBadRequest)
+			return
+		}
+
+		http.Error(w, "failed to update customer", http.StatusInternalServerError)
+		return
+	}
+
+	if h.AuditLogger != nil {
+		_ = h.AuditLogger.LogActionJSON(0, "UPDATE_CUSTOMER", "customers", customerID, nil, req, GetIPAddress(r))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":           customerID,
+		"check_number": req.CheckNumber,
+		"phone_number": req.PhoneNumber,
+		"branch_id":    req.BranchID,
+	})
+}
+
