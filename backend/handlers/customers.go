@@ -307,9 +307,9 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 
 	// Log to crdb_requests_logs
 	_, _ = h.DB.Exec(`
-		INSERT INTO crdb_requests_logs (request_id, url, http_status, crdb_message, raw_response, curl_command, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, NOW())
-	`, requestID, url, resp.StatusCode, "", string(body), curl)
+		INSERT INTO crdb_requests_logs (request_id, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, curl_command, created_at)
+		VALUES (?, ?, '', '', ?, 0, '', ?, ?, NOW())
+	`, requestID, url, resp.StatusCode, string(body), curl)
 
 	if resp.StatusCode == http.StatusNotFound {
 		http.Error(w, "account not found", http.StatusNotFound)
