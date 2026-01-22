@@ -9,7 +9,6 @@ VALUES
   ('Read Customers', 'customers', 'read', 'View customer information'),
   ('Create Customer', 'customers', 'create', 'Register new customers'),
   ('Edit Customer', 'customers', 'edit', 'Edit customer details'),
-  ('Delete Customer', 'customers', 'delete', 'Delete customer records'),
   ('Fetch Customer Status', 'customers', 'fetch_status', 'Fetch current account status from CRDB'),
   ('Read Reports', 'reports', 'read', 'View all reports'),
   ('Manage Users', 'users', 'manage', 'Create and manage users'),
@@ -39,11 +38,11 @@ SELECT 2, id FROM permissions WHERE resource NOT IN ('users', 'roles');
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT 3, id FROM permissions WHERE resource IN ('users', 'roles');
 
--- 6. Assign permissions to Operator (role_id = 4) - create mandates, read customers/reports, edit/delete/fetch status
+-- 6. Assign permissions to Operator (role_id = 4) - create/edit mandates, read customers/reports, fetch/edit customers
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT 4, id FROM permissions WHERE 
   (resource = 'mandates' AND action = 'create') OR
-  (resource = 'customers' AND action IN ('read', 'create', 'edit', 'delete', 'fetch_status')) OR
+  (resource = 'customers' AND action IN ('read', 'create', 'edit', 'fetch_status')) OR
   (resource = 'reports' AND action = 'read');
 
 -- 7. Assign permissions to Viewer (role_id = 5) - read only

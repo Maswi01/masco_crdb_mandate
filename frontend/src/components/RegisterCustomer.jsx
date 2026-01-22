@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createCustomer, fetchBranches, fetchAccountDetails } from '../api';
+import { createCustomer, updateCustomer, fetchBranches, fetchAccountDetails } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
-  const { setCurrentPage, authToken, user } = useApp();
+  const { setCurrentPage, authToken, user, pageParams } = useApp();
+  const isEditMode = !!pageParams?.editCustomer;
+  
   const [formData, setFormData] = useState({
     firstName: '',
     middleName: '',
@@ -21,6 +23,24 @@ export function RegisterCustomer() {
   const [accountInfo, setAccountInfo] = useState(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState('');
+
+  // Initialize form with edit data if in edit mode
+  useEffect(() => {
+    if (isEditMode && pageParams?.editCustomer) {
+      const customer = pageParams.editCustomer;
+      setFormData({
+        firstName: customer.firstName || customer.first_name || '',
+        middleName: customer.middleName || customer.middle_name || '',
+        surname: customer.surname || '',
+        checkNumber: customer.checkNumber || customer.check_number || '',
+        accountNumber: customer.accountNumber || customer.account_number || '',
+        phoneNumber: customer.phoneNumber || customer.phone_number || customer.phone || '',
+        branchId: customer.branchId || customer.branch_id || '',
+      });
+      // In edit mode, assume account info is already valid
+      setAccountInfo({ AccountName: `${customer.firstName || customer.first_name} ${customer.surname}` });
+    }
+  }, [isEditMode, pageParams]);
 
   useEffect(() => {
     const load = async () => {

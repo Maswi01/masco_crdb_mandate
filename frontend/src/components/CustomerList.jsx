@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit, Trash2, RefreshCw } from 'lucide-react';
+import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit, RefreshCw } from 'lucide-react';
 import { fetchCustomers, fetchBranches, fetchAccountDetails } from '../api';
 import { useApp } from '../context/AppContext';
 import Swal from 'sweetalert2';
@@ -124,21 +124,8 @@ export function CustomerList() {
   }, [response.data, userHasAllBranches, userBranchIds, userBranchName, branchFilter, allowedBranchNames]);
 
   const handleEdit = (customer) => {
-    // Navigate to edit page or show edit modal
-    Swal.fire({
-      icon: 'info',
-      title: 'Edit Customer',
-      text: `Edit functionality for ${customer.firstName || customer.first_name} ${customer.surname} coming soon.`,
-    });
-  };
-
-  const handleDelete = (customer) => {
-    Swal.fire({
-      icon: 'warning',
-      title: 'Delete Customer',
-      text: `Delete functionality for ${customer.firstName || customer.first_name} ${customer.surname} coming soon.`,
-      confirmButtonText: 'OK',
-    });
+    // Pass customer data to registration page for editing
+    setCurrentPage('registerCustomer', { editCustomer: customer });
   };
 
   const handleFetchStatus = async (customer) => {
@@ -152,20 +139,26 @@ export function CustomerList() {
       const resp = await fetchAccountDetails(accountNumber, authToken);
       const crdbData = resp.crdb_response || resp;
       
+      let statusHtml = '';
+      if (crdbData.Dormant === 'true') {
+        statusHtml = '<span style="color:orange; font-weight:bold;">Dormant</span>';
+      } else if (crdbData.Stopped === 'true') {
+        statusHtml = '<span style="color:red; font-weight:bold;">Stopped</span>';
+      } else if (crdbData.Closed === 'true') {
+        statusHtml = '<span style="color:red; font-weight:bold;">Closed</span>';
+      } else {
+        statusHtml = '<span style="color:green; font-weight:bold;">Active</span>';
+      }
+      
       Swal.fire({
         icon: 'info',
         title: 'Account Status',
         html: `
-          <div class="text-left text-sm">
-            <p><strong>Account:</strong> ${crdbData.AccountName || 'N/A'}</p>
-            <p><strong>Status:</strong> 
-              ${crdbData.Dormant === 'true' ? '<span style="color:orange;">Dormant</span>' : ''}
-              ${crdbData.Stopped === 'true' ? '<span style="color:red;">Stopped</span>' : ''}
-              ${crdbData.Closed === 'true' ? '<span style="color:red;">Closed</span>' : ''}
-              ${crdbData.Dormant !== 'true' && crdbData.Stopped !== 'true' && crdbData.Closed !== 'true' ? '<span style="color:green;">Active</span>' : ''}
-            </p>
-            <p><strong>Currency:</strong> ${crdbData.CurrencyCode || 'N/A'}</p>
-            <p><strong>Branch:</strong> ${crdbData.BranchSortCode || 'N/A'}</p>
+          <div class="text-left text-sm space-y-2">
+            <p><strong>Account Name:</strong> ${crdbData.AccountName || 'N/A'}</p>
+            <p><strong>Description:</strong> ${crdbData.AccountDescription || 'N/A'}</p>
+            <p><strong>Status:</strong> ${statusHtml}</p>
+            <p><strong>Open Date:</strong> ${crdbData.OpenDate || 'N/A'}</p>
           </div>
         `,
         confirmButtonText: 'Close',
@@ -303,13 +296,6 @@ export function CustomerList() {
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(c)}
-                      className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-gray-700 rounded"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleFetchStatus(c)}
