@@ -366,7 +366,11 @@ export function SystemPanel() {
 
       setAccountLookupResult({
         curl: data.curl_command || 'No curl command available',
-        response: JSON.stringify(data, null, 2),
+        response: JSON.stringify(
+          Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'curl_command')),
+          null,
+          2
+        ),
         timestamp: new Date().toLocaleString(),
       });
     } catch (err) {
