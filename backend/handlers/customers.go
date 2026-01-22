@@ -338,9 +338,6 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	}
 
 	respData := parsed.ResponseData
-	toBool := func(v string) bool {
-		return strings.EqualFold(strings.TrimSpace(v), "true")
-	}
 
 	// Treat empty account/name as not found instead of returning a blank record
 	if strings.TrimSpace(respData.AccountId) == "" || strings.TrimSpace(respData.AccountName) == "" {
@@ -350,17 +347,8 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"account_number":      respData.AccountId,
-		"account_name":        respData.AccountName,
-		"account_description": respData.AccountDescription,
-		"currency_code":       respData.CurrencyCode,
-		"branch_sort_code":    respData.BranchSortCode,
-		"status": map[string]bool{
-			"dormant": toBool(respData.Dormant),
-			"stopped": toBool(respData.Stopped),
-			"closed":  toBool(respData.Closed),
-		},
-		"curl_command": curl,
+		"crdb_response": respData,
+		"curl_command":  curl,
 	})
 }
 
