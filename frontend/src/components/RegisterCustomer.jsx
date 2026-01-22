@@ -122,8 +122,20 @@ export function RegisterCustomer() {
     setAccountError('');
     try {
       const resp = await fetchAccountDetails(acct, authToken);
-      setAccountInfo(resp);
-      const parts = splitName(resp.account_name);
+      // Extract the crdb_response from the API response
+      const crdbData = resp.crdb_response || resp;
+      
+      // Check if joint account
+      if (crdbData.JointAccount === 'true') {
+        Swal.fire({ icon: 'error', title: 'Account not eligible', text: 'Joint accounts cannot be registered.' });
+        setAccountInfo(null);
+        setAccountError('Joint accounts are not eligible');
+        setAccountLoading(false);
+        return;
+      }
+      
+      setAccountInfo(crdbData);
+      const parts = splitName(crdbData.AccountName);
       setFormData((prev) => ({
         ...prev,
         firstName: parts.first,
@@ -145,12 +157,12 @@ export function RegisterCustomer() {
       return;
     }
 
-    if (accountInfo?.account_number && accountInfo.account_number !== formData.accountNumber) {
+    if (accountInfo?.AccountId && accountInfo.AccountId !== formData.accountNumber) {
       Swal.fire({ icon: 'warning', title: 'Account number changed', text: 'Please refetch details for the new account number before submitting.' });
       return;
     }
 
-    if (accountInfo?.status?.stopped || accountInfo?.status?.closed || accountInfo?.status?.dormant) {
+    if (accountInfo?.Stopped === 'true' || accountInfo?.Closed === 'true' || accountInfo?.Dormant === 'true') {
       Swal.fire({ icon: 'error', title: 'Account not eligible', text: 'Registration blocked because the account is stopped, closed, or dormant.' });
       return;
     }
@@ -297,13 +309,13 @@ export function RegisterCustomer() {
               {accountInfo && (
                 <div className="flex flex-wrap gap-2 text-sm">
                   <span className="px-2 py-1 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Account found</span>
-                  {accountInfo.status?.stopped && (
+                  {accountInfo.Stopped === 'true' && (
                     <span className="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Stopped</span>
                   )}
-                  {accountInfo.status?.closed && (
+                  {accountInfo.Closed === 'true' && (
                     <span className="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Closed</span>
                   )}
-                  {accountInfo.status?.dormant && !accountInfo.status?.stopped && !accountInfo.status?.closed && (
+                  {accountInfo.Dormant === 'true' && accountInfo.Stopped !== 'true' && accountInfo.Closed !== 'true' && (
                     <span className="px-2 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Dormant</span>
                   )}
                 </div>
@@ -315,6 +327,24 @@ export function RegisterCustomer() {
                 <span className="text-xs text-gray-500">Changing account number clears fetched details. Fetch again to continue.</span>
               )}
             </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              id="accountDescription"
+              type="text"
+              value={accountInfo?.AccountDescription || ''}
+              readOnly
+              placeholder="Account Description"
+              className="px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+            />
+            <input
+              id="openDate"
+              type="text"
+              value={accountInfo?.OpenDate || ''}
+              readOnly
+              placeholder="Open Date"
+              className="px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+            />
           </div>
           <input
             id="phoneNumber"
