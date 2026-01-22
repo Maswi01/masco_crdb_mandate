@@ -245,7 +245,7 @@ export function RegisterCustomer() {
                 value={formData.firstName}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
               />
             </div>
             <div>
@@ -257,7 +257,7 @@ export function RegisterCustomer() {
                 value={formData.middleName}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
@@ -269,7 +269,7 @@ export function RegisterCustomer() {
                 value={formData.surname}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
           </div>
@@ -350,7 +350,7 @@ export function RegisterCustomer() {
                 type="text"
                 value={accountInfo?.AccountDescription || ''}
                 readOnly
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
@@ -360,7 +360,7 @@ export function RegisterCustomer() {
                 type="text"
                 value={accountInfo?.OpenDate || ''}
                 readOnly
-                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
@@ -406,12 +406,14 @@ export function RegisterCustomer() {
               </select>
             </div>
           </div>
-          <button
-            onClick={handleSubmit}
-            className="bg-indigo-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-indigo-700"
-          >
-            Register Customer
-          </button>
+          <div className="flex justify-center">
+            <button
+              onClick={handleSubmit}
+              className="bg-indigo-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-indigo-700"
+            >
+              Register Customer
+            </button>
+          </div>
         </div>
       </div>
     </div>
