@@ -273,8 +273,8 @@ export function RegisterCustomer() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-4">
               <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
               <input
                 id="checkNumber"
@@ -291,7 +291,7 @@ export function RegisterCustomer() {
                 className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
-            <div>
+            <div className="md:col-span-5">
               <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
               <input
                 id="accountNumber"
@@ -308,30 +308,31 @@ export function RegisterCustomer() {
                 className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Details</label>
-            <div className="flex flex-wrap gap-2.5 items-center">
+            <div className="md:col-span-3 flex items-end">
               <button
                 onClick={handleFetchAccount}
                 disabled={accountLoading}
-                className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60"
+                className="w-full px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60"
               >
                 {accountLoading ? 'Fetching...' : 'Fetch Details'}
               </button>
+            </div>
+          </div>
+          {(accountInfo || accountError) && (
+            <div className="flex flex-wrap gap-2.5 items-center">
               {accountInfo && (
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Account found</span>
+                <>
+                  <span className="px-2.5 py-1 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 text-xs">Account found</span>
                   {accountInfo.Stopped === 'true' && (
-                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Stopped</span>
+                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 text-xs">Stopped</span>
                   )}
                   {accountInfo.Closed === 'true' && (
-                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Closed</span>
+                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 text-xs">Closed</span>
                   )}
                   {accountInfo.Dormant === 'true' && accountInfo.Stopped !== 'true' && accountInfo.Closed !== 'true' && (
-                    <span className="px-2.5 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Dormant</span>
+                    <span className="px-2.5 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 text-xs">Dormant</span>
                   )}
-                </div>
+                </>
               )}
               {accountError && (
                 <span className="text-xs text-red-600">{accountError}</span>
@@ -340,7 +341,7 @@ export function RegisterCustomer() {
                 <span className="text-xs text-gray-500">Changing account number clears fetched details. Fetch again to continue.</span>
               )}
             </div>
-          </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Description</label>
@@ -407,7 +408,7 @@ export function RegisterCustomer() {
           </div>
           <button
             onClick={handleSubmit}
-            className="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-700"
+            className="bg-indigo-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-indigo-700"
           >
             Register Customer
           </button>
