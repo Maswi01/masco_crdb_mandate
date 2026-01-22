@@ -322,14 +322,21 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 
 	var parsed struct {
 		ResponseData *struct {
-			AccountId          string `json:"AccountId"`
-			AccountName        string `json:"AccountName"`
-			AccountDescription string `json:"AccountDescription"`
-			CurrencyCode       string `json:"CurrencyCode"`
-			BranchSortCode     string `json:"BranchSortCode"`
-			Dormant            string `json:"Dormant"`
-			Stopped            string `json:"Stopped"`
-			Closed             string `json:"Closed"`
+			RequestId              string `json:"RequestId"`
+			AccountId              string `json:"AccountId"`
+			PrimaryCustomerId      string `json:"PrimaryCustomerId"`
+			CurrencyCode           string `json:"CurrencyCode"`
+			AccountDescription     string `json:"AccountDescription"`
+			AccountName            string `json:"AccountName"`
+			BranchSortCode         string `json:"BranchSortCode"`
+			ChargeFundingAccount   string `json:"ChargeFundingAccount"`
+			AccountRightsIndicator string `json:"AccountRightsIndicator"`
+			Dormant                string `json:"Dormant"`
+			Stopped                string `json:"Stopped"`
+			Closed                 string `json:"Closed"`
+			JointAccount           string `json:"JointAccount"`
+			OpenDate               string `json:"OpenDate"`
+			TakeOnDateDate         string `json:"TakeOnDateDate"`
 		} `json:"ResponseData"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil || parsed.ResponseData == nil {
