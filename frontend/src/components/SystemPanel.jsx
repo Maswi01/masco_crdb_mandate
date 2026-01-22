@@ -363,12 +363,32 @@ export function SystemPanel() {
       }
 
       const data = await res.json();
-      const curl = `curl -X GET "${API_BASE_URL}/api/crdb/account-details/${encoded}" \\
-  -H "Authorization: Bearer ${authToken}" \\
-  -H "Content-Type: application/json"`;
+      
+      // Fetch the logged curl command from system logs
+      let curl = '';
+      try {
+        const logsRes = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {
+          headers: { 'Authorization': `Bearer ${authToken}` },
+        });
+        if (logsRes.ok) {
+          const logsData = await logsRes.json();
+          // Find the most recent account details call for this account
+          if (logsData.outbound && Array.isArray(logsData.outbound)) {
+            const accountCall = logsData.outbound.find(entry =>
+              entry.url && entry.url.includes(accountLookupInput)
+            );
+            if (accountCall && accountCall.curl) {
+              curl = accountCall.curl;
+            }
+          }
+        }
+      } catch (err) {
+        // If we can't fetch logs, we'll just use empty curl
+        console.log('Could not fetch logs:', err);
+      }
 
       setAccountLookupResult({
-        curl,
+        curl: curl || 'cURL command not yet logged',
         response: JSON.stringify(data, null, 2),
         timestamp: new Date().toLocaleString(),
       });

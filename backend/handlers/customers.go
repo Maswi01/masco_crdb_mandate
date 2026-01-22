@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"masco_crdb_backend/models"
@@ -294,6 +295,21 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
+
+	// Build and log the curl command
+	curl := fmt.Sprintf(`curl -X GET "%s" \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer %s" \
+  -H "RequestId: %s" \
+  -H "Channel: IB" \
+  -H "AppId: IB-MOB" \
+  -H "AppVersion: 1.0.0"`, url, token, requestID)
+
+	// Log to crdb_requests_logs
+	_, _ = h.DB.Exec(`
+		INSERT INTO crdb_requests_logs (request_id, url, http_status, crdb_message, raw_response, curl_command, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, NOW())
+	`, requestID, url, resp.StatusCode, "", string(body), curl)
 
 	if resp.StatusCode == http.StatusNotFound {
 		http.Error(w, "account not found", http.StatusNotFound)
