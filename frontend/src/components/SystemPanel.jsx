@@ -363,35 +363,9 @@ export function SystemPanel() {
       }
 
       const data = await res.json();
-      
-      // Wait a moment for the backend to log, then fetch the curl from logs
-      await new Promise(resolve => setTimeout(resolve, 200));
-      
-      let curl = '';
-      try {
-        const logsRes = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {
-          headers: { 'Authorization': `Bearer ${authToken}` },
-        });
-        if (logsRes.ok) {
-          const logsData = await logsRes.json();
-          console.log('CRDB Calls logs:', logsData);
-          // Find the most recent account details call for this account
-          if (logsData.outbound && Array.isArray(logsData.outbound)) {
-            const accountCall = logsData.outbound.find(entry =>
-              entry.url && entry.url.includes(accountLookupInput)
-            );
-            console.log('Found account call:', accountCall);
-            if (accountCall && accountCall.curl) {
-              curl = accountCall.curl;
-            }
-          }
-        }
-      } catch (err) {
-        console.log('Could not fetch logs:', err);
-      }
 
       setAccountLookupResult({
-        curl: curl || 'cURL command not found in logs (check backend logs)',
+        curl: data.curl_command || 'No curl command available',
         response: JSON.stringify(data, null, 2),
         timestamp: new Date().toLocaleString(),
       });

@@ -360,6 +360,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 			"stopped": toBool(respData.Stopped),
 			"closed":  toBool(respData.Closed),
 		},
+		"curl_command": curl,
 	})
 }
 
