@@ -234,10 +234,10 @@ export function RegisterCustomer() {
           <User className="w-8 h-8 text-indigo-600" />
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register Customer</h1>
         </div>
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name *</label>
               <input
                 id="firstName"
                 type="text"
@@ -245,11 +245,11 @@ export function RegisterCustomer() {
                 value={formData.firstName}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Middle Name</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name</label>
               <input
                 id="middleName"
                 type="text"
@@ -257,11 +257,11 @@ export function RegisterCustomer() {
                 value={formData.middleName}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Surname *</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname *</label>
               <input
                 id="surname"
                 type="text"
@@ -269,13 +269,13 @@ export function RegisterCustomer() {
                 value={formData.surname}
                 onChange={handleChange}
                 readOnly
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Check Number *</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
               <input
                 id="checkNumber"
                 type="text"
@@ -288,11 +288,11 @@ export function RegisterCustomer() {
                 data-form-type="other"
                 onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
                 onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Account Number *</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
               <input
                 id="accountNumber"
                 type="text"
@@ -305,31 +305,31 @@ export function RegisterCustomer() {
                 data-form-type="other"
                 onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
                 onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Account Details</label>
-            <div className="flex flex-wrap gap-2 items-center">
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Details</label>
+            <div className="flex flex-wrap gap-2.5 items-center">
               <button
                 onClick={handleFetchAccount}
                 disabled={accountLoading}
-                className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60"
+                className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60"
               >
                 {accountLoading ? 'Fetching...' : 'Fetch Details'}
               </button>
               {accountInfo && (
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  <span className="px-2 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Account found</span>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Account found</span>
                   {accountInfo.Stopped === 'true' && (
-                    <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Stopped</span>
+                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Stopped</span>
                   )}
                   {accountInfo.Closed === 'true' && (
-                    <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Closed</span>
+                    <span className="px-2.5 py-1 rounded bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Closed</span>
                   )}
                   {accountInfo.Dormant === 'true' && accountInfo.Stopped !== 'true' && accountInfo.Closed !== 'true' && (
-                    <span className="px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Dormant</span>
+                    <span className="px-2.5 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">Dormant</span>
                   )}
                 </div>
               )}
@@ -341,29 +341,29 @@ export function RegisterCustomer() {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Account Description</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Description</label>
               <input
                 id="accountDescription"
                 type="text"
                 value={accountInfo?.AccountDescription || ''}
                 readOnly
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Open Date</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Open Date</label>
               <input
                 id="openDate"
                 type="text"
                 value={accountInfo?.OpenDate || ''}
                 readOnly
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Phone Number</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
               <input
                 id="phoneNumber"
                 type="tel"
@@ -382,17 +382,17 @@ export function RegisterCustomer() {
                   e.target.setAttribute('autocomplete', 'off');
                   e.target.setAttribute('data-lpignore', 'true');
                 }}
-                className="w-full px-3 py-1.5 text-sm border rounded-lg dark:bg-gray-700"
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Branch *</label>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
               <select
                 id="branchId"
                 name="branchId"
                 value={formData.branchId}
                 onChange={handleChange}
-                className="w-full px-3 py-1.5 text-sm border rounded-lg bg-white dark:bg-gray-700"
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
               >
                 <option value="" disabled>
                   {loadingBranches ? 'Loading...' : 'Select Branch *'}
