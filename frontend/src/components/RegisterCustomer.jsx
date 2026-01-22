@@ -237,7 +237,7 @@ export function RegisterCustomer() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name *</label>
+              <label htmlFor="firstName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name *</label>
               <input
                 id="firstName"
                 type="text"
@@ -249,7 +249,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name</label>
+              <label htmlFor="middleName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name</label>
               <input
                 id="middleName"
                 type="text"
@@ -261,7 +261,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname *</label>
+              <label htmlFor="surname" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname *</label>
               <input
                 id="surname"
                 type="text"
@@ -275,7 +275,7 @@ export function RegisterCustomer() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-4">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
+              <label htmlFor="checkNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
               <input
                 id="checkNumber"
                 type="text"
@@ -292,7 +292,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div className="md:col-span-5">
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
+              <label htmlFor="accountNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
               <input
                 id="accountNumber"
                 type="text"
@@ -344,7 +344,7 @@ export function RegisterCustomer() {
           )}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Description</label>
+              <label htmlFor="accountDescription" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Description</label>
               <input
                 id="accountDescription"
                 type="text"
@@ -354,7 +354,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Open Date</label>
+              <label htmlFor="openDate" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Open Date</label>
               <input
                 id="openDate"
                 type="text"
@@ -364,7 +364,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
+              <label htmlFor="phoneNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
               <input
                 id="phoneNumber"
                 type="tel"
@@ -390,7 +390,7 @@ export function RegisterCustomer() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
+              <label htmlFor="branchId" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
               <select
                 id="branchId"
                 name="branchId"

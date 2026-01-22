@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Users, Phone, Building2, CreditCard, UserPlus, Search } from 'lucide-react';
-import { fetchCustomers, fetchBranches } from '../api';
+import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit, Trash2, RefreshCw } from 'lucide-react';
+import { fetchCustomers, fetchBranches, fetchAccountDetails } from '../api';
 import { useApp } from '../context/AppContext';
+import Swal from 'sweetalert2';
 
 export function CustomerList() {
   const { setCurrentPage, user, authToken, getViewState, updateViewState } = useApp();
@@ -122,6 +123,62 @@ export function CustomerList() {
     });
   }, [response.data, userHasAllBranches, userBranchIds, userBranchName, branchFilter, allowedBranchNames]);
 
+  const handleEdit = (customer) => {
+    // Navigate to edit page or show edit modal
+    Swal.fire({
+      icon: 'info',
+      title: 'Edit Customer',
+      text: `Edit functionality for ${customer.firstName || customer.first_name} ${customer.surname} coming soon.`,
+    });
+  };
+
+  const handleDelete = (customer) => {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Delete Customer',
+      text: `Delete functionality for ${customer.firstName || customer.first_name} ${customer.surname} coming soon.`,
+      confirmButtonText: 'OK',
+    });
+  };
+
+  const handleFetchStatus = async (customer) => {
+    const accountNumber = customer.accountNumber || customer.account_number;
+    if (!accountNumber) {
+      Swal.fire({ icon: 'error', title: 'Error', text: 'Account number not found.' });
+      return;
+    }
+
+    try {
+      const resp = await fetchAccountDetails(accountNumber, authToken);
+      const crdbData = resp.crdb_response || resp;
+      
+      Swal.fire({
+        icon: 'info',
+        title: 'Account Status',
+        html: `
+          <div class="text-left text-sm">
+            <p><strong>Account:</strong> ${crdbData.AccountName || 'N/A'}</p>
+            <p><strong>Status:</strong> 
+              ${crdbData.Dormant === 'true' ? '<span style="color:orange;">Dormant</span>' : ''}
+              ${crdbData.Stopped === 'true' ? '<span style="color:red;">Stopped</span>' : ''}
+              ${crdbData.Closed === 'true' ? '<span style="color:red;">Closed</span>' : ''}
+              ${crdbData.Dormant !== 'true' && crdbData.Stopped !== 'true' && crdbData.Closed !== 'true' ? '<span style="color:green;">Active</span>' : ''}
+            </p>
+            <p><strong>Currency:</strong> ${crdbData.CurrencyCode || 'N/A'}</p>
+            <p><strong>Branch:</strong> ${crdbData.BranchSortCode || 'N/A'}</p>
+          </div>
+        `,
+        confirmButtonText: 'Close',
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Failed to fetch status',
+        text: err?.message || 'Could not retrieve current account status.',
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
@@ -205,6 +262,7 @@ export function CustomerList() {
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Branch</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Check Number</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Phone</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -236,6 +294,31 @@ export function CustomerList() {
                     <Phone className="w-3 h-3" />
                     {c.phoneNumber || c.phone_number || c.phone}
                   </span>
+                </td>
+                <td className="px-6 py-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEdit(c)}
+                      className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-700 rounded"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(c)}
+                      className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-gray-700 rounded"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleFetchStatus(c)}
+                      className="p-1 text-green-600 hover:bg-green-50 dark:hover:bg-gray-700 rounded"
+                      title="Fetch Current Status"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
