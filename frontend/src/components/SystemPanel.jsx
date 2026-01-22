@@ -29,6 +29,11 @@ export function SystemPanel() {
   const [crdbError, setCrdbError] = useState('');
   const [crdbLoading, setCrdbLoading] = useState(false);
 
+  const [accountLookupInput, setAccountLookupInput] = useState('');
+  const [accountLookupResult, setAccountLookupResult] = useState(null);
+  const [accountLookupLoading, setAccountLookupLoading] = useState(false);
+  const [accountLookupError, setAccountLookupError] = useState('');
+
   const [opsLogs, setOpsLogs] = useState([]);
 
   const canManageDeveloperSettings = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read' || p === 'settings.read');
@@ -337,6 +342,43 @@ export function SystemPanel() {
     }
   };
 
+  const handleAccountLookup = async () => {
+    if (!accountLookupInput.trim()) {
+      setAccountLookupError('Please enter an account number');
+      return;
+    }
+
+    setAccountLookupLoading(true);
+    setAccountLookupError('');
+    setAccountLookupResult(null);
+
+    try {
+      const encoded = encodeURIComponent(accountLookupInput);
+      const res = await fetch(`${API_BASE_URL}/api/crdb/account-details/${encoded}`, {
+        headers: { 'Authorization': `Bearer ${authToken}` },
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      }
+
+      const data = await res.json();
+      const curl = `curl -X GET "${API_BASE_URL}/api/crdb/account-details/${encoded}" \\
+  -H "Authorization: Bearer ${authToken}" \\
+  -H "Content-Type: application/json"`;
+
+      setAccountLookupResult({
+        curl,
+        response: JSON.stringify(data, null, 2),
+        timestamp: new Date().toLocaleString(),
+      });
+    } catch (err) {
+      setAccountLookupError(err.message || 'Failed to lookup account details');
+    } finally {
+      setAccountLookupLoading(false);
+    }
+  };
+
   if (!canManageDeveloperSettings) {
     return (
       <div className="max-w-3xl">
@@ -576,6 +618,73 @@ export function SystemPanel() {
               ))}
             </div>
           </React.Fragment>
+        )}
+      </section>
+
+      {/* Account Details Lookup */}
+      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
+        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <Server className="w-4 h-4 text-indigo-600" />
+          Account Details Lookup
+        </h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          Manually query CRDB for account details. Shows curl command and response.
+        </p>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={accountLookupInput}
+            onChange={(e) => setAccountLookupInput(e.target.value)}
+            placeholder="Enter account number..."
+            className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+            onKeyDown={(e) => e.key === 'Enter' && handleAccountLookup()}
+          />
+          <button
+            type="button"
+            onClick={handleAccountLookup}
+            disabled={accountLookupLoading}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-60 text-sm"
+          >
+            {accountLookupLoading ? 'Looking up...' : 'Lookup'}
+          </button>
+        </div>
+
+        {accountLookupError && (
+          <p className="text-xs text-red-500">{accountLookupError}</p>
+        )}
+
+        {accountLookupResult && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-gray-500">
+                Requested at {accountLookupResult.timestamp}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(accountLookupResult.curl);
+                  alert('cURL command copied to clipboard');
+                }}
+                className="text-xs px-2 py-1 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded hover:bg-gray-300 dark:hover:bg-gray-600"
+              >
+                Copy cURL
+              </button>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">cURL Command:</p>
+              <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
+                {accountLookupResult.curl}
+              </pre>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Response:</p>
+              <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2 overflow-x-auto max-h-64">
+                {accountLookupResult.response}
+              </pre>
+            </div>
+          </div>
         )}
       </section>
 
