@@ -364,7 +364,9 @@ export function SystemPanel() {
 
       const data = await res.json();
       
-      // Fetch the logged curl command from system logs
+      // Wait a moment for the backend to log, then fetch the curl from logs
+      await new Promise(resolve => setTimeout(resolve, 200));
+      
       let curl = '';
       try {
         const logsRes = await fetch(`${API_BASE_URL}/api/system/crdb-calls`, {
@@ -385,23 +387,11 @@ export function SystemPanel() {
           }
         }
       } catch (err) {
-        // If we can't fetch logs, we'll just use the settings endpoint
         console.log('Could not fetch logs:', err);
       }
 
-      // Fallback: if no curl found in logs, construct from accountDetailsEp setting
-      if (!curl && accountDetailsEp) {
-        curl = `curl -X GET "${accountDetailsEp}${encodeURIComponent(accountLookupInput)}" \\
-  -H "Accept: application/json" \\
-  -H "Authorization: Bearer ${authToken}" \\
-  -H "RequestId: [generated-uuid]" \\
-  -H "Channel: IB" \\
-  -H "AppId: IB-MOB" \\
-  -H "AppVersion: 1.0.0"`;
-      }
-
       setAccountLookupResult({
-        curl: curl || 'cURL command not yet logged (check backend logs)',
+        curl: curl || 'cURL command not found in logs (check backend logs)',
         response: JSON.stringify(data, null, 2),
         timestamp: new Date().toLocaleString(),
       });
@@ -707,14 +697,8 @@ export function SystemPanel() {
             <div>
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">cURL Command:</p>
               <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
-                {accountLookupResult.curl.replace(
-                  `Bearer ${authToken}`,
-                  'Bearer YOUR_FRESH_TOKEN_HERE'
-                )}
+                {accountLookupResult.curl}
               </pre>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1">
-                ℹ️ Token shown is short-lived. Replace <code className="bg-gray-200 dark:bg-gray-700 px-1 rounded">YOUR_FRESH_TOKEN_HERE</code> with a fresh token from the system.
-              </p>
             </div>
 
             <div>
