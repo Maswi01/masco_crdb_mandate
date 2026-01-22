@@ -525,4 +525,3 @@ func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request
 		"branch_id":    req.BranchID,
 	})
 }
-
