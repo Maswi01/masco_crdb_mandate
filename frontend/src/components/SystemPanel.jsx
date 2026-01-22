@@ -707,8 +707,14 @@ export function SystemPanel() {
             <div>
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">cURL Command:</p>
               <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
-                {accountLookupResult.curl}
+                {accountLookupResult.curl.replace(
+                  `Bearer ${authToken}`,
+                  'Bearer YOUR_FRESH_TOKEN_HERE'
+                )}
               </pre>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1">
+                ℹ️ Token shown is short-lived. Replace <code className="bg-gray-200 dark:bg-gray-700 px-1 rounded">YOUR_FRESH_TOKEN_HERE</code> with a fresh token from the system.
+              </p>
             </div>
 
             <div>
