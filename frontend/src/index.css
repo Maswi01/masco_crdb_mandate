@@ -6,6 +6,12 @@ body {
   background-color: #F9FAFB;
 }
 
+/* Prevent layout shift when scrollbar appears/disappears */
+.scrollbar-stable {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
 /* Print styles for Office Reports: hide everything except the reports panel */
 @media print {
   body {
