@@ -166,7 +166,7 @@ export default function App() {
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
           />
-          <div className="flex-1 overflow-auto flex flex-col">
+          <div className="flex-1 flex flex-col min-h-0">
             {/* Top bar with quick user/profile shortcut */}
             <div className="h-14 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur sticky top-0 z-10">
               <button
@@ -192,7 +192,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="p-6 lg:p-8 flex-1 overflow-auto">
+            <div className="p-6 lg:p-8 flex-1 overflow-y-auto">
               {currentPage === 'dashboard' && <Dashboard />}
               {currentPage === 'customerList' && <CustomerList />}
               {currentPage === 'registerCustomer' && <RegisterCustomer />}
