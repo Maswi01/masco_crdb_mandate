@@ -166,9 +166,9 @@ export default function App() {
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
           />
-          <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 flex flex-col min-h-0 scrollbar-stable">
             {/* Top bar with quick user/profile shortcut */}
-            <div className="h-14 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur sticky top-0 z-10">
+            <div className="h-14 flex items-center justify-between px-4 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 backdrop-blur sticky top-0 z-10 flex-shrink-0">
               <button
                 type="button"
                 className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-100 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
@@ -192,7 +192,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="p-6 lg:p-8 min-h-0 max-h-[calc(100vh-3.5rem)] scrollbar-stable">
+            <div className="p-6 lg:p-8">
               {currentPage === 'dashboard' && <Dashboard />}
               {currentPage === 'customerList' && <CustomerList />}
               {currentPage === 'registerCustomer' && <RegisterCustomer />}
