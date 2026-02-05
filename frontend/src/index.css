@@ -9,6 +9,7 @@ body {
 /* Prevent layout shift when scrollbar appears/disappears */
 .scrollbar-stable {
   overflow-y: auto;
+  overflow-x: visible;
   scrollbar-gutter: stable;
 }
 
