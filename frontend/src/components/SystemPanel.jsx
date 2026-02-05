@@ -493,7 +493,7 @@ export function SystemPanel() {
                   </span>
                 </div>
                 {(entry.output || entry.error) && (
-                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-gray-700 rounded-md p-2">
+                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
                     {entry.output || entry.error}
                   </pre>
                 )}
