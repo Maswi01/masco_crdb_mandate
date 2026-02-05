@@ -47,8 +47,8 @@ export function RegisterBranch() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
-      <div className="w-full max-w-2xl bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
+    <div className="min-h-[calc(100vh-4rem)] w-full">
+      <div className="w-full bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
         <div className="flex items-center gap-3 mb-6">
           <Building2 className="w-8 h-8 text-indigo-600" />
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register Branch</h1>

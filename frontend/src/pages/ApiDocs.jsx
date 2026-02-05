@@ -102,7 +102,7 @@ export function ApiDocs() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="w-full">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
         <div className="flex items-center gap-3 mb-6">
           <BookOpen className="w-8 h-8 text-indigo-600" />

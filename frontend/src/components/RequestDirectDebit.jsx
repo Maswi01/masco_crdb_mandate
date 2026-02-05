@@ -277,7 +277,7 @@ export function RequestDirectDebit() {
 
   if (step === 'select') {
     return (
-      <div className="max-w-4xl">
+      <div className="w-full">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
           <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-gray-100">Select Customer</h1>
           <div className="relative mb-6">
@@ -323,7 +323,7 @@ export function RequestDirectDebit() {
 
   if (step === 'review') {
     return (
-      <div className="max-w-3xl">
+      <div className="w-full">
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 space-y-6">
           <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-100">Review Direct Debit Request</h1>
           {selectedCustomer && (
@@ -410,7 +410,7 @@ export function RequestDirectDebit() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="w-full">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8 space-y-6">
         <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-100">Request Direct Debit</h1>
         {selectedCustomer && (

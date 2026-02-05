@@ -168,7 +168,7 @@ export function IpsecTunnelConfig() {
 
   if (!canView) {
     return (
-      <div className="max-w-4xl">
+      <div className="w-full">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">IPSec Tunnel Config</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           You do not have permission to configure IPsec tunnels.
@@ -180,7 +180,7 @@ export function IpsecTunnelConfig() {
   // If no tunnel was passed via params, show tunnel selection list
   if (!pageParams?.tunnel || !pageParams?.group) {
     return (
-      <div className="max-w-2xl space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center gap-2 mb-6">
           <button
             type="button"
@@ -236,7 +236,7 @@ export function IpsecTunnelConfig() {
 
   // Tunnel is selected via pageParams - show edit form
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="w-full space-y-4">
       <div className="flex items-center gap-2 mb-6">
         <button
           type="button"
