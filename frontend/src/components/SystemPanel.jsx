@@ -493,7 +493,7 @@ export function SystemPanel() {
                   </span>
                 </div>
                 {(entry.output || entry.error) && (
-                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
+                  <pre className="text-[11px] whitespace-pre-wrap break-all font-mono bg-gray-100 dark:bg-black/40 border border-gray-200 dark:border-gray-700 rounded-md p-2">
                     {entry.output || entry.error}
                   </pre>
                 )}
@@ -539,7 +539,7 @@ export function SystemPanel() {
           <p className="text-xs text-red-500">{serviceError}</p>
         )}
         {serviceStatus && (
-          <pre className="text-xs whitespace-pre-wrap bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-64 overflow-auto">
+          <pre className="text-xs whitespace-pre-wrap break-all bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 max-h-64 overflow-y-auto">
             {serviceStatus.output || serviceStatus.Output}
           </pre>
         )}
@@ -603,11 +603,11 @@ export function SystemPanel() {
                       {entry.crdb_code ?? entry.CRDBCode ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
                     </span>
                   </div>
-                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
+                  <pre className="text-[11px] whitespace-pre-wrap break-all font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
                     {entry.curl || entry.Curl || '[no curl command recorded]'}
                   </pre>
                   {entry.raw_response && (
-                    <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2 overflow-x-auto">
+                    <pre className="text-[11px] whitespace-pre-wrap break-all font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2">
                       {entry.raw_response}
                     </pre>
                   )}
@@ -670,14 +670,14 @@ export function SystemPanel() {
 
             <div>
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">cURL Command:</p>
-              <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
+              <pre className="text-[11px] whitespace-pre-wrap break-all font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
                 {accountLookupResult.curl}
               </pre>
             </div>
 
             <div>
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Response:</p>
-              <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2 overflow-x-auto max-h-64">
+              <pre className="text-[11px] whitespace-pre-wrap break-all font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2 max-h-64 overflow-y-auto">
                 {accountLookupResult.response}
               </pre>
             </div>
