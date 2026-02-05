@@ -603,11 +603,11 @@ export function SystemPanel() {
                       {entry.crdb_code ?? entry.CRDBCode ?? 0} {entry.crdb_message && `- ${entry.crdb_message}`}
                     </span>
                   </div>
-                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2">
+                  <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-100 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 rounded-md p-2 overflow-x-auto">
                     {entry.curl || entry.Curl || '[no curl command recorded]'}
                   </pre>
                   {entry.raw_response && (
-                    <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2">
+                    <pre className="text-[11px] whitespace-pre-wrap font-mono bg-gray-900/60 dark:bg-black/40 border border-gray-700 rounded-md p-2 overflow-x-auto">
                       {entry.raw_response}
                     </pre>
                   )}
