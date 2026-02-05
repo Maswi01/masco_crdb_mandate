@@ -282,7 +282,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("RequestId", requestID)
-	req.Header.Set("Channel", "IB")
+	req.Header.Set("Channel", "MASCO")
 	req.Header.Set("AppId", "IB-MOB")
 	req.Header.Set("AppVersion", "1.0.0")
 
@@ -301,7 +301,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
   -H "Accept: application/json" \
   -H "Authorization: Bearer %s" \
   -H "RequestId: %s" \
-  -H "Channel: IB" \
+	  -H "Channel: MASCO" \
   -H "AppId: IB-MOB" \
   -H "AppVersion: 1.0.0"`, url, token, requestID)
 
