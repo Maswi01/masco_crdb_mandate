@@ -111,7 +111,7 @@ export function IpsecTunnels() {
 
   if (!canView) {
     return (
-      <div className="max-w-4xl">
+      <div className="w-full">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">IPSec Tunnels</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           You do not have permission to view IPsec tunnel configuration.
@@ -121,7 +121,7 @@ export function IpsecTunnels() {
   }
 
   return (
-    <div className="space-y-8 max-w-6xl">
+    <div className="space-y-8 w-full">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Activity className="w-7 h-7 text-indigo-600" />

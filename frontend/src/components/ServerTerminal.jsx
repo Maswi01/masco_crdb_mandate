@@ -40,7 +40,7 @@ export function ServerTerminal() {
 
   if (!canUse) {
     return (
-      <div className="max-w-4xl">
+      <div className="w-full">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">Server Terminal</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           You do not have permission to access the server terminal.
@@ -50,7 +50,7 @@ export function ServerTerminal() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center gap-2">
         <TerminalSquare className="w-7 h-7 text-indigo-600" />
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Server Terminal</h1>

@@ -55,7 +55,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 w-full">
       <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Settings</h1>
 
       {/* Profile summary */}

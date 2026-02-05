@@ -303,7 +303,7 @@ export function UserRegistration() {
   const branchMode = getRoleBranchMode();
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center gap-3">
         <button
           onClick={() => setCurrentPage('users')}

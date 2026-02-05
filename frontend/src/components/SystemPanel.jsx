@@ -378,7 +378,7 @@ export function SystemPanel() {
 
   if (!canManageDeveloperSettings) {
     return (
-      <div className="max-w-3xl">
+      <div className="w-full">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">System Panel</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           You do not have permission to access the backend control center.
@@ -388,7 +388,7 @@ export function SystemPanel() {
   }
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-8 w-full">
       <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
         <Server className="w-7 h-7 text-indigo-600" />
         System Status

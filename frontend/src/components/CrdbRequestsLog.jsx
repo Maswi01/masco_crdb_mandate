@@ -82,7 +82,7 @@ export default function CrdbRequestsLog() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6 w-full">
       {/* Header */}
       <div>
         <h1 className="text-4xl font-bold text-gray-800 dark:text-gray-100 mb-2">CRDB Outbound Requests</h1>
