@@ -158,7 +158,7 @@ export default function App() {
   return (
     <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage: navigateToPage, pageParams, authToken, setAuthToken, uiState, getViewState, updateViewState, ...permissionHelpers }}>
       <div className={theme === 'dark' ? 'dark' : ''}>
-        <div className="flex h-screen overflow-hidden bg-gray-50 dark:bg-gray-900">
+        <div className="flex h-screen overflow-y-hidden bg-gray-50 dark:bg-gray-900">
           <Sidebar
             currentPage={currentPage}
             setCurrentPage={navigateToPage}
