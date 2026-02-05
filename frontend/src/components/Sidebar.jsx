@@ -20,7 +20,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <img src={logo} alt="Masco Finance" className="h-10 w-auto" />
           <span className="font-bold text-lg text-gray-900 dark:text-gray-100">MASCO FINANCE</span>
         </div>
-        <nav className="space-y-1 flex-1" aria-label="Main navigation">
+        <nav className="space-y-1 flex-1 overflow-y-auto" aria-label="Main navigation">
           <button
           id="nav_dashboard"
           name="nav_dashboard"
@@ -226,7 +226,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 &times;
               </button>
             </div>
-            <nav className="space-y-1 flex-1" aria-label="Main navigation">
+            <nav className="space-y-1 flex-1 overflow-y-auto" aria-label="Main navigation">
               <button
                 id="nav_dashboard_mobile"
                 name="nav_dashboard_mobile"
