@@ -113,9 +113,6 @@ export function SystemPanel() {
           setIpsecError(ipsec.error);
         }
 
-        // Debug log for crdb and its shape
-        // eslint-disable-next-line no-console
-        console.log('fetchCrdbCalls() result:', crdb);
         if (crdb && typeof crdb === 'object' && !crdb.error) {
           setCrdbOutbound(Array.isArray(crdb.outbound) ? crdb.outbound : []);
           setCrdbCallbacks(Array.isArray(crdb.callbacks) ? crdb.callbacks : []);
@@ -566,16 +563,6 @@ export function SystemPanel() {
         )}
         {crdbOutbound.length > 0 && (
           <React.Fragment>
-            {(() => {
-              // Extra debug output for troubleshooting
-              // eslint-disable-next-line no-console
-              console.log('crdbOutbound debug:', crdbOutbound);
-              if (crdbOutbound.some(e => !('curl' in e))) {
-                // eslint-disable-next-line no-console
-                console.warn('Some crdbOutbound entries missing curl field:', crdbOutbound);
-              }
-              return null;
-            })()}
             <div className="space-y-3 max-h-64 overflow-auto text-xs">
               {crdbOutbound.map((entry, idx) => (
                 <article

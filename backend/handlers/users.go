@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"log"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,6 +34,20 @@ type UpdateUserStatusRequest struct {
 
 type UpdateUserPermissionsRequest struct {
 	Permissions []string `json:"permissions"`
+}
+
+// generateSecurePassword creates a cryptographically secure random password
+func generateSecurePassword(length int) (string, error) {
+	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*"
+	password := make([]byte, length)
+	for i := range password {
+		num, err := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
+		if err != nil {
+			return "", err
+		}
+		password[i] = charset[num.Int64()]
+	}
+	return string(password), nil
 }
 
 // ListUsers returns users with optional pagination and search.
@@ -274,8 +290,12 @@ func (h *UsersHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// default password: user must change later; in real system generate random
-	defaultPassword := "ChangeMe123!" // TODO: replace with secure random generator
+	// Generate secure random password
+	defaultPassword, err := generateSecurePassword(16)
+	if err != nil {
+		http.Error(w, "failed to generate password", http.StatusInternalServerError)
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(defaultPassword), bcrypt.DefaultCost)
 	if err != nil {
 		http.Error(w, "failed to hash password", http.StatusInternalServerError)
@@ -469,8 +489,12 @@ func (h *UsersHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// In a real system, generate a secure random password and email it.
-	newPassword := "Temp1234!" // TODO: replace with secure generator
+	// Generate a secure random password
+	newPassword, err := generateSecurePassword(16)
+	if err != nil {
+		http.Error(w, "failed to generate password", http.StatusInternalServerError)
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
 		http.Error(w, "failed to hash password", http.StatusInternalServerError)
