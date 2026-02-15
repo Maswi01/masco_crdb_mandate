@@ -150,6 +150,10 @@ export function CustomerList() {
         statusHtml = '<span style="color:green; font-weight:bold;">Active</span>';
       }
       
+      const jointAccountHtml = crdbData.JointAccount === 'true' 
+        ? '<span style="color:#d97706; font-weight:bold;">Yes</span>' 
+        : '<span style="color:green; font-weight:bold;">No</span>';
+      
       Swal.fire({
         icon: 'info',
         title: 'Account Status',
@@ -158,6 +162,7 @@ export function CustomerList() {
             <p><strong>Account Name:</strong> ${crdbData.AccountName || 'N/A'}</p>
             <p><strong>Description:</strong> ${crdbData.AccountDescription || 'N/A'}</p>
             <p><strong>Status:</strong> ${statusHtml}</p>
+            <p><strong>Joint Account:</strong> ${jointAccountHtml}</p>
             <p><strong>Open Date:</strong> ${crdbData.OpenDate || 'N/A'}</p>
           </div>
         `,

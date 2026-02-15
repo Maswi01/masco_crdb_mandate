@@ -150,15 +150,7 @@ export function RegisterCustomer() {
       // Extract the crdb_response from the API response
       const crdbData = resp.crdb_response || resp;
       
-      // Check if joint account
-      if (crdbData.JointAccount === 'true') {
-        Swal.fire({ icon: 'error', title: 'Account not eligible', text: 'Joint accounts cannot be registered.' });
-        setAccountInfo(null);
-        setAccountError('Joint accounts are not eligible');
-        setAccountLoading(false);
-        return;
-      }
-      
+      // Allow joint accounts, just capture the status
       setAccountInfo(crdbData);
       const parts = splitName(crdbData.AccountName);
       setFormData((prev) => ({
@@ -167,6 +159,16 @@ export function RegisterCustomer() {
         middleName: parts.middle,
         surname: parts.surname,
       }));
+      
+      // Show info if it's a joint account
+      if (crdbData.JointAccount === 'true') {
+        Swal.fire({
+          icon: 'info',
+          title: 'Joint Account Detected',
+          text: 'This is a joint account. It will be registered with a "Joint" status indicator.',
+          confirmButtonText: 'Understood',
+        });
+      }
     } catch (err) {
       setAccountInfo(null);
       setAccountError(err?.message || 'Failed to fetch account details');
