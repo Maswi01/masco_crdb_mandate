@@ -96,6 +96,9 @@ export default function App() {
 
     // Set new timer - logout if no activity for 15 minutes
     idleTimerRef.current = setTimeout(() => {
+      handleLogout();
+    }, SESSION_IDLE_TIMEOUT);
+  };
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current) {
