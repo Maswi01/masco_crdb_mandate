@@ -159,16 +159,6 @@ export function RegisterCustomer() {
         middleName: parts.middle,
         surname: parts.surname,
       }));
-      
-      // Show info if it's a joint account
-      if (crdbData.JointAccount === 'true') {
-        Swal.fire({
-          icon: 'info',
-          title: 'Joint Account Detected',
-          text: 'This is a joint account. It will be registered with a "Joint" status indicator.',
-          confirmButtonText: 'Understood',
-        });
-      }
     } catch (err) {
       setAccountInfo(null);
       setAccountError(err?.message || 'Failed to fetch account details');
@@ -398,6 +388,9 @@ export function RegisterCustomer() {
                       )}
                       {accountInfo.Dormant === 'true' && accountInfo.Stopped !== 'true' && accountInfo.Closed !== 'true' && (
                         <span className="px-2.5 py-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 text-xs">Dormant</span>
+                      )}
+                      {accountInfo.JointAccount === 'true' && (
+                        <span className="px-2.5 py-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 text-xs">Joint Account</span>
                       )}
                     </>
                   )}
