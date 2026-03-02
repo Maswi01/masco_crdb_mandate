@@ -295,6 +295,10 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
+	bodyPreview := strings.TrimSpace(string(body))
+	if len(bodyPreview) > 500 {
+		bodyPreview = bodyPreview[:500] + "..."
+	}
 
 	// Build and log the curl command
 	curl := fmt.Sprintf(`curl -X GET "%s" \
@@ -312,11 +316,13 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	`, requestID, url, resp.StatusCode, string(body), curl)
 
 	if resp.StatusCode == http.StatusNotFound {
+		log.Printf("[CRDB ACCOUNT DETAILS] account=%s request_id=%s status=%d body=%s", account, requestID, resp.StatusCode, bodyPreview)
 		http.Error(w, "account not found", http.StatusNotFound)
 		return
 	}
 	if resp.StatusCode >= 400 {
-		http.Error(w, "CRDB rejected account lookup", http.StatusBadGateway)
+		log.Printf("[CRDB ACCOUNT DETAILS] account=%s request_id=%s status=%d body=%s", account, requestID, resp.StatusCode, bodyPreview)
+		http.Error(w, fmt.Sprintf("CRDB rejected account lookup (status %d): %s", resp.StatusCode, bodyPreview), http.StatusBadGateway)
 		return
 	}
 
