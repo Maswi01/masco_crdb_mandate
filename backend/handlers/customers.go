@@ -283,7 +283,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("RequestId", requestID)
 	req.Header.Set("Channel", "MASCO")
-	req.Header.Set("AppId", "IB-MOB")
+	req.Header.Set("AppId", "MASCO")
 	req.Header.Set("AppVersion", "1.0.0")
 
 	client := &http.Client{Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second}
@@ -306,7 +306,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
   -H "Authorization: Bearer %s" \
   -H "RequestId: %s" \
 	  -H "Channel: MASCO" \
-  -H "AppId: IB-MOB" \
+	  -H "AppId: MASCO" \
   -H "AppVersion: 1.0.0"`, url, token, requestID)
 
 	// Log to crdb_requests_logs
