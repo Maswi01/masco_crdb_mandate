@@ -343,7 +343,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
-	httpReq.Header.Set("AppVersion", "3.0.0")
+	httpReq.Header.Set("AppVersion", "1.0.0")
 	httpReq.Header.Set("AppId", "MASCO")
 	httpReq.Header.Set("Channel", "MASCO")
 	httpReq.Close = true
@@ -421,7 +421,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Build curl command for frontend display (multiline for readability)
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 1.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
@@ -697,7 +697,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
-	httpReq.Header.Set("AppVersion", "3.0.0")
+	httpReq.Header.Set("AppVersion", "1.0.0")
 	httpReq.Header.Set("AppId", "MASCO")
 	httpReq.Header.Set("Channel", "MASCO")
 
@@ -716,7 +716,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	// Build curl command for frontend display (multiline for readability)
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 3.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 1.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
