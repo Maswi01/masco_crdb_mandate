@@ -8,7 +8,7 @@ export default function CrdbRequestsLog() {
   const [loading, setLoading] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [showModal, setShowModal] = useState(false);
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [autoRefresh, setAutoRefresh] = useState(false);
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -38,7 +38,11 @@ export default function CrdbRequestsLog() {
       const data = await response.json();
       
       // Store all requests, then filter client-side
-      let filtered = (data.outbound || []).reverse(); // Show latest first
+      let filtered = [...(data.outbound || [])].sort((a, b) => {
+        const aTime = new Date(a.time || 0).getTime();
+        const bTime = new Date(b.time || 0).getTime();
+        return bTime - aTime;
+      });
       
       if (statusFilter) {
         const statusCode = parseInt(statusFilter);
