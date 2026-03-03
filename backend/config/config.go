@@ -24,7 +24,7 @@ func LoadConfig() Config {
 		DBName:       getEnv("DB_NAME", "masco_crdb"),
 		JWTSecret:    getEnv("JWT_SECRET", "Xq+araJ9VwOzqtYF6nmaRh6MnKn4Sw8caxkUDDbnfSA="),
 		PartnerID:    getEnv("CRDB_PARTNER_ID", "fcc19daa-68c9-482e-86cd-a5f1d64cb8d2"),
-		HashingSalt:  getEnv("CRDB_HASHING_SALT", "kdaz9/m4nSLNUGoFLc5SPSKG/n63wMBTo9Ws3kvbXELm/D0gbAhJpeyQfvhp+Kv7i78TFg6BvOV+64LYax2JSCJcO5ySF1bLSraJUvYbgmUIMKIzP4TBIJQxzPULIHAylLbLMA=="),
+		HashingSalt:  getEnv("CRDB_HASHING_SALT", "N/tqpPE3BGF5MaohZxHQlz6t8vu2xQFWjtrU+A/bV3MCi8QBAU+UsUZJ2X6ZRr+WKWeVQAnJuHGEOBP0e+hzhUct60yqyhQrvuTo/G3j5X/TuuMyJJtIW2WHXBE9Pkr3TXipsQ=="),
 		SimbankingEP: getEnv("SIMBANKING_EP", "https://pre-bbank.co.tz/common/direct-debit/1.0.0/mandate"),
 		AuthToken:    getEnv("CRDB_AUTH_TOKEN", ""),
 	}
