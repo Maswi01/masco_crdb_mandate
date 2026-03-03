@@ -305,7 +305,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	cfg := loadCRDBConfig(h.DB)
+	cfg := loadCRDBConfig()
 	requestID := uuid.New().String()
 
 	// Use last 4 digits of debit account for checksum
@@ -666,7 +666,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Prepare CRDB request (reuse logic from CreateMandate)
-	cfg := loadCRDBConfig(h.DB)
+	cfg := loadCRDBConfig()
 	// Use the original request ID from the frontend, do not generate a new one
 	// requestID is already set from req.RequestID above
 	debitLast4 := liquidationReq.DebitAccount

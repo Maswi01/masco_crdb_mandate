@@ -1,19 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Server, SlidersHorizontal } from 'lucide-react';
+import { Activity, Server } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
 import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
 
 export function SystemPanel() {
-  const { user, authToken, setAuthToken } = useApp();
-
-  const [partnerId, setPartnerId] = useState('');
-  const [hashingSalt, setHashingSalt] = useState('');
-  const [simbankingEp, setSimbankingEp] = useState('');
-  const [accountDetailsEp, setAccountDetailsEp] = useState('');
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [bearerToken, setBearerToken] = useState(authToken || '');
-  const [showDeveloper, setShowDeveloper] = useState(false);
+  const { user, authToken } = useApp();
 
   const [systemStatus, setSystemStatus] = useState(null);
   const [systemLoading, setSystemLoading] = useState(false);
@@ -36,37 +28,7 @@ export function SystemPanel() {
 
   const [opsLogs, setOpsLogs] = useState([]);
 
-  const canManageDeveloperSettings = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read' || p === 'settings.read');
-
-  // Load current CRDB settings from backend
-  useEffect(() => {
-    if (!canManageDeveloperSettings) return;
-
-    const fetchSettings = async () => {
-      try {
-        setSettingsLoading(true);
-        const res = await fetch(`${API_BASE_URL}/api/settings`, {
-          headers: { 'Authorization': `Bearer ${authToken}` },
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        const map = {};
-        data.forEach((s) => {
-          map[s.key] = s.value;
-        });
-        setPartnerId(map.CRDB_PARTNER_ID || '');
-        setHashingSalt(map.CRDB_HASHING_SALT || '');
-        setSimbankingEp(map.SIMBANKING_EP || '');
-        setAccountDetailsEp(map.CRDB_ACCOUNT_DETAILS_EP || '');
-      } catch (err) {
-        // Silent for now; user can still edit manually
-      } finally {
-        setSettingsLoading(false);
-      }
-    };
-
-    fetchSettings();
-  }, [canManageDeveloperSettings]);
+  const canManageDeveloperSettings = Array.isArray(user?.permissions) && user.permissions.some((p) => p === 'system.read');
 
   useEffect(() => {
     if (!canManageDeveloperSettings) return;
@@ -135,54 +97,6 @@ export function SystemPanel() {
 
     loadDetailStatus();
   }, [canManageDeveloperSettings]);
-
-  const handleSaveCrdbSettings = async (e) => {
-    e.preventDefault();
-
-    if (!partnerId || !hashingSalt || !simbankingEp || !accountDetailsEp) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Missing information',
-        text: 'Please fill PartnerId, HASHING_SALT, Simbanking endpoint, and Account Details endpoint.',
-      });
-      return;
-    }
-
-    setAuthToken(bearerToken);
-
-    try {
-      setSettingsLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/settings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify([
-          { key: 'CRDB_PARTNER_ID', value: partnerId },
-          { key: 'CRDB_HASHING_SALT', value: hashingSalt },
-          { key: 'SIMBANKING_EP', value: simbankingEp },
-          { key: 'CRDB_ACCOUNT_DETAILS_EP', value: accountDetailsEp },
-        ]),
-      });
-
-      if (!res.ok) {
-        const msg = await res.text();
-        throw new Error(msg || 'Failed to save settings');
-      }
-
-      Swal.fire({
-        icon: 'success',
-        title: 'Settings saved',
-        text: 'Integration settings have been updated.',
-      });
-    } catch (err) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Save failed',
-        text: err.message || 'Unable to save settings.',
-      });
-    } finally {
-      setSettingsLoading(false);
-    }
-  };
 
   const handleRestartBackend = async () => {
     try {
@@ -426,37 +340,6 @@ export function SystemPanel() {
           )}
         </div>
           </section>
-
-          {/* CRDB config summary */}
-          <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
-        <h2 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
-          CRDB Integration Summary
-        </h2>
-        <p className="text-xs text-gray-600 dark:text-gray-400">
-          These are the values currently used when generating checksums and calling the Simbanking endpoint.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
-            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">PartnerId</p>
-            <p className="break-all text-gray-700 dark:text-gray-300">
-              {partnerId || <span className="italic text-gray-400">Not set</span>}
-            </p>
-          </div>
-          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
-            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">HASHING_SALT</p>
-            <p className="break-all text-gray-700 dark:text-gray-300 line-clamp-3">
-              {hashingSalt || <span className="italic text-gray-400">Not set</span>}
-            </p>
-          </div>
-          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
-            <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">SIMBANKING_EP</p>
-            <p className="break-all text-gray-700 dark:text-gray-300">
-              {simbankingEp || <span className="italic text-gray-400">Not set</span>}
-            </p>
-          </div>
-        </div>
-      </section>
 
       {/* System command outputs (restart/deploy logs) */}
       <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
@@ -723,112 +606,6 @@ export function SystemPanel() {
         )}
       </section>
 
-      {/* Developer / CRDB + IPsec Integration Settings */}
-      <section className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4">
-        <div className="flex items-center gap-2 mb-2">
-          <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
-          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Developer / CRDB Secrets</h2>
-        </div>
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            Configure CRDB integration values used when sending direct debit mandates.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowDeveloper((v) => !v)}
-            className="text-xs px-3 py-1 rounded-full border border-indigo-600 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900"
-          >
-            {showDeveloper ? 'Hide' : 'Show'} form
-          </button>
-        </div>
-
-        {showDeveloper && (
-          <form onSubmit={handleSaveCrdbSettings} className="space-y-4 max-w-xl">
-            <div>
-              <label
-                htmlFor="crdb_partner_id"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-              >
-                PartnerId
-              </label>
-              <input
-                id="crdb_partner_id"
-                name="crdb_partner_id"
-                type="text"
-                value={partnerId}
-                onChange={(e) => setPartnerId(e.target.value)}
-                autoComplete="off"
-                spellCheck="false"
-                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="crdb_hashing_salt"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-              >
-                HASHING_SALT
-              </label>
-              <textarea
-                id="crdb_hashing_salt"
-                name="crdb_hashing_salt"
-                rows={3}
-                value={hashingSalt}
-                onChange={(e) => setHashingSalt(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="simbanking_ep"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-              >
-                Simbanking Endpoint (SIMBANKING_EP)
-              </label>
-              <input
-                id="simbanking_ep"
-                name="simbanking_ep"
-                type="text"
-                value={simbankingEp}
-                onChange={(e) => setSimbankingEp(e.target.value)}
-                autoComplete="off"
-                spellCheck="false"
-                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                placeholder="http://172.17.158.252:3030"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="account_details_ep"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
-              >
-                Account Details Endpoint (CRDB_ACCOUNT_DETAILS_EP)
-              </label>
-              <input
-                id="account_details_ep"
-                name="account_details_ep"
-                type="text"
-                value={accountDetailsEp}
-                onChange={(e) => setAccountDetailsEp(e.target.value)}
-                autoComplete="off"
-                spellCheck="false"
-                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 text-xs font-mono"
-                placeholder="https://pre-prod-esb-wso2am-gw.crdbbank.co.tz/common/account-basic-details/1.0.0/accounts"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={settingsLoading}
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {settingsLoading ? 'Saving...' : 'Save Developer Settings'}
-            </button>
-          </form>
-        )}
-        </section>
     </div>
   );
 }

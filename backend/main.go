@@ -31,6 +31,10 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 func main() {
+	if err := config.ValidateRequiredEnv(); err != nil {
+		log.Fatalf("environment validation failed: %v", err)
+	}
+
 	cfg := config.LoadConfig()
 
 	db, err := OpenDB(cfg)
@@ -89,10 +93,6 @@ func main() {
 	}
 	reportHandler := &handlers.ReportHandler{DB: db}
 	usersHandler := &handlers.UsersHandler{
-		DB:          db,
-		AuditLogger: auditLogger,
-	}
-	settingsHandler := &handlers.SettingsHandler{
 		DB:          db,
 		AuditLogger: auditLogger,
 	}
@@ -164,10 +164,6 @@ func main() {
 		// CRDB logs
 		r.With(handlers.RequirePermission("system.read")).Get("/api/system/crdb-calls", mandatesHandler.RecentCrdbCalls)
 		r.With(handlers.RequirePermission("system.read")).Get("/api/crdb/callback-logs", mandatesHandler.GetCallbackLogs)
-
-		// Settings
-		r.With(handlers.RequirePermission("settings.read")).Get("/api/settings", settingsHandler.ListSettings)
-		r.With(handlers.RequirePermission("settings.read")).Post("/api/settings", settingsHandler.UpdateSettings)
 
 		// System / backend status endpoints
 		r.With(handlers.RequirePermission("system.read")).Get("/api/system/status", systemHandler.Status)

@@ -260,7 +260,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 		return
 	}
 
-	cfg := loadCRDBConfig(h.DB)
+	cfg := loadCRDBConfig()
 	if cfg.AccountBasicDetailsEP == "" {
 		http.Error(w, "CRDB account details endpoint not configured", http.StatusInternalServerError)
 		return

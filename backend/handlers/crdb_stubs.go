@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"database/sql"
 	"os"
 	"strconv"
 	"strings"
@@ -20,21 +19,7 @@ type crdbConfig struct {
 	AccountBasicDetailsEP string
 }
 
-func loadCRDBConfig(db *sql.DB) crdbConfig {
-	// Try to load from DB settings table first
-	settings := map[string]string{}
-	rows, err := db.Query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?, ?, ?, ?)",
-		"CRDB_PARTNER_ID", "CRDB_HASHING_SALT", "SIMBANKING_EP", "CRDB_ACCOUNT_DETAILS_EP")
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var k, v string
-			if err := rows.Scan(&k, &v); err == nil {
-				settings[k] = v
-			}
-		}
-	}
-
+func loadCRDBConfig() crdbConfig {
 	// Determine timeout seconds (ENV overrides; default 120s)
 	crdbTimeoutSec := 120
 	if v := os.Getenv("CRDB_HTTP_TIMEOUT_SECONDS"); v != "" {
@@ -44,27 +29,17 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 	}
 
 	return crdbConfig{
-		PartnerID:             normalizeCRDBValue(firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID"))),
-		HashingSalt:           normalizeCRDBValue(firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT"))),
-		SimbankingEP:          normalizeCRDBValue(firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP"))),
+		PartnerID:             normalizeCRDBValue(os.Getenv("CRDB_PARTNER_ID")),
+		HashingSalt:           normalizeCRDBValue(os.Getenv("CRDB_HASHING_SALT")),
+		SimbankingEP:          normalizeCRDBValue(os.Getenv("SIMBANKING_EP")),
 		AuthToken:             os.Getenv("CRDB_AUTH_TOKEN"),
 		TimeoutSeconds:        crdbTimeoutSec,
-		AccountBasicDetailsEP: normalizeCRDBValue(firstNonEmpty(settings["CRDB_ACCOUNT_DETAILS_EP"], os.Getenv("CRDB_ACCOUNT_DETAILS_EP"))),
+		AccountBasicDetailsEP: normalizeCRDBValue(os.Getenv("CRDB_ACCOUNT_DETAILS_EP")),
 	}
 }
 
 func normalizeCRDBValue(v string) string {
 	return strings.TrimSpace(v)
-}
-
-// firstNonEmpty returns the first non-empty string from the arguments
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 /* -------------------- CRDB CALL LOGGING -------------------- */
