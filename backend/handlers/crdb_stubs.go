@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -43,13 +44,17 @@ func loadCRDBConfig(db *sql.DB) crdbConfig {
 	}
 
 	return crdbConfig{
-		PartnerID:             firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID")),
-		HashingSalt:           firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT")),
-		SimbankingEP:          firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP")),
+		PartnerID:             normalizeCRDBValue(firstNonEmpty(settings["CRDB_PARTNER_ID"], os.Getenv("CRDB_PARTNER_ID"))),
+		HashingSalt:           normalizeCRDBValue(firstNonEmpty(settings["CRDB_HASHING_SALT"], os.Getenv("CRDB_HASHING_SALT"))),
+		SimbankingEP:          normalizeCRDBValue(firstNonEmpty(settings["SIMBANKING_EP"], os.Getenv("SIMBANKING_EP"))),
 		AuthToken:             os.Getenv("CRDB_AUTH_TOKEN"),
 		TimeoutSeconds:        crdbTimeoutSec,
-		AccountBasicDetailsEP: firstNonEmpty(settings["CRDB_ACCOUNT_DETAILS_EP"], os.Getenv("CRDB_ACCOUNT_DETAILS_EP")),
+		AccountBasicDetailsEP: normalizeCRDBValue(firstNonEmpty(settings["CRDB_ACCOUNT_DETAILS_EP"], os.Getenv("CRDB_ACCOUNT_DETAILS_EP"))),
 	}
+}
+
+func normalizeCRDBValue(v string) string {
+	return strings.TrimSpace(v)
 }
 
 // firstNonEmpty returns the first non-empty string from the arguments

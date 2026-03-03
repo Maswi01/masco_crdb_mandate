@@ -41,6 +41,27 @@ type CreateMandateRequest struct {
 	BillDetails       string  `json:"billDetails"`
 }
 
+func logChecksumDebug(flow string, requestID string, debitLast4 string, partnerID string, hashingSalt string, checksum string) {
+	maskedSalt := ""
+	if len(hashingSalt) <= 8 {
+		maskedSalt = hashingSalt
+	} else {
+		maskedSalt = hashingSalt[:4] + "..." + hashingSalt[len(hashingSalt)-4:]
+	}
+	fmt.Printf("[CRDB CHECKSUM DEBUG] flow=%s requestId=%q requestIdLen=%d debitLast4=%q debitLast4Len=%d partnerId=%q partnerIdLen=%d saltMask=%q saltLen=%d checksum=%s\n",
+		flow,
+		requestID,
+		len(requestID),
+		debitLast4,
+		len(debitLast4),
+		partnerID,
+		len(partnerID),
+		maskedSalt,
+		len(hashingSalt),
+		checksum,
+	)
+}
+
 // convertDDMMYYYYToISO converts DD/MM/YYYY to YYYY-MM-DD (stub)
 func convertDDMMYYYYToISO(date string) string {
 	// Support both DD/MM/YYYY and DD-MM-YYYY
@@ -295,6 +316,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
 	hash := sha256.Sum256([]byte(inputForHashing))
 	checksum := hex.EncodeToString(hash[:])
+	logChecksumDebug("CreateMandate", requestID, debitLast4, cfg.PartnerID, cfg.HashingSalt, checksum)
 
 	// Use struct with PascalCase JSON tags to match CRDB API
 	type crdbMandateRequest struct {
@@ -654,6 +676,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
 	hash := sha256.Sum256([]byte(inputForHashing))
 	checksum := hex.EncodeToString(hash[:])
+	logChecksumDebug("LiquidateMandate", requestID, debitLast4, cfg.PartnerID, cfg.HashingSalt, checksum)
 
 	type crdbMandateRequest struct {
 		PartnerId         string `json:"PartnerId"`
