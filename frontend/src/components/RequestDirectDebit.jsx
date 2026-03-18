@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, User } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { fetchCustomers, createMandate } from '../api';
+import { fetchCustomers, createMandate, formatApiErrorMessage } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RequestDirectDebit() {
@@ -137,7 +137,6 @@ export function RequestDirectDebit() {
   };
 
   const handleSubmit = async () => {
-      setSubmitting(true);
     if (!selectedCustomer) {
       Swal.fire({
         icon: 'warning',
@@ -156,6 +155,8 @@ export function RequestDirectDebit() {
       });
       return;
     }
+
+    setSubmitting(true);
 
     try {
       // Convert date from yyyy-MM-dd (HTML date input) to dd-MM-yyyy for CRDB
@@ -204,7 +205,6 @@ export function RequestDirectDebit() {
           accountNumber: '',
           phoneNumber: '',
         });
-        setSubmitting(false);
       } else {
         await Swal.fire({
           icon: 'success',
@@ -224,53 +224,27 @@ export function RequestDirectDebit() {
           accountNumber: '',
           phoneNumber: '',
         });
-        setSubmitting(false);
       }
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Failed to create mandate', err);
 
-      // handleResponse() throws Error(text). Try to parse CRDB error payload
-      // so we can show a clear reason to the user.
-      let title = 'Error';
-      let text = 'Failed to create mandate. Please try again.';
-
-      if (typeof err?.message === 'string') {
-        try {
-          const parsed = JSON.parse(err.message);
-          if (parsed && typeof parsed === 'object') {
-            if (parsed.error) {
-              text = parsed.error;
-            }
-          } else if (typeof parsed === 'string') {
-            text = parsed;
-          }
-        } catch (e) {
-          // not JSON, fall back to raw message (e.g. network/502)
-          if (err.message) {
-            text = err.message;
-          }
-        }
-      }
-
-      await Swal.fire({
+      const text = formatApiErrorMessage(err, 'Failed to create mandate. Please try again.');
+      const action = await Swal.fire({
         icon: 'error',
-        title,
+        title: 'Mandate request failed',
         text,
+        showCancelButton: true,
+        confirmButtonText: 'Retry',
+        cancelButtonText: 'Back to form',
       });
-      setStep('select');
-      setSelectedCustomer(null);
-      setFormData({
-        totalAmount: '',
-        installmentAmount: '',
-        startDate: '',
-        endDate: '',
-        frequency: '1',
-        frequencyType: 'monthly',
-        billDetails: 'Loan repayment via CRDB Direct Debit',
-        accountNumber: '',
-        phoneNumber: '',
-      });
+
+      if (action.isConfirmed) {
+        setTimeout(() => handleSubmit(), 0);
+      } else {
+        setStep('form');
+      }
+    } finally {
       setSubmitting(false);
     }
   };

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-sql-driver/mysql"
@@ -286,7 +285,7 @@ func (h *CustomersHandler) GetAccountBasicDetails(w http.ResponseWriter, r *http
 	req.Header.Set("AppId", "MASCO")
 	req.Header.Set("AppVersion", "1.0.0")
 
-	client := &http.Client{Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second}
+	client := newCRDBHTTPClient(cfg.TimeoutSeconds)
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("[CRDB ACCOUNT DETAILS] request failed: %v", err)

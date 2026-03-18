@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { FileText, Search, AlertTriangle } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { fetchMandates, liquidateMandate } from '../api';
+import { fetchMandates, liquidateMandate, formatApiErrorMessage } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function LiquidateMandate() {
@@ -167,32 +167,19 @@ export function LiquidateMandate() {
       // eslint-disable-next-line no-console
       console.error('Failed to liquidate mandate', err);
 
-      // handleResponse() throws Error(text); backend returns readable
-      // messages for validation errors (e.g. only active mandates allowed).
-      let title = 'Error';
-      let text = 'Failed to submit liquidation request. Please try again.';
-
-      // Try to extract backend error message (may be JSON or plain text)
-      if (err && err.message) {
-        try {
-          // Try to parse as JSON
-          const parsed = JSON.parse(err.message);
-          if (parsed && parsed.error) {
-            text = parsed.error;
-          } else if (typeof parsed === 'string') {
-            text = parsed;
-          }
-        } catch (e) {
-          // Not JSON, use as plain text
-          text = err.message;
-        }
-      }
-
-      Swal.fire({
+      const text = formatApiErrorMessage(err, 'Failed to submit liquidation request. Please try again.');
+      const action = await Swal.fire({
         icon: 'error',
-        title,
+        title: 'Liquidation failed',
         text,
+        showCancelButton: true,
+        confirmButtonText: 'Retry',
+        cancelButtonText: 'Close',
       });
+
+      if (action.isConfirmed) {
+        setTimeout(() => handleConfirmLiquidation(), 0);
+      }
     } finally {
       setLoading(false);
     }

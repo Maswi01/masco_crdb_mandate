@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -40,6 +41,24 @@ func loadCRDBConfig() crdbConfig {
 
 func normalizeCRDBValue(v string) string {
 	return strings.TrimSpace(v)
+}
+
+func newCRDBHTTPClient(timeoutSeconds int) *http.Client {
+	crdbTimeout := time.Duration(timeoutSeconds) * time.Second
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableKeepAlives = true
+	transport.MaxIdleConns = 0
+	transport.MaxIdleConnsPerHost = 0
+	transport.IdleConnTimeout = 0
+	transport.ForceAttemptHTTP2 = false
+	transport.TLSHandshakeTimeout = 10 * time.Second
+	transport.ExpectContinueTimeout = 1 * time.Second
+	transport.ResponseHeaderTimeout = 0
+
+	return &http.Client{
+		Timeout:   crdbTimeout,
+		Transport: transport,
+	}
 }
 
 /* -------------------- CRDB CALL LOGGING -------------------- */

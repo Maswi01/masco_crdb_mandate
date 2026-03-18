@@ -12,6 +12,79 @@ function getAuthHeaders(authToken) {
   return headers;
 }
 
+function normalizeErrorPayload(payload) {
+  if (!payload) return null;
+  if (typeof payload === 'object') return payload;
+  if (typeof payload !== 'string') return null;
+
+  try {
+    return JSON.parse(payload);
+  } catch (_err) {
+    return null;
+  }
+}
+
+function getMessageFromPayload(payload) {
+  if (!payload) return '';
+
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (!trimmed) return '';
+
+    const normalized = normalizeErrorPayload(trimmed);
+    if (normalized) return getMessageFromPayload(normalized);
+    return trimmed;
+  }
+
+  if (typeof payload !== 'object') return '';
+
+  if (typeof payload.error === 'string' && payload.error.trim()) {
+    return payload.error.trim();
+  }
+
+  if (typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+
+  const header = payload.ResponseHeader;
+  if (header && typeof header === 'object') {
+    const errorMessage = typeof header.ErrorMessage === 'string' ? header.ErrorMessage.trim() : '';
+    const statusDesc = typeof header.StatusDesc === 'string' ? header.StatusDesc.trim() : '';
+    const errorCode = typeof header.ErrorCode === 'string' ? header.ErrorCode.trim() : '';
+
+    const parts = [];
+    if (errorMessage) parts.push(errorMessage);
+    if (statusDesc && statusDesc.toLowerCase() !== errorMessage.toLowerCase()) {
+      parts.push(statusDesc);
+    }
+
+    if (parts.length > 0) {
+      return errorCode ? `${parts.join(' - ')} (${errorCode})` : parts.join(' - ');
+    }
+  }
+
+  return '';
+}
+
+export function formatApiErrorMessage(error, fallbackMessage = 'Request failed. Please try again.') {
+  if (!error) return fallbackMessage;
+
+  if (typeof error === 'string' && error.trim()) {
+    return error.trim();
+  }
+
+  if (error.payload) {
+    const payloadMessage = getMessageFromPayload(error.payload);
+    if (payloadMessage) return payloadMessage;
+  }
+
+  if (typeof error.message === 'string' && error.message.trim()) {
+    return error.message.trim();
+  }
+
+  return fallbackMessage;
+}
+
 async function handleResponse(response) {
   if (!response.ok) {
     // Auto-logout on 401 so UI returns to login screen
@@ -23,7 +96,14 @@ async function handleResponse(response) {
       throw new Error('Session expired. Please login again.');
     }
     const text = await response.text();
-    throw new Error(text || `Request failed with status ${response.status}`);
+    const payload = normalizeErrorPayload(text) || text;
+    const extractedMessage = getMessageFromPayload(payload);
+    const message = extractedMessage || `Request failed with status ${response.status}`;
+
+    const err = new Error(message);
+    err.status = response.status;
+    err.payload = payload;
+    throw err;
   }
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {

@@ -379,22 +379,9 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		cfg.SimbankingEP, requestID, tokenPrefix, len(body))
 
 	// Use configurable timeout for CRDB gateway (default 120s)
-	// Force HTTP/1.1 and disable keep-alive to match curl behavior
-	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
-	transport := &http.Transport{
-		DisableKeepAlives:     true,
-		MaxIdleConns:          0,
-		MaxIdleConnsPerHost:   0,
-		IdleConnTimeout:       0,
-		ForceAttemptHTTP2:     false,            // Force HTTP/1.1
-		TLSHandshakeTimeout:   10 * time.Second, // Fail fast on TLS issues
-		ResponseHeaderTimeout: 30 * time.Second, // Fail fast if no headers
-		ExpectContinueTimeout: 1 * time.Second,
-	}
-	client := &http.Client{
-		Timeout:   crdbTimeout,
-		Transport: transport,
-	}
+	// Force HTTP/1.1 and disable keep-alive to match curl behavior while honoring
+	// the configured CRDB timeout for slow upstream header responses.
+	client := newCRDBHTTPClient(cfg.TimeoutSeconds)
 
 	startTime := time.Now()
 	fmt.Printf("[CRDB] Sending request to %s...\n", cfg.SimbankingEP)
@@ -725,8 +712,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	httpReq.Header.Set("Channel", "MASCO")
 
 	// Use configurable timeout for CRDB gateway (default 120s)
-	crdbTimeout := time.Duration(cfg.TimeoutSeconds) * time.Second
-	client := &http.Client{Timeout: crdbTimeout}
+	client := newCRDBHTTPClient(cfg.TimeoutSeconds)
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		fmt.Printf("[CRDB CONNECTION ERROR] LiquidateMandate URL=%s Error=%v\n", cfg.SimbankingEP, err)
