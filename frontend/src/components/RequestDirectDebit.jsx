@@ -182,11 +182,17 @@ export function RequestDirectDebit() {
 
       const status = result?.status;
       const backendMessage = result?.crdb_message || '';
+      const responseHeader = result?.ResponseHeader;
+      const responseStatus = responseHeader?.StatusMessage || responseHeader?.StatusDesc || '';
+      const responseCode = Number(responseHeader?.StatusCode || 0);
+      const hasErrorCode = Boolean(responseHeader?.ErrorCode);
+      const responseFailed = typeof responseStatus === 'string' && responseStatus.toLowerCase() === 'failed';
+      const nonSuccessResponseCode = Number.isFinite(responseCode) && responseCode !== 0 && responseCode !== 1000;
 
       // Backend now only returns SUCCESS on real CRDB success.
       // Any network/CRDB failure comes back as a non-2xx HTTP status
       // and will be handled in the catch block below.
-      if (status === 'SUCCESS') {
+      if (status === 'SUCCESS' && !responseFailed && !hasErrorCode && !nonSuccessResponseCode) {
         await Swal.fire({
           icon: 'success',
           title: 'Mandate registered',
@@ -206,24 +212,9 @@ export function RequestDirectDebit() {
           phoneNumber: '',
         });
       } else {
-        await Swal.fire({
-          icon: 'success',
-          title: 'Mandate successfully created',
-          text: backendMessage || '',
-        });
-        setStep('select');
-        setSelectedCustomer(null);
-        setFormData({
-          totalAmount: '',
-          installmentAmount: '',
-          startDate: '',
-          endDate: '',
-          frequency: '1',
-          frequencyType: 'monthly',
-          billDetails: 'Loan repayment via CRDB Direct Debit',
-          accountNumber: '',
-          phoneNumber: '',
-        });
+        const responseError = new Error('Mandate request failed');
+        responseError.payload = result;
+        throw responseError;
       }
     } catch (err) {
       // eslint-disable-next-line no-console

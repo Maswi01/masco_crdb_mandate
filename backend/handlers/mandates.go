@@ -470,10 +470,12 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	errorMsg := ""
 	if err := json.Unmarshal(fixForParse(rawResp), &crdbResp); err == nil {
 		crdbCode = crdbResp.ResponseHeader.StatusCode
-		if crdbResp.ResponseHeader.StatusMessage != "" {
-			crdbMessage = crdbResp.ResponseHeader.StatusMessage
-		} else if crdbResp.ResponseHeader.ErrorMessage != "" {
-			crdbMessage = crdbResp.ResponseHeader.ErrorMessage
+		if strings.TrimSpace(crdbResp.ResponseHeader.ErrorMessage) != "" {
+			crdbMessage = strings.TrimSpace(crdbResp.ResponseHeader.ErrorMessage)
+		} else if strings.TrimSpace(crdbResp.ResponseHeader.StatusDesc) != "" {
+			crdbMessage = strings.TrimSpace(crdbResp.ResponseHeader.StatusDesc)
+		} else if strings.TrimSpace(crdbResp.ResponseHeader.StatusMessage) != "" {
+			crdbMessage = strings.TrimSpace(crdbResp.ResponseHeader.StatusMessage)
 		}
 	}
 	if crdbCode == 0 && resp.StatusCode == http.StatusOK {
@@ -494,14 +496,24 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected mandate"
-		if crdbMessage != "" {
+		if strings.TrimSpace(crdbResp.ResponseHeader.ErrorMessage) != "" {
+			msg = strings.TrimSpace(crdbResp.ResponseHeader.ErrorMessage)
+		} else if strings.TrimSpace(crdbResp.ResponseHeader.StatusDesc) != "" {
+			msg = strings.TrimSpace(crdbResp.ResponseHeader.StatusDesc)
+		} else if strings.TrimSpace(crdbResp.ResponseHeader.StatusMessage) != "" {
+			msg = strings.TrimSpace(crdbResp.ResponseHeader.StatusMessage)
+		} else if crdbMessage != "" {
 			msg = crdbMessage
 		}
-		// If ErrorMetadata has a value, append it
+
+		if code := strings.TrimSpace(crdbResp.ResponseHeader.ErrorCode); code != "" {
+			msg = fmt.Sprintf("%s (%s)", msg, code)
+		}
+
 		if len(crdbResp.ResponseHeader.ErrorMetadata) > 0 {
 			for _, v := range crdbResp.ResponseHeader.ErrorMetadata {
-				if s, ok := v.(string); ok && s != "" {
-					msg += ": " + s
+				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+					msg += ": " + strings.TrimSpace(s)
 					break
 				}
 			}
