@@ -5,8 +5,7 @@ import { useApp } from '../context/AppContext';
 import Swal from 'sweetalert2';
 
 export function CustomerList() {
-  const { setCurrentPage, user, authToken, getViewState, updateViewState } = useApp();
-  const [showRegistration, setShowRegistration] = useState(false);
+  const { setCurrentPage, user, authToken, getViewState, updateViewState, hasPermission } = useApp();
   const viewState = getViewState('customers');
   const { search = '', page = 1, pageSize = 20, branchFilter = 'all' } = viewState;
   const [loading, setLoading] = useState(false);
@@ -187,14 +186,16 @@ export function CustomerList() {
             <p className="text-gray-600 dark:text-gray-400 text-sm">List and register mandate customers.</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setCurrentPage('registerCustomer')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
-        >
-          <UserPlus className="w-4 h-4" />
-          {showRegistration ? 'Hide registration' : 'Register customer'}
-        </button>
+        {hasPermission('customers.create') && (
+          <button
+            type="button"
+            onClick={() => setCurrentPage('registerCustomer')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+          >
+            <UserPlus className="w-4 h-4" />
+            Register customer
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-end gap-4">

@@ -18,6 +18,24 @@ export default function RolesList() {
   const [newRolePermissions, setNewRolePermissions] = useState([]);
   const [editRole, setEditRole] = useState({ name: '', description: '', can_have_multiple_branches: false });
 
+  const getErrorMessage = async (res, fallback) => {
+    try {
+      const raw = await res.text();
+      if (!raw) return fallback;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.message === 'string' && parsed.message.trim()) {
+          return parsed.message.trim();
+        }
+      } catch (_err) {
+        // Non-JSON responses are valid for some backend errors.
+      }
+      return raw.trim() || fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  };
+
   useEffect(() => {
     fetchRoles();
     fetchPermissions();
@@ -92,13 +110,14 @@ export default function RolesList() {
         body: JSON.stringify({ ...newRole, permission_ids: newRolePermissions })
       });
       if (res.ok) {
-        setNewRole({ name: '', description: '' });
+        setNewRole({ name: '', description: '', can_have_multiple_branches: false });
         setNewRolePermissions([]);
         setViewMode('list');
         fetchRoles();
+        setError('');
       } else {
-        const data = await res.json();
-        setError(data.message || 'Failed to create role');
+        const message = await getErrorMessage(res, 'Failed to create role');
+        setError(message);
       }
     } catch (err) {
       setError('Error: ' + err.message);
@@ -107,6 +126,10 @@ export default function RolesList() {
 
   const updateRole = async () => {
     if (!selectedRole) return;
+    if (selectedRole.role?.is_system) {
+      setError('Cannot modify system roles.');
+      return;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/api/roles/${selectedRole.role.id}`, {
         method: 'PATCH',
@@ -119,9 +142,10 @@ export default function RolesList() {
       if (res.ok) {
         await fetchRoles();
         await fetchRoleDetails(selectedRole.role.id);
+        setError('');
       } else {
-        const data = await res.json();
-        setError(data.message || 'Failed to update role');
+        const message = await getErrorMessage(res, 'Failed to update role');
+        setError(message);
       }
     } catch (err) {
       setError('Error: ' + err.message);
@@ -129,6 +153,11 @@ export default function RolesList() {
   };
 
   const updateRolePermissions = async () => {
+    if (!selectedRole) return;
+    if (selectedRole.role?.is_system) {
+      setError('Cannot modify system roles.');
+      return;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/api/roles/${selectedRole.role.id}/permissions`, {
         method: 'PATCH',
@@ -142,9 +171,10 @@ export default function RolesList() {
         setEditingPermissions(false);
         fetchRoleDetails(selectedRole.role.id);
         fetchRoles();
+        setError('');
       } else {
-        const data = await res.json();
-        setError(data.message || 'Failed to update permissions');
+        const message = await getErrorMessage(res, 'Failed to update permissions');
+        setError(message);
       }
     } catch (err) {
       setError('Error: ' + err.message);
@@ -152,6 +182,12 @@ export default function RolesList() {
   };
 
   const deleteRole = async (roleId) => {
+    if (selectedRole?.role?.is_system) {
+      setError('Cannot delete system roles.');
+      await Swal.fire('Not allowed', 'System roles cannot be deleted.', 'warning');
+      return;
+    }
+
     const result = await Swal.fire({
       title: 'Delete Role?',
       text: 'This action cannot be undone.',
@@ -174,10 +210,11 @@ export default function RolesList() {
         fetchRoles();
         setSelectedRole(null);
         Swal.fire('Deleted!', 'Role has been deleted.', 'success');
+        setError('');
       } else {
-        const data = await res.json();
-        setError(data.message || 'Failed to delete role');
-        Swal.fire('Error', data.message || 'Failed to delete role', 'error');
+        const message = await getErrorMessage(res, 'Failed to delete role');
+        setError(message);
+        Swal.fire('Error', message, 'error');
       }
     } catch (err) {
       setError('Error: ' + err.message);
@@ -392,18 +429,23 @@ export default function RolesList() {
                 <div>
                   <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedRole.role.name}</h2>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{selectedRole.role.description}</p>
+                  {selectedRole.role.is_system && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">System role: permissions/details are read-only.</p>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <button
+                    disabled={selectedRole.role.is_system}
                     onClick={() => setEditingPermissions(!editingPermissions)}
-                    className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium"
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Edit className="w-4 h-4" />
                     {editingPermissions ? 'Done Editing' : 'Edit Permissions'}
                   </button>
                   <button
+                    disabled={selectedRole.role.is_system}
                     onClick={() => deleteRole(selectedRole.role.id)}
-                    className="inline-flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 font-medium"
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-4 h-4" />
                     Delete Role
@@ -460,7 +502,7 @@ export default function RolesList() {
                   <div className="flex gap-2">
                     <button
                       onClick={updateRole}
-                      disabled={!editRole.name.trim()}
+                      disabled={!editRole.name.trim() || selectedRole.role.is_system}
                       className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                     >
                       Save Details
@@ -537,7 +579,8 @@ export default function RolesList() {
                     <div className="flex gap-2 pt-4 border-t border-indigo-200 dark:border-indigo-700">
                       <button
                         onClick={updateRolePermissions}
-                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
+                        disabled={selectedRole.role.is_system}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Save Changes
                       </button>

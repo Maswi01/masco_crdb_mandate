@@ -39,6 +39,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <Users className="w-4 h-4" /> Customers
         </button>
+        {hasPermission('mandates.create') && (
           <button
           id="nav_request_debit"
           name="nav_request_debit"
@@ -48,6 +49,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         >
           <CreditCard className="w-4 h-4" /> Request Debit
         </button>
+        )}
         {hasPermission('mandates.liquidate') && (
           <button
             id="nav_liquidate"
@@ -251,18 +253,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               >
                 <Users className="w-4 h-4" /> Customers
               </button>
-              <button
-                id="nav_request_debit_mobile"
-                name="nav_request_debit_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('request');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('request')}
-              >
-                <CreditCard className="w-4 h-4" /> Request Debit
-              </button>
+              {hasPermission('mandates.create') && (
+                <button
+                  id="nav_request_debit_mobile"
+                  name="nav_request_debit_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('request');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('request')}
+                >
+                  <CreditCard className="w-4 h-4" /> Request Debit
+                </button>
+              )}
               {hasPermission('mandates.liquidate') && (
                 <button
                   id="nav_liquidate_mobile"

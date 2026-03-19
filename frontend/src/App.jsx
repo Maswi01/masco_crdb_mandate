@@ -153,6 +153,8 @@ export default function App() {
   if (!isAuthenticated) return <Login onLogin={handleLogin} />;
 
   const permissionHelpers = createPermissionHelpers(user);
+  const canRequestDebit = permissionHelpers.hasPermission('mandates.create');
+  const canLiquidateMandate = permissionHelpers.hasPermission('mandates.liquidate');
 
   return (
     <AppContext.Provider value={{ theme, toggleTheme, user, currentPage, setCurrentPage: navigateToPage, pageParams, authToken, setAuthToken, uiState, getViewState, updateViewState, ...permissionHelpers }}>
@@ -197,8 +199,8 @@ export default function App() {
               {currentPage === 'registerCustomer' && <RegisterCustomer />}
               {currentPage === 'branches' && <BranchList />}
               {currentPage === 'registerBranch' && <RegisterBranch />}
-              {currentPage === 'request' && <RequestDirectDebit />}
-              {currentPage === 'liquidate' && <LiquidateMandate />}
+              {currentPage === 'request' && (canRequestDebit ? <RequestDirectDebit /> : <Dashboard />)}
+              {currentPage === 'liquidate' && (canLiquidateMandate ? <LiquidateMandate /> : <Dashboard />)}
               {currentPage === 'reports' && <Reports />}
               {currentPage === 'customerReports' && <CustomerReports />}
               {currentPage === 'users' && <UsersManagement />}
