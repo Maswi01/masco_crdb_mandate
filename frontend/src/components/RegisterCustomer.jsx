@@ -68,6 +68,8 @@ export function RegisterCustomer() {
     load();
   }, [authToken, user]);
 
+  const toUpperSafe = (value) => (typeof value === 'string' ? value.toUpperCase() : value);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -95,7 +97,12 @@ export function RegisterCustomer() {
       return;
     }
 
-    setFormData({ ...formData, [name]: value });
+    if (name === 'branchId') {
+      setFormData({ ...formData, [name]: value });
+      return;
+    }
+
+    setFormData({ ...formData, [name]: toUpperSafe(value) });
   };
 
   const handleSubmit = async () => {
@@ -140,7 +147,7 @@ export function RegisterCustomer() {
     try {
       if (isEditMode) {
         const payload = {
-          check_number: formData.checkNumber,
+          check_number: toUpperSafe(formData.checkNumber),
           phone_number: phone,
           branch_id: Number(formData.branchId),
         };
@@ -157,11 +164,11 @@ export function RegisterCustomer() {
         });
       } else {
         const payload = {
-          first_name: formData.firstName,
-          middle_name: formData.middleName,
-          surname: formData.surname,
-          check_number: formData.checkNumber,
-          account_number: formData.accountNumber,
+          first_name: toUpperSafe(formData.firstName),
+          middle_name: toUpperSafe(formData.middleName),
+          surname: toUpperSafe(formData.surname),
+          check_number: toUpperSafe(formData.checkNumber),
+          account_number: toUpperSafe(formData.accountNumber),
           phone_number: phone,
           branch_id: Number(formData.branchId),
         };
