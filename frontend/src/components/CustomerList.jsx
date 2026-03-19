@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit, RefreshCw } from 'lucide-react';
-import { fetchCustomers, fetchBranches, fetchAccountDetails } from '../api';
+import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit } from 'lucide-react';
+import { fetchCustomers, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 import Swal from 'sweetalert2';
 
@@ -125,55 +125,6 @@ export function CustomerList() {
   const handleEdit = (customer) => {
     // Pass customer data to registration page for editing
     setCurrentPage('registerCustomer', { editCustomer: customer });
-  };
-
-  const handleFetchStatus = async (customer) => {
-    const accountNumber = customer.accountNumber || customer.account_number;
-    if (!accountNumber) {
-      Swal.fire({ icon: 'error', title: 'Error', text: 'Account number not found.' });
-      return;
-    }
-
-    try {
-      const resp = await fetchAccountDetails(accountNumber, authToken);
-      const crdbData = resp.crdb_response || resp;
-      
-      let statusHtml = '';
-      if (crdbData.Dormant === 'true') {
-        statusHtml = '<span style="color:orange; font-weight:bold;">Dormant</span>';
-      } else if (crdbData.Stopped === 'true') {
-        statusHtml = '<span style="color:red; font-weight:bold;">Stopped</span>';
-      } else if (crdbData.Closed === 'true') {
-        statusHtml = '<span style="color:red; font-weight:bold;">Closed</span>';
-      } else {
-        statusHtml = '<span style="color:green; font-weight:bold;">Active</span>';
-      }
-      
-      const jointAccountHtml = crdbData.JointAccount === 'true' 
-        ? '<span style="color:#d97706; font-weight:bold;">Yes</span>' 
-        : '<span style="color:green; font-weight:bold;">No</span>';
-      
-      Swal.fire({
-        icon: 'info',
-        title: 'Account Status',
-        html: `
-          <div class="text-left text-sm space-y-2">
-            <p><strong>Account Name:</strong> ${crdbData.AccountName || 'N/A'}</p>
-            <p><strong>Description:</strong> ${crdbData.AccountDescription || 'N/A'}</p>
-            <p><strong>Status:</strong> ${statusHtml}</p>
-            <p><strong>Joint Account:</strong> ${jointAccountHtml}</p>
-            <p><strong>Open Date:</strong> ${crdbData.OpenDate || 'N/A'}</p>
-          </div>
-        `,
-        confirmButtonText: 'Close',
-      });
-    } catch (err) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Failed to fetch status',
-        text: err?.message || 'Could not retrieve current account status.',
-      });
-    }
   };
 
   return (
@@ -302,13 +253,6 @@ export function CustomerList() {
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleFetchStatus(c)}
-                      className="p-1 text-green-600 hover:bg-green-50 dark:hover:bg-gray-700 rounded"
-                      title="Fetch Current Status"
-                    >
-                      <RefreshCw className="w-4 h-4" />
                     </button>
                   </div>
                 </td>

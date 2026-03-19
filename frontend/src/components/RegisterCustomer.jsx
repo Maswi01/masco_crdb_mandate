@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createCustomer, updateCustomer, fetchBranches } from '../api';
+import { createCustomer, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
-  const { setCurrentPage, authToken, user, pageParams } = useApp();
-  const isEditMode = !!pageParams?.editCustomer;
+  const { setCurrentPage, authToken, user } = useApp();
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -20,21 +19,6 @@ export function RegisterCustomer() {
 
   const [branches, setBranches] = useState([]);
   const [loadingBranches, setLoadingBranches] = useState(false);
-
-  useEffect(() => {
-    if (isEditMode && pageParams?.editCustomer) {
-      const customer = pageParams.editCustomer;
-      setFormData({
-        firstName: customer.firstName || customer.first_name || '',
-        middleName: customer.middleName || customer.middle_name || '',
-        surname: customer.surname || '',
-        checkNumber: customer.checkNumber || customer.check_number || '',
-        accountNumber: customer.accountNumber || customer.account_number || '',
-        phoneNumber: customer.phoneNumber || customer.phone_number || customer.phone || '',
-        branchId: customer.branchId || customer.branch_id || '',
-      });
-    }
-  }, [isEditMode, pageParams]);
 
   useEffect(() => {
     const load = async () => {
@@ -73,10 +57,6 @@ export function RegisterCustomer() {
   const handleChange = (e) => {
     const { name, value } = e.target;
 
-    if (isEditMode && !['checkNumber', 'phoneNumber', 'branchId'].includes(name)) {
-      return;
-    }
-
     if (name === 'phoneNumber') {
       let normalized = value.replace(/\D/g, '');
       const previousValue = formData.phoneNumber || '';
@@ -106,20 +86,11 @@ export function RegisterCustomer() {
   };
 
   const handleSubmit = async () => {
-    if (isEditMode) {
-      if (!formData.checkNumber || !formData.branchId) {
-        Swal.fire({
-          icon: 'warning',
-          title: 'Missing information',
-          text: 'Please fill all required fields (Check Number, Branch).',
-        });
-        return;
-      }
-    } else if (!formData.firstName || !formData.surname || !formData.checkNumber || !formData.accountNumber || !formData.branchId) {
+    if (!formData.firstName || !formData.middleName || !formData.surname || !formData.checkNumber || !formData.accountNumber || !formData.branchId) {
       Swal.fire({
         icon: 'warning',
         title: 'Missing information',
-        text: 'Please fill all required fields.',
+        text: 'Please fill all required fields: First Name, Middle Name, Surname, Check Number, Account Number, and Branch.',
       });
       return;
     }
@@ -145,49 +116,30 @@ export function RegisterCustomer() {
     phone = `255${rest}`;
 
     try {
-      if (isEditMode) {
-        const payload = {
-          check_number: toUpperSafe(formData.checkNumber),
-          phone_number: phone,
-          branch_id: Number(formData.branchId),
-        };
+      const payload = {
+        first_name: toUpperSafe(formData.firstName),
+        middle_name: toUpperSafe(formData.middleName),
+        surname: toUpperSafe(formData.surname),
+        check_number: toUpperSafe(formData.checkNumber),
+        account_number: toUpperSafe(formData.accountNumber),
+        phone_number: phone,
+        branch_id: Number(formData.branchId),
+      };
 
-        const customerId = pageParams.editCustomer.id;
-        await updateCustomer(customerId, payload, authToken);
+      await createCustomer(payload, authToken);
 
-        Swal.fire({
-          icon: 'success',
-          title: 'Customer updated',
-          text: 'Customer details updated successfully!',
-        }).then(() => {
-          setCurrentPage('customerList');
-        });
-      } else {
-        const payload = {
-          first_name: toUpperSafe(formData.firstName),
-          middle_name: toUpperSafe(formData.middleName),
-          surname: toUpperSafe(formData.surname),
-          check_number: toUpperSafe(formData.checkNumber),
-          account_number: toUpperSafe(formData.accountNumber),
-          phone_number: phone,
-          branch_id: Number(formData.branchId),
-        };
-
-        await createCustomer(payload, authToken);
-
-        Swal.fire({
-          icon: 'success',
-          title: 'Customer registered',
-          text: 'Customer registered successfully!',
-        }).then(() => {
-          setCurrentPage('customerList');
-        });
-      }
+      Swal.fire({
+        icon: 'success',
+        title: 'Customer registered',
+        text: 'Customer registered successfully!',
+      }).then(() => {
+        setCurrentPage('customerList');
+      });
     } catch (err) {
       Swal.fire({
         icon: 'error',
-        title: isEditMode ? 'Failed to update customer' : 'Failed to register customer',
-        text: err?.message || `An error occurred while ${isEditMode ? 'updating' : 'registering'} the customer.`,
+        title: 'Failed to register customer',
+        text: err?.message || 'An error occurred while registering the customer.',
       });
     }
   };
@@ -197,247 +149,128 @@ export function RegisterCustomer() {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-8 h-8 text-indigo-600" />
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">
-            {isEditMode ? 'Edit Customer' : 'Register Customer'}
-          </h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register Customer</h1>
         </div>
 
         <div className="space-y-4">
-          {!isEditMode && (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="firstName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name *</label>
-                  <input
-                    id="firstName"
-                    type="text"
-                    name="firstName"
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="middleName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name</label>
-                  <input
-                    id="middleName"
-                    type="text"
-                    name="middleName"
-                    value={formData.middleName}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="surname" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname *</label>
-                  <input
-                    id="surname"
-                    type="text"
-                    name="surname"
-                    value={formData.surname}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  />
-                </div>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="firstName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name *</label>
+              <input
+                id="firstName"
+                type="text"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="middleName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name *</label>
+              <input
+                id="middleName"
+                type="text"
+                name="middleName"
+                value={formData.middleName}
+                onChange={handleChange}
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="surname" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname *</label>
+              <input
+                id="surname"
+                type="text"
+                name="surname"
+                value={formData.surname}
+                onChange={handleChange}
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+              />
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                  <label htmlFor="checkNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
-                  <input
-                    id="checkNumber"
-                    type="text"
-                    name="checkNumber"
-                    value={formData.checkNumber}
-                    onChange={handleChange}
-                    autoComplete="off"
-                    spellCheck="false"
-                    data-lpignore="true"
-                    data-form-type="other"
-                    onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="accountNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
-                  <input
-                    id="accountNumber"
-                    type="text"
-                    name="accountNumber"
-                    value={formData.accountNumber}
-                    onChange={handleChange}
-                    autoComplete="off"
-                    spellCheck="false"
-                    data-lpignore="true"
-                    data-form-type="other"
-                    onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="phoneNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
-                  <input
-                    id="phoneNumber"
-                    type="tel"
-                    name="phoneNumber"
-                    inputMode="numeric"
-                    value={formData.phoneNumber}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    spellCheck="false"
-                    data-lpignore="true"
-                    data-form-type="other"
-                    onInput={(e) => {
-                      e.target.setAttribute('autocomplete', 'new-password');
-                      e.target.setAttribute('data-lpignore', 'true');
-                    }}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="branchId" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
-                  <select
-                    id="branchId"
-                    name="branchId"
-                    value={formData.branchId}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  >
-                    <option value="" disabled>
-                      {loadingBranches ? 'Loading...' : 'Select Branch *'}
-                    </option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.branch_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
-
-          {isEditMode && (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="firstName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">First Name</label>
-                  <input
-                    id="firstName"
-                    type="text"
-                    name="firstName"
-                    value={formData.firstName}
-                    readOnly
-                    className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="middleName" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Middle Name</label>
-                  <input
-                    id="middleName"
-                    type="text"
-                    name="middleName"
-                    value={formData.middleName}
-                    readOnly
-                    className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="surname" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Surname</label>
-                  <input
-                    id="surname"
-                    type="text"
-                    name="surname"
-                    value={formData.surname}
-                    readOnly
-                    className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="accountNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number</label>
-                  <input
-                    id="accountNumber"
-                    type="text"
-                    name="accountNumber"
-                    value={formData.accountNumber}
-                    readOnly
-                    className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="checkNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
-                  <input
-                    id="checkNumber"
-                    type="text"
-                    name="checkNumber"
-                    value={formData.checkNumber}
-                    onChange={handleChange}
-                    autoComplete="off"
-                    spellCheck="false"
-                    data-lpignore="true"
-                    data-form-type="other"
-                    onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
-                    className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="phoneNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
-                  <input
-                    id="phoneNumber"
-                    type="tel"
-                    name="phoneNumber"
-                    inputMode="numeric"
-                    value={formData.phoneNumber}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    spellCheck="false"
-                    data-lpignore="true"
-                    data-form-type="other"
-                    onInput={(e) => {
-                      e.target.setAttribute('autocomplete', 'new-password');
-                      e.target.setAttribute('data-lpignore', 'true');
-                    }}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="branchId" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
-                  <select
-                    id="branchId"
-                    name="branchId"
-                    value={formData.branchId}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-                  >
-                    <option value="" disabled>
-                      {loadingBranches ? 'Loading...' : 'Select Branch *'}
-                    </option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.branch_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <label htmlFor="checkNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Check Number *</label>
+              <input
+                id="checkNumber"
+                type="text"
+                name="checkNumber"
+                value={formData.checkNumber}
+                onChange={handleChange}
+                autoComplete="off"
+                spellCheck="false"
+                data-lpignore="true"
+                data-form-type="other"
+                onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="accountNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Account Number *</label>
+              <input
+                id="accountNumber"
+                type="text"
+                name="accountNumber"
+                value={formData.accountNumber}
+                onChange={handleChange}
+                autoComplete="off"
+                spellCheck="false"
+                data-lpignore="true"
+                data-form-type="other"
+                onInput={(e) => e.target.setAttribute('autocomplete', 'off')}
+                onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
+                className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="phoneNumber" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
+              <input
+                id="phoneNumber"
+                type="tel"
+                name="phoneNumber"
+                inputMode="numeric"
+                value={formData.phoneNumber}
+                onChange={handleChange}
+                autoComplete="new-password"
+                spellCheck="false"
+                data-lpignore="true"
+                data-form-type="other"
+                onInput={(e) => {
+                  e.target.setAttribute('autocomplete', 'new-password');
+                  e.target.setAttribute('data-lpignore', 'true');
+                }}
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="branchId" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
+              <select
+                id="branchId"
+                name="branchId"
+                value={formData.branchId}
+                onChange={handleChange}
+                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+              >
+                <option value="" disabled>
+                  {loadingBranches ? 'Loading...' : 'Select Branch *'}
+                </option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.branch_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           <div className="flex justify-center">
             <button
               onClick={handleSubmit}
               className="bg-indigo-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-indigo-700"
             >
-              {isEditMode ? 'Update Customer' : 'Register Customer'}
+              Register Customer
             </button>
           </div>
         </div>
