@@ -180,23 +180,41 @@ export function RequestDirectDebit() {
         debitAccount: formData.accountNumber,
       }, authToken);
 
-      const status = result?.status;
-      const backendMessage = result?.crdb_message || '';
-      const responseHeader = result?.ResponseHeader;
-      const responseStatus = responseHeader?.StatusMessage || responseHeader?.StatusDesc || '';
-      const responseCode = Number(responseHeader?.StatusCode || 0);
-      const hasErrorCode = Boolean(responseHeader?.ErrorCode);
-      const responseFailed = typeof responseStatus === 'string' && responseStatus.toLowerCase() === 'failed';
-      const nonSuccessResponseCode = Number.isFinite(responseCode) && responseCode !== 0 && responseCode !== 1000;
+      const status = String(result?.status || '').trim().toLowerCase();
+      const backendMessage = result?.crdb_message || result?.message || '';
+      const responseHeader = result?.ResponseHeader || {};
+      const responseStatus = String(responseHeader?.StatusMessage || responseHeader?.StatusDesc || '').trim().toLowerCase();
+      const responseCode = Number(responseHeader?.StatusCode ?? 0);
+      const errorCode = String(responseHeader?.ErrorCode || '').trim();
+      const errorMessage = String(responseHeader?.ErrorMessage || '').trim();
+
+      const explicitFailure =
+        status === 'failed' ||
+        status === 'error' ||
+        status === 'rejected' ||
+        responseStatus === 'failed' ||
+        responseStatus === 'error' ||
+        responseStatus === 'rejected' ||
+        Boolean(errorCode) ||
+        Boolean(errorMessage);
+
+      const knownSuccessSignal =
+        status === 'success' ||
+        status === 'successful' ||
+        responseStatus === 'success' ||
+        responseStatus === 'successful' ||
+        responseStatus === 'ok' ||
+        Number.isFinite(responseCode) && (responseCode === 0 || responseCode === 200 || responseCode === 201 || responseCode === 1000) ||
+        Boolean(result?.request_id);
 
       // Backend now only returns SUCCESS on real CRDB success.
       // Any network/CRDB failure comes back as a non-2xx HTTP status
       // and will be handled in the catch block below.
-      if (status === 'SUCCESS' && !responseFailed && !hasErrorCode && !nonSuccessResponseCode) {
+      if (!explicitFailure && knownSuccessSignal) {
         await Swal.fire({
           icon: 'success',
-          title: 'Mandate registered',
-          text: backendMessage || 'Direct Debit mandate registered with CRDB.',
+          title: 'Mandate successfully created',
+          text: backendMessage || 'Direct Debit mandate created successfully.',
         });
         setStep('select');
         setSelectedCustomer(null);
