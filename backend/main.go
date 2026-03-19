@@ -134,7 +134,7 @@ func main() {
 		r.With(handlers.RequireAnyPermission("customers.create", "customers.read")).Get("/api/crdb/account-details/{account}", customersHandler.GetAccountBasicDetails)
 
 		// Mandate routes
-		r.With(handlers.RequireAnyPermission("mandates.create", "reports.read")).Get("/api/mandates", reportHandler.ListMandatesReport)
+		r.With(handlers.RequireAnyPermission("mandates.create", "mandates.liquidate", "reports.read")).Get("/api/mandates", reportHandler.ListMandatesReport)
 		r.With(handlers.RequirePermission("mandates.create")).Post("/api/mandates", mandatesHandler.CreateMandate)
 		r.With(handlers.RequirePermission("mandates.liquidate")).Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
 

@@ -4,7 +4,17 @@ import { useApp } from '../context/AppContext';
 import logo from '../assets/masco_logo.png';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
-  const { user, hasPermission } = useApp();
+  const { user, hasPermission, hasAnyPermission } = useApp();
+  const canViewDashboard = hasPermission('dashboard.read');
+  const canViewCustomers = hasAnyPermission(['customers.read', 'customers.create', 'customers.update']);
+  const canRequestDebit = hasPermission('mandates.create');
+  const canLiquidateMandate = hasPermission('mandates.liquidate');
+  const canViewReports = hasPermission('reports.read');
+  const canManageUsers = hasPermission('users.manage');
+  const canManageRoles = hasPermission('roles.manage');
+  const canViewBranches = canManageUsers || canManageRoles;
+  const canViewSystem = hasPermission('system.read');
+  const canViewSettings = hasPermission('settings.read');
   const itemClasses = (key) =>
     `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
       currentPage === key
@@ -21,25 +31,29 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <span className="font-bold text-lg text-gray-900 dark:text-gray-100">MASCO FINANCE</span>
         </div>
         <nav className="space-y-1 flex-1 overflow-y-auto" aria-label="Main navigation">
-          <button
-          id="nav_dashboard"
-          name="nav_dashboard"
-          type="button"
-          onClick={() => setCurrentPage('dashboard')}
-          className={itemClasses('dashboard')}
-        >
-          <Home className="w-4 h-4" /> Dashboard
-        </button>
-          <button
-          id="nav_customers"
-          name="nav_customers"
-          type="button"
-          onClick={() => setCurrentPage('customerList')}
-          className={itemClasses('customerList')}
-        >
-          <Users className="w-4 h-4" /> Customers
-        </button>
-        {hasPermission('mandates.create') && (
+          {canViewDashboard && (
+            <button
+            id="nav_dashboard"
+            name="nav_dashboard"
+            type="button"
+            onClick={() => setCurrentPage('dashboard')}
+            className={itemClasses('dashboard')}
+          >
+            <Home className="w-4 h-4" /> Dashboard
+          </button>
+          )}
+          {canViewCustomers && (
+            <button
+            id="nav_customers"
+            name="nav_customers"
+            type="button"
+            onClick={() => setCurrentPage('customerList')}
+            className={itemClasses('customerList')}
+          >
+            <Users className="w-4 h-4" /> Customers
+          </button>
+          )}
+        {canRequestDebit && (
           <button
           id="nav_request_debit"
           name="nav_request_debit"
@@ -50,7 +64,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <CreditCard className="w-4 h-4" /> Request Debit
         </button>
         )}
-        {hasPermission('mandates.liquidate') && (
+        {canLiquidateMandate && (
           <button
             id="nav_liquidate"
             name="nav_liquidate"
@@ -61,7 +75,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             <FileText className="w-4 h-4" /> Liquidate Mandate
           </button>
         )}
-        {hasPermission('reports.read') && (
+        {canViewReports && (
           <>
             <button
               id="nav_customer_reports"
@@ -83,7 +97,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             </button>
           </>
         )}
-      {hasPermission('users.manage') && (
+      {canManageUsers && (
 				<button
           id="nav_users"
           name="nav_users"
@@ -94,7 +108,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           <Users className="w-4 h-4" /> Users
         </button>
 			)}
-        {hasPermission('roles.manage') && (
+        {canManageRoles && (
           <button
             id="nav_roles"
             name="nav_roles"
@@ -105,16 +119,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             <Shield className="w-4 h-4" /> Roles & Permissions
           </button>
         )}
-  				<button
-          id="nav_branches"
-          name="nav_branches"
-          type="button"
-          onClick={() => setCurrentPage('branches')}
-          className={itemClasses('branches')}
-        >
-          <Building2 className="w-4 h-4" /> Branches
-        </button>
-          {hasPermission('system.read') && (
+  				{canViewBranches && (
+            <button
+              id="nav_branches"
+              name="nav_branches"
+              type="button"
+              onClick={() => setCurrentPage('branches')}
+              className={itemClasses('branches')}
+            >
+              <Building2 className="w-4 h-4" /> Branches
+            </button>
+            )}
+            {canViewSystem && (
             <>
               <button
                 id="nav_system_panel"
@@ -172,16 +188,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               </button>
             </>
           )}
-  				<button
-          id="nav_settings"
-          name="nav_settings"
-          type="button"
-          onClick={() => setCurrentPage('settings')}
-          className={itemClasses('settings')}
-        >
-          <Settings className="w-4 h-4" /> Settings
-        </button>
-        {hasPermission('system.read') && (
+  				{canViewSettings && (
+            <button
+              id="nav_settings"
+              name="nav_settings"
+              type="button"
+              onClick={() => setCurrentPage('settings')}
+              className={itemClasses('settings')}
+            >
+              <Settings className="w-4 h-4" /> Settings
+            </button>
+          )}
+          {canViewSystem && (
           <button
             id="nav_api_docs"
             name="nav_api_docs"
@@ -229,31 +247,35 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
               </button>
             </div>
             <nav className="space-y-1 flex-1 overflow-y-auto" aria-label="Main navigation">
-              <button
-                id="nav_dashboard_mobile"
-                name="nav_dashboard_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('dashboard');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('dashboard')}
-              >
-                <Home className="w-4 h-4" /> Dashboard
-              </button>
-              <button
-                id="nav_customers_mobile"
-                name="nav_customers_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('customerList');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('customerList')}
-              >
-                <Users className="w-4 h-4" /> Customers
-              </button>
-              {hasPermission('mandates.create') && (
+              {canViewDashboard && (
+                <button
+                  id="nav_dashboard_mobile"
+                  name="nav_dashboard_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('dashboard');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('dashboard')}
+                >
+                  <Home className="w-4 h-4" /> Dashboard
+                </button>
+              )}
+              {canViewCustomers && (
+                <button
+                  id="nav_customers_mobile"
+                  name="nav_customers_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('customerList');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('customerList')}
+                >
+                  <Users className="w-4 h-4" /> Customers
+                </button>
+              )}
+              {canRequestDebit && (
                 <button
                   id="nav_request_debit_mobile"
                   name="nav_request_debit_mobile"
@@ -267,7 +289,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   <CreditCard className="w-4 h-4" /> Request Debit
                 </button>
               )}
-              {hasPermission('mandates.liquidate') && (
+              {canLiquidateMandate && (
                 <button
                   id="nav_liquidate_mobile"
                   name="nav_liquidate_mobile"
@@ -281,7 +303,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   <FileText className="w-4 h-4" /> Liquidate Mandate
                 </button>
               )}
-              {hasPermission('reports.read') && (
+              {canViewReports && (
                 <>
                   <button
                     id="nav_customer_reports_mobile"
@@ -309,7 +331,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   </button>
                 </>
               )}
-              {hasPermission('users.manage') && (
+              {canManageUsers && (
                 <button
                   id="nav_users_mobile"
                   name="nav_users_mobile"
@@ -323,7 +345,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   <Users className="w-4 h-4" /> Users
                 </button>
               )}
-              {hasPermission('roles.manage') && (
+              {canManageRoles && (
                 <button
                   id="nav_roles_mobile"
                   name="nav_roles_mobile"
@@ -337,19 +359,21 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   <Shield className="w-4 h-4" /> Roles & Permissions
                 </button>
               )}
-              <button
-                id="nav_branches_mobile"
-                name="nav_branches_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('branches');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('branches')}
-              >
-                <Building2 className="w-4 h-4" /> Branches
-              </button>
-        {hasPermission('system.read') && (
+              {canViewBranches && (
+                <button
+                  id="nav_branches_mobile"
+                  name="nav_branches_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('branches');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('branches')}
+                >
+                  <Building2 className="w-4 h-4" /> Branches
+                </button>
+              )}
+        {canViewSystem && (
           <>
             <button
               id="nav_system_panel_mobile"
@@ -425,19 +449,21 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             </button>
           </>
         )}
-              <button
-                id="nav_settings_mobile"
-                name="nav_settings_mobile"
-                type="button"
-                onClick={() => {
-                  setCurrentPage('settings');
-                  setSidebarOpen(false);
-                }}
-                className={itemClasses('settings')}
-              >
-                <Settings className="w-4 h-4" /> Settings
-              </button>
-              {hasPermission('system.read') && (
+              {canViewSettings && (
+                <button
+                  id="nav_settings_mobile"
+                  name="nav_settings_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('settings');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('settings')}
+                >
+                  <Settings className="w-4 h-4" /> Settings
+                </button>
+              )}
+              {canViewSystem && (
                 <button
                   id="nav_api_docs_mobile"
                   name="nav_api_docs_mobile"
