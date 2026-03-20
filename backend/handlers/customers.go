@@ -203,12 +203,33 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 
 // ListBranches returns all active branches for use in dropdowns.
 func (h *CustomersHandler) ListBranches(w http.ResponseWriter, r *http.Request) {
-	const q = `
-		SELECT id, branch_name, branch_code, location, contact_phone
-		FROM branches;
-	`
+	userIDAny := r.Context().Value(UserIDKey)
+	userID, ok := userIDAny.(int)
+	if !ok || userID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 
-	rows, err := h.DB.Query(q)
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		http.Error(w, "failed to resolve branch access", http.StatusForbidden)
+		return
+	}
+
+	q := `
+		SELECT id, branch_name, branch_code, location, contact_phone
+		FROM branches
+	`
+	args := make([]any, 0)
+	if !hasAllBranches {
+		q += " WHERE id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+		for _, id := range branchIDs {
+			args = append(args, id)
+		}
+	}
+	q += " ORDER BY branch_name"
+
+	rows, err := h.DB.Query(q, args...)
 	if err != nil {
 		http.Error(w, "failed to query branches", http.StatusInternalServerError)
 		return

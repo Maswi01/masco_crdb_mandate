@@ -52,7 +52,14 @@ export function RegisterCustomer() {
     load();
   }, [authToken, user]);
 
+  useEffect(() => {
+    if (branches.length === 1 && !formData.branchId) {
+      setFormData((prev) => ({ ...prev, branchId: String(branches[0].id) }));
+    }
+  }, [branches, formData.branchId]);
+
   const toUpperSafe = (value) => (typeof value === 'string' ? value.toUpperCase() : value);
+  const singleBranch = branches.length === 1;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -246,22 +253,32 @@ export function RegisterCustomer() {
             </div>
             <div>
               <label htmlFor="branchId" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Branch *</label>
-              <select
-                id="branchId"
-                name="branchId"
-                value={formData.branchId}
-                onChange={handleChange}
-                className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
-              >
-                <option value="" disabled>
-                  {loadingBranches ? 'Loading...' : 'Select Branch *'}
-                </option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.branch_name}
+              {singleBranch ? (
+                <input
+                  id="branchId"
+                  type="text"
+                  value={branches[0]?.branch_name || ''}
+                  readOnly
+                  className="w-full px-4 py-2 border rounded-lg bg-gray-100 dark:bg-gray-700 cursor-not-allowed"
+                />
+              ) : (
+                <select
+                  id="branchId"
+                  name="branchId"
+                  value={formData.branchId}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700"
+                >
+                  <option value="" disabled>
+                    {loadingBranches ? 'Loading...' : 'Select Branch *'}
                   </option>
-                ))}
-              </select>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.branch_name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
