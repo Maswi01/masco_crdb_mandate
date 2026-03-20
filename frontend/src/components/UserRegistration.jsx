@@ -373,7 +373,7 @@ export function UserRegistration() {
 
         <div>
           <label htmlFor="user_email" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            Email
+            Username
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
