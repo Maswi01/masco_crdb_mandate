@@ -27,11 +27,13 @@ export function UserRegistration() {
   
   const [loading, setLoading] = useState(false);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [rolesLoadError, setRolesLoadError] = useState('');
 
   useEffect(() => {
     const loadOptions = async () => {
       try {
         setLoadingOptions(true);
+        setRolesLoadError('');
         const data = await fetchBranches(authToken);
         setBranches(data || []);
 
@@ -41,6 +43,10 @@ export function UserRegistration() {
         if (roleRes.ok) {
           const roleData = await roleRes.json();
           setRoles(roleData || []);
+        } else {
+          const roleText = await roleRes.text();
+          setRoles([]);
+          setRolesLoadError(roleText || 'Failed to load roles.');
         }
         
         // If editing, fetch user details
@@ -77,6 +83,7 @@ export function UserRegistration() {
           }
         }
       } catch (err) {
+        setRolesLoadError(err?.message || 'Failed to load role options.');
         console.error('Failed to load options for user registration', err);
       }
       setLoadingOptions(false);
@@ -423,7 +430,9 @@ export function UserRegistration() {
               );
             })}
             {!loadingOptions && roles.length === 0 && (
-              <div className="text-sm text-gray-600 dark:text-gray-300">No roles available.</div>
+              <div className="text-sm text-gray-600 dark:text-gray-300">
+                {rolesLoadError || 'No roles available.'}
+              </div>
             )}
           </div>
         </fieldset>

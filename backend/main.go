@@ -150,7 +150,7 @@ func main() {
 		r.With(handlers.RequirePermission("users.manage")).Patch("/api/users/{id}/permissions", usersHandler.UpdateUserPermissions)
 
 		// Roles and Permissions
-		r.With(handlers.RequirePermission("roles.manage")).Get("/api/roles", rolesHandler.ListRoles)
+		r.With(handlers.RequireAnyPermission("roles.manage", "users.manage")).Get("/api/roles", rolesHandler.ListRoles)
 		r.With(handlers.RequirePermission("roles.manage")).Get("/api/roles/{id}/permissions", rolesHandler.GetRolePermissions)
 		r.With(handlers.RequirePermission("roles.manage")).Get("/api/permissions", rolesHandler.ListPermissions)
 		r.With(handlers.RequirePermission("roles.manage")).Post("/api/roles", rolesHandler.CreateRole)
