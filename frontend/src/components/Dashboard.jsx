@@ -451,32 +451,50 @@ export function Dashboard() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Recent Payments</h2>
           <div className="space-y-3">
-            {visiblePayments.slice(0, 5).map((payment) => (
-              <div
-                key={payment.id}
-                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
-              >
-                <div>
-                  <p className="font-medium text-gray-800 dark:text-gray-100">
-                    TZS {parseInt(payment.amount, 10).toLocaleString()}
-                  </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{payment.date}</p>
-                </div>
-                <span
-                  className={`px-3 py-1 rounded text-xs font-semibold ${
-                    payment.status === 'Successful'
-                      ? 'bg-green-100 text-green-700'
-                      : payment.status === 'Insufficient Amount'
-                      ? 'bg-yellow-100 text-yellow-700'
-                      : payment.status === 'Failed'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-orange-100 text-orange-700'
-                  }`}
+            {visiblePayments.slice(0, 5).map((payment) => {
+              const customerName = payment.customer_name || payment.customerName || 'Customer';
+              const checkNumber = payment.check_number || payment.checkNumber || '';
+              const branchName = payment.branch_name || payment.branchName || payment.branch || '';
+              const paymentDate = payment.payment_date || payment.date || payment.created_at || '';
+              const amount = Number(payment.amount || 0);
+
+              return (
+                <div
+                  key={payment.id}
+                  className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
                 >
-                  {payment.status}
-                </span>
-              </div>
-            ))}
+                  <div>
+                    <p className="font-medium text-gray-800 dark:text-gray-100">{customerName}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {checkNumber || 'N/A'}{branchName ? ` • ${branchName}` : ''}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{paymentDate}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold text-gray-800 dark:text-gray-100 whitespace-nowrap">
+                      TZS {amount.toLocaleString()}
+                    </p>
+                    <span
+                      className={`inline-block mt-1 px-3 py-1 rounded text-xs font-semibold ${
+                        payment.status === 'Successful'
+                          ? 'bg-green-100 text-green-700'
+                          : payment.status === 'Insufficient Amount'
+                          ? 'bg-yellow-100 text-yellow-700'
+                          : payment.status === 'Failed'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-orange-100 text-orange-700'
+                      }`}
+                    >
+                      {payment.status}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+
+            {visiblePayments.length === 0 && (
+              <p className="text-sm text-gray-500 dark:text-gray-400">No recent payments found.</p>
+            )}
           </div>
         </div>
       </div>
