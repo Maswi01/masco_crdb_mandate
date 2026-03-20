@@ -429,6 +429,9 @@ export function Dashboard() {
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     {mandate.check_number || mandate.checkNumber || ''}
                   </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {mandate.branch_name || mandate.branchName || mandate.branch || ''}
+                  </p>
                 </div>
                 <span
                   className={`px-3 py-1 rounded text-xs font-semibold ${
