@@ -43,7 +43,20 @@ type PaymentReport struct {
 
 func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	rows, err := h.DB.Query(`
+	userIDAny := r.Context().Value(UserIDKey)
+	userID, ok := userIDAny.(int)
+	if !ok || userID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		http.Error(w, "failed to resolve branch access", http.StatusForbidden)
+		return
+	}
+
+	query := `
 		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
 			m.start_date, m.end_date, m.frequency, m.frequency_type,
 			m.status, m.created_at,
@@ -52,8 +65,17 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 		FROM mandates m
 		LEFT JOIN customers c ON m.customer_id = c.id
 		LEFT JOIN branches b ON c.branch_id = b.id
-		ORDER BY m.created_at DESC
-       `)
+	`
+	args := make([]any, 0)
+	if !hasAllBranches {
+		query += " WHERE c.branch_id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+		for _, id := range branchIDs {
+			args = append(args, id)
+		}
+	}
+	query += " ORDER BY m.created_at DESC"
+
+	rows, err := h.DB.Query(query, args...)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch mandates"})
@@ -120,7 +142,20 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 
 func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	rows, err := h.DB.Query(`
+	userIDAny := r.Context().Value(UserIDKey)
+	userID, ok := userIDAny.(int)
+	if !ok || userID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		http.Error(w, "failed to resolve branch access", http.StatusForbidden)
+		return
+	}
+
+	query := `
 		 SELECT p.id, p.mandate_id, p.amount, p.payment_date AS paid_at, p.status,
 			 CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname) AS customer_name,
 			 c.check_number, b.branch_name
@@ -128,8 +163,17 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 		 LEFT JOIN mandates m ON p.mandate_id = m.id
 		 LEFT JOIN customers c ON m.customer_id = c.id
 		 LEFT JOIN branches b ON c.branch_id = b.id
-		 ORDER BY p.payment_date DESC
-	`)
+	`
+	args := make([]any, 0)
+	if !hasAllBranches {
+		query += " WHERE c.branch_id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+		for _, id := range branchIDs {
+			args = append(args, id)
+		}
+	}
+	query += " ORDER BY p.payment_date DESC"
+
+	rows, err := h.DB.Query(query, args...)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch payments"})

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { FileText, Search, AlertTriangle } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { fetchMandates, liquidateMandate, formatApiErrorMessage } from '../api';
+import { fetchMandates, fetchBranches, liquidateMandate, formatApiErrorMessage } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function LiquidateMandate() {
@@ -11,6 +11,7 @@ export function LiquidateMandate() {
   const [step, setStep] = useState('select'); // 'select' | 'confirm'
   const [loading, setLoading] = useState(false);
   const [mandates, setMandates] = useState([]);
+  const [branches, setBranches] = useState([]);
 
   useEffect(() => {
     let mounted = true;
@@ -29,9 +30,42 @@ export function LiquidateMandate() {
       mounted = false;
     };
   }, [authToken]);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadBranches = async () => {
+      try {
+        const data = await fetchBranches(authToken);
+        if (!mounted) return;
+        setBranches(data || []);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to load branches for liquidation filter', err);
+      }
+    };
+    loadBranches();
+    return () => {
+      mounted = false;
+    };
+  }, [authToken]);
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
+
+  const allowedBranchNames = useMemo(() => {
+    if (userHasAllBranches) return null;
+    if (userBranchIds.length > 0) {
+      const idToName = new Map();
+      (branches || []).forEach((b) => {
+        const name = b.branch_name || b.branchName || b.branch;
+        if (name) idToName.set(String(b.id), name.toString());
+      });
+      const names = userBranchIds.map((id) => idToName.get(String(id))).filter(Boolean);
+      return new Set(names);
+    }
+    if (userBranchName) return new Set([userBranchName.toString()]);
+    return new Set();
+  }, [branches, userHasAllBranches, userBranchIds, userBranchName]);
 
   const filteredMandates = useMemo(() => {
     const term = search.toLowerCase();
@@ -43,9 +77,7 @@ export function LiquidateMandate() {
       if (userHasAllBranches) {
         return true; // Can see all branches
       } else if (userBranchIds.length > 0) {
-        // Zonal: need to match branch name to accessible branches
-        // For now, allow any branch (filtering by branch_ids would require branch IDs in response)
-        return true;
+        return allowedBranchNames instanceof Set && allowedBranchNames.has((mandateBranchName || '').toString());
       } else if (userBranchName) {
         // Staff/Branch Manager: only their branch
         return mandateBranchName === userBranchName;
@@ -91,7 +123,7 @@ export function LiquidateMandate() {
         const check = m.checkNumber?.toLowerCase() || '';
         return name.includes(term) || id.includes(term) || check.includes(term);
       });
-  }, [search, mandates, userBranchName, userHasAllBranches, userBranchIds]);
+  }, [search, mandates, userBranchName, userHasAllBranches, userBranchIds, allowedBranchNames]);
 
   const selectedMandate = filteredMandates.find((m) => m.id === selectedId) || null;
 

@@ -40,6 +40,19 @@ type CreateBranchRequest struct {
 }
 
 func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request) {
+	userIDAny := r.Context().Value(UserIDKey)
+	userID, ok := userIDAny.(int)
+	if !ok || userID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		http.Error(w, "failed to resolve branch access", http.StatusForbidden)
+		return
+	}
+
 	queryParams := r.URL.Query()
 	pageStr := queryParams.Get("page")
 	pageSizeStr := queryParams.Get("page_size")
@@ -57,15 +70,24 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 
 	// If no pagination/search params provided, return full list (backwards compatible)
 	if !usePagination {
-		const q = `
+		q := `
 			SELECT c.id, c.first_name, c.middle_name, c.surname,
 			       c.check_number, c.account_number, c.phone_number,
 			       c.branch_id, b.branch_name, c.status, c.created_at
 			FROM customers c
 			JOIN branches b ON c.branch_id = b.id
-			WHERE c.deleted_at IS NULL;
+			WHERE c.deleted_at IS NULL
 		`
-		rows, err := h.DB.Query(q)
+		args := make([]any, 0)
+		if !hasAllBranches {
+			q += " AND c.branch_id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+			for _, id := range branchIDs {
+				args = append(args, id)
+			}
+		}
+		q += ";"
+
+		rows, err := h.DB.Query(q, args...)
 		if err != nil {
 			http.Error(w, "failed to query customers", http.StatusInternalServerError)
 			return
@@ -102,6 +124,12 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 	// Paginated + searchable query
 	whereParts := []string{"c.deleted_at IS NULL"}
 	args := []any{}
+	if !hasAllBranches {
+		whereParts = append(whereParts, "c.branch_id IN ("+inClausePlaceholders(len(branchIDs))+")")
+		for _, id := range branchIDs {
+			args = append(args, id)
+		}
+	}
 
 	if search != "" {
 		pattern := "%" + search + "%"
