@@ -7,7 +7,7 @@ import Swal from 'sweetalert2';
 export function CustomerList() {
   const { setCurrentPage, user, authToken, getViewState, updateViewState, hasPermission } = useApp();
   const viewState = getViewState('customers');
-  const { search = '', page = 1, pageSize = 20, branchFilter = 'all' } = viewState;
+  const { search = '', page = 1, pageSize = 20, branchFilter = 'all', dateFrom = '', dateTo = '' } = viewState;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
@@ -19,7 +19,14 @@ export function CustomerList() {
       setLoading(true);
       setError('');
       try {
-        const result = await fetchCustomers(authToken, { page, pageSize, search });
+        const result = await fetchCustomers(authToken, {
+          page,
+          pageSize,
+          search,
+          branchId: branchFilter !== 'all' ? branchFilter : undefined,
+          createdFrom: dateFrom || undefined,
+          createdTo: dateTo || undefined,
+        });
         if (!mounted) return;
         // Handle both paginated response (with data/page/total) and legacy array response
         if (result && typeof result === 'object') {
@@ -42,7 +49,7 @@ export function CustomerList() {
     return () => {
       mounted = false;
     };
-  }, [authToken, page, pageSize, search]);
+  }, [authToken, page, pageSize, search, branchFilter, dateFrom, dateTo]);
 
   // Load branches for filtering
   useEffect(() => {
@@ -63,64 +70,33 @@ export function CustomerList() {
   }, [authToken]);
 
   const userBranchName = user?.branchName || user?.branch_name || user?.branch;
+  const userBranchId = user?.branchId || user?.branch_id;
   const userHasAllBranches = user?.has_all_branches === true;
   const userBranchIds = Array.isArray(user?.branch_ids) ? user.branch_ids : [];
 
-  // Determine allowed branch names based on user's access
-  const allowedBranchNames = useMemo(() => {
+  // Determine allowed branch ids based on user's access
+  const allowedBranchIds = useMemo(() => {
     if (userHasAllBranches) return null; // null = unrestricted
-    if (userBranchIds.length > 0) {
-      const idToName = new Map();
-      (branches || []).forEach((b) => {
-        const name = b.branch_name || b.branchName || b.branch;
-        if (name) idToName.set(String(b.id), name.toString());
-      });
-      const names = userBranchIds
-        .map((id) => idToName.get(String(id)))
-        .filter(Boolean);
-      return new Set(names);
-    }
-    if (userBranchName) return new Set([userBranchName.toString()]);
+    if (userBranchIds.length > 0) return new Set(userBranchIds.map((id) => String(id)));
+    if (userBranchId) return new Set([String(userBranchId)]);
     return new Set();
-  }, [branches, userHasAllBranches, userBranchIds, userBranchName]);
+  }, [userHasAllBranches, userBranchIds, userBranchId]);
 
   // Branch options for dropdown
   const branchOptions = useMemo(() => {
-    const names = (branches || [])
-      .map((b) => (b.branch_name || b.branchName || b.branch || '').toString())
-      .filter(Boolean);
-    let all = Array.from(new Set(names)).sort();
+    const items = (branches || []).map((b) => ({
+      id: String(b.id),
+      name: (b.branch_name || b.branchName || b.branch || '').toString(),
+    })).filter((b) => b.id && b.name);
 
-    // If restricted, keep only allowed branch names
-    if (allowedBranchNames instanceof Set) {
-      all = all.filter((b) => allowedBranchNames.has(b));
+    if (allowedBranchIds instanceof Set) {
+      return items.filter((b) => allowedBranchIds.has(b.id));
     }
 
-    return all;
-  }, [branches, allowedBranchNames]);
+    return items;
+  }, [branches, allowedBranchIds]);
 
-  // Filter visible customers by branch and user access
-  const visibleCustomers = useMemo(() => {
-    const data = response.data || [];
-    return data.filter((c) => {
-      const custBranchName = (c.branchName || c.branch_name || c.branch || '').toString();
-      
-      // Check user access
-      if (userHasAllBranches) {
-        // User can see all branches; apply UI filter
-        return branchFilter === 'all' || custBranchName === branchFilter;
-      } else if (userBranchIds.length > 0) {
-        // Zonal: only show customers from allowed branches
-        const isAllowed = allowedBranchNames === null || (allowedBranchNames instanceof Set && allowedBranchNames.has(custBranchName));
-        return isAllowed && (branchFilter === 'all' || custBranchName === branchFilter);
-      } else if (userBranchName) {
-        // Single branch user
-        return custBranchName === userBranchName && (branchFilter === 'all' || branchFilter === userBranchName);
-      }
-      
-      return true;
-    });
-  }, [response.data, userHasAllBranches, userBranchIds, userBranchName, branchFilter, allowedBranchNames]);
+  const visibleCustomers = response.data || [];
 
   const handleEdit = (customer) => {
     // Pass customer data to registration page for editing
@@ -147,6 +123,19 @@ export function CustomerList() {
             Register customer
           </button>
         )}
+      </div>
+
+      <div className="rounded-xl border border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-950/30 dark:to-blue-950/20 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Summary</p>
+            <h2 className="text-sm text-gray-600 dark:text-gray-300">Newly Registered Customers</h2>
+          </div>
+          <div className="text-right">
+            <div className="text-3xl font-bold text-indigo-700 dark:text-indigo-300">{response.total}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">Matches current filters</div>
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-4">
@@ -187,13 +176,39 @@ export function CustomerList() {
             >
               <option value="all">All branches</option>
               {branchOptions.map((b) => (
-                <option key={b} value={b}>
-                  {b}
+                <option key={b.id} value={b.id}>
+                  {b.name}
                 </option>
               ))}
             </select>
           </div>
         )}
+
+        <div className="min-w-[180px]">
+          <label htmlFor="customerlist_date_from" className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+            Registered From
+          </label>
+          <input
+            id="customerlist_date_from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => updateViewState('customers', { dateFrom: e.target.value, page: 1 })}
+            className="w-full px-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
+          />
+        </div>
+
+        <div className="min-w-[180px]">
+          <label htmlFor="customerlist_date_to" className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+            Registered To
+          </label>
+          <input
+            id="customerlist_date_to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => updateViewState('customers', { dateTo: e.target.value, page: 1 })}
+            className="w-full px-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
+          />
+        </div>
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">

@@ -121,11 +121,14 @@ export async function apiLogin(email, password) {
   return handleResponse(res);
 }
 
-export async function fetchCustomers(authToken, { page, pageSize, search } = {}) {
+export async function fetchCustomers(authToken, { page, pageSize, search, branchId, createdFrom, createdTo } = {}) {
   const params = new URLSearchParams();
   if (page) params.append('page', page);
   if (pageSize) params.append('page_size', pageSize);
   if (search) params.append('search', search);
+  if (branchId) params.append('branch_id', branchId);
+  if (createdFrom) params.append('created_from', createdFrom);
+  if (createdTo) params.append('created_to', createdTo);
   const url = `${API_BASE_URL}/api/customers${params.toString() ? '?' + params.toString() : ''}`;
   const res = await fetch(url, {
     headers: getAuthHeaders(authToken),

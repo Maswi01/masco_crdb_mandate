@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { User } from 'lucide-react';
+import { ArrowLeft, User } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { createCustomer, fetchBranches, updateCustomer } from '../api';
 import { useApp } from '../context/AppContext';
@@ -201,6 +201,15 @@ export function RegisterCustomer() {
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
         <div className="flex items-center gap-3 mb-6">
+          <button
+            type="button"
+            onClick={() => setCurrentPage('customerList')}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+            title="Back to customer list"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back
+          </button>
           <User className="w-8 h-8 text-indigo-600" />
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">{isEditMode ? 'Edit Customer' : 'Register Customer'}</h1>
         </div>

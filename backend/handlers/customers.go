@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-sql-driver/mysql"
@@ -57,7 +58,10 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 	pageStr := queryParams.Get("page")
 	pageSizeStr := queryParams.Get("page_size")
 	search := strings.TrimSpace(queryParams.Get("search"))
-	usePagination := pageStr != "" || pageSizeStr != "" || search != ""
+	branchIDFilterStr := strings.TrimSpace(queryParams.Get("branch_id"))
+	createdFrom := strings.TrimSpace(queryParams.Get("created_from"))
+	createdTo := strings.TrimSpace(queryParams.Get("created_to"))
+	usePagination := pageStr != "" || pageSizeStr != "" || search != "" || branchIDFilterStr != "" || createdFrom != "" || createdTo != ""
 
 	page := 1
 	pageSize := 20
@@ -66,6 +70,30 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 	}
 	if ps, err := strconv.Atoi(pageSizeStr); err == nil && ps > 0 && ps <= 200 {
 		pageSize = ps
+	}
+
+	branchIDFilter := 0
+	if branchIDFilterStr != "" {
+		parsed, err := strconv.Atoi(branchIDFilterStr)
+		if err != nil || parsed <= 0 {
+			http.Error(w, "invalid branch_id", http.StatusBadRequest)
+			return
+		}
+		branchIDFilter = parsed
+	}
+
+	if createdFrom != "" {
+		if _, err := time.Parse("2006-01-02", createdFrom); err != nil {
+			http.Error(w, "invalid created_from date format, use YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
+	}
+
+	if createdTo != "" {
+		if _, err := time.Parse("2006-01-02", createdTo); err != nil {
+			http.Error(w, "invalid created_to date format, use YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
 	}
 
 	// If no pagination/search params provided, return full list (backwards compatible)
@@ -131,10 +159,25 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	if branchIDFilter > 0 {
+		whereParts = append(whereParts, "c.branch_id = ?")
+		args = append(args, branchIDFilter)
+	}
+
 	if search != "" {
 		pattern := "%" + search + "%"
 		whereParts = append(whereParts, "(c.first_name LIKE ? OR c.middle_name LIKE ? OR c.surname LIKE ? OR c.account_number LIKE ? OR c.phone_number LIKE ?)")
 		args = append(args, pattern, pattern, pattern, pattern, pattern)
+	}
+
+	if createdFrom != "" {
+		whereParts = append(whereParts, "DATE(c.created_at) >= ?")
+		args = append(args, createdFrom)
+	}
+
+	if createdTo != "" {
+		whereParts = append(whereParts, "DATE(c.created_at) <= ?")
+		args = append(args, createdTo)
 	}
 
 	whereClause := strings.Join(whereParts, " AND ")
