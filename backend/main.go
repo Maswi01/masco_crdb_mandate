@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"masco_crdb_backend/config"
@@ -30,6 +33,68 @@ func corsMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func resolveFrontendDistDir() string {
+	if explicit := strings.TrimSpace(os.Getenv("FRONTEND_DIST_DIR")); explicit != "" {
+		return explicit
+	}
+
+	candidates := []string{
+		"../frontend/dist",
+		"./frontend/dist",
+		"./dist",
+	}
+
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+			return candidate
+		}
+	}
+
+	return ""
+}
+
+func makeStaticFallbackHandler(distDir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.NotFound(w, r)
+			return
+		}
+
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			http.NotFound(w, r)
+			return
+		}
+
+		requestedPath := r.URL.Path
+		if requestedPath == "/" {
+			requestedPath = "/index.html"
+		}
+
+		cleaned := filepath.Clean(strings.TrimPrefix(requestedPath, "/"))
+		if cleaned == "." || strings.HasPrefix(cleaned, "..") {
+			http.NotFound(w, r)
+			return
+		}
+
+		candidate := filepath.Join(distDir, cleaned)
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			http.ServeFile(w, r, candidate)
+			return
+		}
+
+		if filepath.Ext(cleaned) == "" {
+			htmlCandidate := filepath.Join(distDir, cleaned+".html")
+			if info, err := os.Stat(htmlCandidate); err == nil && !info.IsDir() {
+				http.ServeFile(w, r, htmlCandidate)
+				return
+			}
+		}
+
+		http.NotFound(w, r)
+	}
+}
+
 func main() {
 	if err := config.ValidateRequiredEnv(); err != nil {
 		log.Fatalf("environment validation failed: %v", err)
@@ -49,6 +114,14 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(corsMiddleware)
 	r.Use(handlers.RateLimitMiddleware(100, 5*time.Minute))
+
+	frontendDistDir := resolveFrontendDistDir()
+	if frontendDistDir != "" {
+		log.Printf("Serving frontend static files from %s", frontendDistDir)
+		r.NotFound(makeStaticFallbackHandler(frontendDistDir))
+	} else {
+		log.Printf("Frontend dist directory not found; static page routes are disabled")
+	}
 
 	// Initialize managers
 	sessionManager := handlers.NewSessionManager(db)

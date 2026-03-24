@@ -8,6 +8,7 @@ WorkingDirectory=/root/workspace/crdb/backend-crdb
 ExecStart=/usr/local/bin/crdb-backend
 EnvironmentFile=/root/workspace/crdb/backend-crdb/.env.production
 Environment=GIN_MODE=release
+Environment=FRONTEND_DIST_DIR=/root/workspace/crdb/frontend/dist
 Restart=always
 RestartSec=3
 

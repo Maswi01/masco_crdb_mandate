@@ -4,8 +4,11 @@
 #    Example:
 #    EnvironmentFile=/path/to/your/project/backend/.env.production
 #
-# 2. Make sure the .env.production file is readable by the user running the service.
+# 2. For frontend multipage hosting through the backend, set:
+#    FRONTEND_DIST_DIR=/path/to/your/project/frontend/dist
 #
-# 3. Remove any .env.example files to avoid confusion.
+# 3. Make sure the .env.production file is readable by the user running the service.
+#
+# 4. Remove any .env.example files to avoid confusion.
 #
 # If you want me to review or update your systemd service file, please share it here.
