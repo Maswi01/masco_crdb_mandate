@@ -1,7 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import ExcelJS from 'exceljs';
 import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
@@ -585,6 +582,7 @@ export function Reports({ mode = 'mandates' }) {
     }
 
     if (format === 'excel') {
+      const ExcelJS = (await import('exceljs')).default;
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Report');
       worksheet.addRow(headers);
@@ -618,6 +616,8 @@ export function Reports({ mode = 'mandates' }) {
     }
 
     if (format === 'pdf') {
+      const { jsPDF } = await import('jspdf');
+      const { default: autoTable } = await import('jspdf-autotable');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
       doc.setFontSize(12);
       doc.text(title, 40, 36);

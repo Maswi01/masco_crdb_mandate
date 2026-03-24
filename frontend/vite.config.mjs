@@ -12,6 +12,7 @@ const htmlInputs = Object.fromEntries(
 export default defineConfig({
   plugins: [react()],
   build: {
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: htmlInputs,
     },
