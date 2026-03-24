@@ -8,10 +8,25 @@ export function CustomerList() {
   const { setCurrentPage, user, authToken, getViewState, updateViewState, hasPermission } = useApp();
   const viewState = getViewState('customers');
   const { search = '', page = 1, pageSize = 20, branchFilter = 'all', dateFrom = '', dateTo = '' } = viewState;
+  const formatDate = (date) => {
+    const year = date.getFullYear();
+    const month = `${date.getMonth() + 1}`.padStart(2, '0');
+    const day = `${date.getDate()}`.padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+  const today = useMemo(() => new Date(), []);
+  const todayIso = useMemo(() => formatDate(today), [today]);
+  const monthStartIso = useMemo(() => formatDate(new Date(today.getFullYear(), today.getMonth(), 1)), [today]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
   const [branches, setBranches] = useState([]);
+
+  useEffect(() => {
+    if (!dateFrom && !dateTo) {
+      updateViewState('customers', { dateFrom: todayIso, dateTo: todayIso, page: 1 });
+    }
+  }, [dateFrom, dateTo, todayIso, updateViewState]);
 
   useEffect(() => {
     let mounted = true;
@@ -208,6 +223,23 @@ export function CustomerList() {
             onChange={(e) => updateViewState('customers', { dateTo: e.target.value, page: 1 })}
             className="w-full px-3 py-2 border rounded-lg text-sm dark:bg-gray-800 dark:border-gray-700"
           />
+        </div>
+
+        <div className="flex items-center gap-2 pb-0.5">
+          <button
+            type="button"
+            onClick={() => updateViewState('customers', { dateFrom: todayIso, dateTo: todayIso, page: 1 })}
+            className="px-3 py-2 text-xs font-semibold border rounded-lg text-indigo-700 border-indigo-300 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-700 dark:hover:bg-indigo-900/30"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => updateViewState('customers', { dateFrom: monthStartIso, dateTo: todayIso, page: 1 })}
+            className="px-3 py-2 text-xs font-semibold border rounded-lg text-indigo-700 border-indigo-300 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-700 dark:hover:bg-indigo-900/30"
+          >
+            This Month
+          </button>
         </div>
       </div>
 
