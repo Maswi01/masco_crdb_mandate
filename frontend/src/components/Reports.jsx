@@ -10,6 +10,9 @@ export function Reports({ mode = 'mandates' }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [mandatePage, setMandatePage] = useState(1);
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(20);
 
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -285,6 +288,80 @@ export function Reports({ mode = 'mandates' }) {
     [filteredPayments]
   );
 
+  const mandateTotalPages = Math.max(1, Math.ceil(filteredMandates.length / rowsPerPage));
+  const paymentTotalPages = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
+
+  useEffect(() => {
+    if (mandatePage > mandateTotalPages) {
+      setMandatePage(mandateTotalPages);
+    }
+  }, [mandatePage, mandateTotalPages]);
+
+  useEffect(() => {
+    if (paymentPage > paymentTotalPages) {
+      setPaymentPage(paymentTotalPages);
+    }
+  }, [paymentPage, paymentTotalPages]);
+
+  const pagedMandates = useMemo(() => {
+    const start = (mandatePage - 1) * rowsPerPage;
+    return filteredMandates.slice(start, start + rowsPerPage);
+  }, [filteredMandates, mandatePage, rowsPerPage]);
+
+  const pagedPayments = useMemo(() => {
+    const start = (paymentPage - 1) * rowsPerPage;
+    return filteredPayments.slice(start, start + rowsPerPage);
+  }, [filteredPayments, paymentPage, rowsPerPage]);
+
+  const mandateStartIndex = (mandatePage - 1) * rowsPerPage;
+  const paymentStartIndex = (paymentPage - 1) * rowsPerPage;
+
+  const renderPagination = (currentPage, totalPages, onPageChange, totalRows) => {
+    if (totalRows === 0) return null;
+
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+        <div className="text-xs md:text-sm text-gray-600 dark:text-gray-300">
+          Page {currentPage} of {totalPages} ({totalRows} records)
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onPageChange(1)}
+            disabled={currentPage <= 1}
+            className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-800"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={currentPage <= 1}
+            className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-800"
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+            className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-800"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(totalPages)}
+            disabled={currentPage >= totalPages}
+            className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-800"
+          >
+            Last
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const getStatusClass = (status) => {
     const classes = {
       Active: 'bg-green-100 text-green-700',
@@ -425,8 +502,10 @@ export function Reports({ mode = 'mandates' }) {
             setSearchTerm('');
             if (reportMode === 'payments') {
               setPaymentFilter('all');
+              setPaymentPage(1);
             } else {
               setMandateFilter('all');
+              setMandatePage(1);
             }
           }}
           className="ml-auto text-xs px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
@@ -444,7 +523,10 @@ export function Reports({ mode = 'mandates' }) {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setMandateFilter(tab.key)}
+                  onClick={() => {
+                    setMandateFilter(tab.key);
+                    setMandatePage(1);
+                  }}
                   className={`text-xs md:text-sm px-3 py-1.5 rounded-full border transition ${
                     mandateFilter === tab.key
                       ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -454,6 +536,25 @@ export function Reports({ mode = 'mandates' }) {
                   {tab.label}
                 </button>
               ))}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <label htmlFor="mandates_rows_per_page" className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                Rows
+              </label>
+              <select
+                id="mandates_rows_per_page"
+                value={rowsPerPage}
+                onChange={(e) => {
+                  setRowsPerPage(Number(e.target.value));
+                  setMandatePage(1);
+                }}
+                className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
             </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
@@ -496,7 +597,7 @@ export function Reports({ mode = 'mandates' }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {filteredMandates.map((mandate, index) => {
+                {pagedMandates.map((mandate, index) => {
                   // Format created_at as yyyy-MM-dd
                   let createdAt = '';
                   if (mandate.created_at) {
@@ -510,7 +611,7 @@ export function Reports({ mode = 'mandates' }) {
                   }
                   return (
                     <tr key={mandate.id}>
-                      <td className="px-6 py-4 text-sm">{index + 1}</td>
+                      <td className="px-6 py-4 text-sm">{mandateStartIndex + index + 1}</td>
                       <td className="px-6 py-4 text-sm">
                         {mandate.customer_name || mandate.customerName || ''}
                       </td>
@@ -580,6 +681,7 @@ export function Reports({ mode = 'mandates' }) {
                 )}
               </tbody>
             </table>
+            {renderPagination(mandatePage, mandateTotalPages, setMandatePage, filteredMandates.length)}
           </div>
         </>
       )}
@@ -593,7 +695,10 @@ export function Reports({ mode = 'mandates' }) {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setPaymentFilter(tab.key)}
+                  onClick={() => {
+                    setPaymentFilter(tab.key);
+                    setPaymentPage(1);
+                  }}
                   className={`text-xs md:text-sm px-3 py-1.5 rounded-full border transition ${
                     paymentFilter === tab.key
                       ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -603,6 +708,25 @@ export function Reports({ mode = 'mandates' }) {
                   {tab.label}
                 </button>
               ))}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <label htmlFor="payments_rows_per_page" className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                Rows
+              </label>
+              <select
+                id="payments_rows_per_page"
+                value={rowsPerPage}
+                onChange={(e) => {
+                  setRowsPerPage(Number(e.target.value));
+                  setPaymentPage(1);
+                }}
+                className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
             </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
@@ -633,9 +757,9 @@ export function Reports({ mode = 'mandates' }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {filteredPayments.map((payment, index) => (
+                {pagedPayments.map((payment, index) => (
                   <tr key={payment.id}>
-                    <td className="px-6 py-4 text-sm">{index + 1}</td>
+                    <td className="px-6 py-4 text-sm">{paymentStartIndex + index + 1}</td>
                     <td className="px-6 py-4 text-sm">
                       {payment.customer_name || payment.customerName || 'Customer'}
                     </td>
@@ -672,6 +796,7 @@ export function Reports({ mode = 'mandates' }) {
                 )}
               </tbody>
             </table>
+            {renderPagination(paymentPage, paymentTotalPages, setPaymentPage, filteredPayments.length)}
           </div>
         </>
       )}
