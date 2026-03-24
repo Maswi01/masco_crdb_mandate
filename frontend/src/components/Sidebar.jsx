@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import logo from '../assets/masco_logo.png';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
-  const { user, hasPermission, hasAnyPermission, pageParams } = useApp();
+  const { user, hasPermission, hasAnyPermission } = useApp();
   const canViewDashboard = hasPermission('dashboard.read');
   const canViewCustomers = hasAnyPermission(['customers.read', 'customers.create', 'customers.update']);
   const canRequestDebit = hasPermission('mandates.create');
@@ -22,12 +22,11 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
     }`;
 
-  const reportsTab = pageParams?.reportTab;
   const reportSubItemClasses = (reportKey) => {
     const isActive =
       (reportKey === 'customers' && currentPage === 'customerReports') ||
-      (reportKey === 'mandates' && currentPage === 'reports' && reportsTab !== 'payments') ||
-      (reportKey === 'payments' && currentPage === 'reports' && reportsTab === 'payments');
+      (reportKey === 'mandates' && currentPage === 'mandateReports') ||
+      (reportKey === 'payments' && currentPage === 'paymentReports');
 
     return `w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
       isActive
@@ -36,7 +35,10 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
     }`;
   };
 
-  const officeReportsIsActive = currentPage === 'reports' || currentPage === 'customerReports';
+  const officeReportsIsActive =
+    currentPage === 'mandateReports' ||
+    currentPage === 'paymentReports' ||
+    currentPage === 'customerReports';
   const officeReportsLabelClasses = `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold ${
     officeReportsIsActive
       ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20'
@@ -119,7 +121,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 id="nav_reports_mandates"
                 name="nav_reports_mandates"
                 type="button"
-                onClick={() => setCurrentPage('reports', { reportTab: 'mandates' })}
+                onClick={() => setCurrentPage('mandateReports')}
                 className={reportSubItemClasses('mandates')}
               >
                 Mandates
@@ -128,7 +130,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 id="nav_reports_payments"
                 name="nav_reports_payments"
                 type="button"
-                onClick={() => setCurrentPage('reports', { reportTab: 'payments' })}
+                onClick={() => setCurrentPage('paymentReports')}
                 className={reportSubItemClasses('payments')}
               >
                 Payments
@@ -369,7 +371,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                       name="nav_reports_mandates_mobile"
                       type="button"
                       onClick={() => {
-                        setCurrentPage('reports', { reportTab: 'mandates' });
+                        setCurrentPage('mandateReports');
                         setSidebarOpen(false);
                       }}
                       className={reportSubItemClasses('mandates')}
@@ -381,7 +383,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                       name="nav_reports_payments_mobile"
                       type="button"
                       onClick={() => {
-                        setCurrentPage('reports', { reportTab: 'payments' });
+                        setCurrentPage('paymentReports');
                         setSidebarOpen(false);
                       }}
                       className={reportSubItemClasses('payments')}

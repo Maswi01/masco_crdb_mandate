@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
-export function Reports() {
-  const { user, authToken, pageParams } = useApp();
+export function Reports({ mode = 'mandates' }) {
+  const { user, authToken } = useApp();
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -45,7 +45,7 @@ export function Reports() {
     loadReportsData();
   }, []);
 
-  const reportMode = pageParams?.reportTab === 'payments' ? 'payments' : 'mandates';
+  const reportMode = mode === 'payments' ? 'payments' : 'mandates';
 
   // Load branches for mapping branch_ids -> branch names (Zonal restriction)
   useEffect(() => {

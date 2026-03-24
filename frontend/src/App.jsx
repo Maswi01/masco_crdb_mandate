@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { AppContext, createPermissionHelpers } from './context/AppContext';
+import { PAGE_TO_PATH } from './navigation';
 import { Sidebar } from './components/Sidebar';
 import { Login } from './components/Login';
 import { Dashboard } from './components/Dashboard';
@@ -26,8 +27,7 @@ import CrdbRequestsLog from './components/CrdbRequestsLog';
 import RolesList from './components/RolesList';
 import AuditLog from './components/AuditLog';
 
-
-export default function App() {
+export default function App({ initialPage = 'dashboard' }) {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('authToken') || '');
   const [user, setUser] = useState(() => {
     const stored = localStorage.getItem('authUser');
@@ -38,8 +38,21 @@ export default function App() {
     }
   });
   const [isAuthenticated, setIsAuthenticated] = useState(() => !!localStorage.getItem('authToken'));
-  const [currentPage, setCurrentPage] = useState(() => localStorage.getItem('currentPage') || 'dashboard');
-  const [pageParams, setPageParams] = useState(null);
+  const [currentPage, setCurrentPage] = useState(initialPage);
+  const [pageParams, setPageParams] = useState(() => {
+    const raw = sessionStorage.getItem('pendingPageParams');
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.page === initialPage) {
+        sessionStorage.removeItem('pendingPageParams');
+        return parsed.params || null;
+      }
+    } catch (_err) {
+      // Ignore malformed storage data.
+    }
+    return null;
+  });
   const [theme, setTheme] = useState('light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [uiState, setUiState] = useState(() => ({
@@ -60,7 +73,7 @@ export default function App() {
     setUser(userData);
     setIsAuthenticated(true);
     if (userData.token) setAuthToken(userData.token);
-    setCurrentPage('dashboard');
+    navigateToPage('dashboard');
     setPageParams(null);
     // Reset idle timer on login
     resetIdleTimer();
@@ -69,17 +82,29 @@ export default function App() {
     setIsAuthenticated(false); 
     setUser(null); 
     setAuthToken('');
-    setCurrentPage('dashboard');
+    setCurrentPage(initialPage);
     setPageParams(null);
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
-    localStorage.removeItem('currentPage');
+    sessionStorage.removeItem('pendingPageParams');
     clearIdleTimer();
   };
   
   const navigateToPage = (page, params = null) => {
+    const targetPath = PAGE_TO_PATH[page] || PAGE_TO_PATH.dashboard;
+    if (params) {
+      sessionStorage.setItem('pendingPageParams', JSON.stringify({ page, params }));
+    } else {
+      sessionStorage.removeItem('pendingPageParams');
+    }
+
+    if (window.location.pathname !== targetPath) {
+      window.location.href = targetPath;
+      return;
+    }
+
     setCurrentPage(page);
-    setPageParams(params);
+    setPageParams(params || null);
   };
 
   // Idle timeout management
@@ -146,10 +171,6 @@ export default function App() {
     else localStorage.removeItem('authUser');
   }, [user]);
 
-  useEffect(() => {
-    localStorage.setItem('currentPage', currentPage);
-  }, [currentPage]);
-
   if (!isAuthenticated) return <Login onLogin={handleLogin} />;
 
   const permissionHelpers = createPermissionHelpers(user);
@@ -182,7 +203,7 @@ export default function App() {
                 {user && (
                   <button
                     type="button"
-                    onClick={() => setCurrentPage('settings')}
+                    onClick={() => navigateToPage('settings')}
                     className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-100 hover:text-indigo-600"
                   >
                     <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-semibold mr-1">
@@ -201,7 +222,8 @@ export default function App() {
               {currentPage === 'registerBranch' && <RegisterBranch />}
               {currentPage === 'request' && (canRequestDebit ? <RequestDirectDebit /> : <Dashboard />)}
               {currentPage === 'liquidate' && (canLiquidateMandate ? <LiquidateMandate /> : <Dashboard />)}
-              {currentPage === 'reports' && <Reports />}
+              {currentPage === 'mandateReports' && <Reports mode="mandates" />}
+              {currentPage === 'paymentReports' && <Reports mode="payments" />}
               {currentPage === 'customerReports' && <CustomerReports />}
               {currentPage === 'users' && <UsersManagement />}
               {currentPage === 'userRegistration' && <UserRegistration />}
