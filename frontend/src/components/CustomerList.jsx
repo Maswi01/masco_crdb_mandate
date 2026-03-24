@@ -20,6 +20,7 @@ export function CustomerList() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
+  const [allTimeTotal, setAllTimeTotal] = useState(0);
   const [branches, setBranches] = useState([]);
 
   useEffect(() => {
@@ -65,6 +66,37 @@ export function CustomerList() {
       mounted = false;
     };
   }, [authToken, page, pageSize, search, branchFilter, dateFrom, dateTo]);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadAllTimeTotal = async () => {
+      try {
+        const result = await fetchCustomers(authToken, {
+          page: 1,
+          pageSize: 1,
+          search,
+          branchId: branchFilter !== 'all' ? branchFilter : undefined,
+        });
+        if (!mounted) return;
+        if (result && typeof result === 'object' && !Array.isArray(result)) {
+          setAllTimeTotal(Number(result.total) || 0);
+          return;
+        }
+        if (Array.isArray(result)) {
+          setAllTimeTotal(result.length);
+          return;
+        }
+        setAllTimeTotal(0);
+      } catch (_err) {
+        if (mounted) setAllTimeTotal(0);
+      }
+    };
+
+    loadAllTimeTotal();
+    return () => {
+      mounted = false;
+    };
+  }, [authToken, search, branchFilter]);
 
   // Load branches for filtering
   useEffect(() => {
@@ -149,16 +181,32 @@ export function CustomerList() {
         )}
       </div>
 
-      <div className="rounded-xl border border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-950/30 dark:to-blue-950/20 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Summary</p>
-            <h2 className="text-sm text-gray-600 dark:text-gray-300">Newly Registered Customers</h2>
-            <p className="text-xs text-indigo-600/80 dark:text-indigo-300/80 mt-1">{summaryPeriodLabel}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="rounded-xl border border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-950/30 dark:to-blue-950/20 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Summary</p>
+              <h2 className="text-sm text-gray-600 dark:text-gray-300">New Customers</h2>
+              <p className="text-xs text-indigo-600/80 dark:text-indigo-300/80 mt-1">{summaryPeriodLabel}</p>
+            </div>
+            <div className="text-right">
+              <div className="text-3xl font-bold text-indigo-700 dark:text-indigo-300">{response.total}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">Matches current period</div>
+            </div>
           </div>
-          <div className="text-right">
-            <div className="text-3xl font-bold text-indigo-700 dark:text-indigo-300">{response.total}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">Matches current filters</div>
+        </div>
+
+        <div className="rounded-xl border border-emerald-100 dark:border-emerald-900/60 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Overview</p>
+              <h2 className="text-sm text-gray-600 dark:text-gray-300">Total Customers</h2>
+              <p className="text-xs text-emerald-600/80 dark:text-emerald-300/80 mt-1">Showing: All Time</p>
+            </div>
+            <div className="text-right">
+              <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-300">{allTimeTotal}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">Not date-filtered</div>
+            </div>
           </div>
         </div>
       </div>
@@ -254,6 +302,9 @@ export function CustomerList() {
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
+        <div className="px-4 pt-4 text-xs text-gray-500 dark:text-gray-400">
+          Table is filtered by selected period, branch, and search.
+        </div>
         {loading && (
           <div className="p-4 text-sm text-gray-500 dark:text-gray-400">Loading customers...</div>
         )}
