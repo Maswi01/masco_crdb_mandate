@@ -24,12 +24,6 @@ export function CustomerList() {
   const [branches, setBranches] = useState([]);
 
   useEffect(() => {
-    if (!dateFrom && !dateTo) {
-      updateViewState('customers', { dateFrom: todayIso, dateTo: todayIso, page: 1 });
-    }
-  }, [dateFrom, dateTo, todayIso, updateViewState]);
-
-  useEffect(() => {
     let mounted = true;
     const load = async () => {
       setLoading(true);
