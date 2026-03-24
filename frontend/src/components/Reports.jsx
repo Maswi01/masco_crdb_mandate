@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
@@ -118,9 +118,18 @@ export function Reports({ mode = 'mandates' }) {
     return totalPaid >= total;
   };
 
-  const withinRange = (dateStr) => {
+  const normalizeDateOnly = (value) => {
+    if (!value) return '';
+    if (typeof value === 'string') return value.slice(0, 10);
+    if (value instanceof Date) return value.toISOString().slice(0, 10);
+    if (value.seconds) return new Date(value.seconds * 1000).toISOString().slice(0, 10);
+    if (value.nanoseconds) return new Date(value.nanoseconds / 1_000_000).toISOString().slice(0, 10);
+    return '';
+  };
+
+  const withinRange = (rawDate) => {
     if (!fromDate && !toDate) return true;
-    const d = (dateStr || '').slice(0, 10);
+    const d = normalizeDateOnly(rawDate);
     if (!d) return false;
     if (fromDate && d < fromDate) return false;
     if (toDate && d > toDate) return false;
@@ -136,7 +145,7 @@ export function Reports({ mode = 'mandates' }) {
         : mandates.filter((m) => m.status === mandateFilter);
     const term = searchTerm.toLowerCase();
     return base.filter((m) => {
-      const dateField = m.start_date || m.startDate || m.created_at || m.createdAt;
+      const dateField = m.created_at || m.createdAt || m.start_date || m.startDate;
       if (!withinRange(dateField)) return false;
       
       // Branch filtering: determine if user can see this mandate
@@ -180,7 +189,7 @@ export function Reports({ mode = 'mandates' }) {
         : payments.filter((p) => p.status === paymentFilter);
     const term = searchTerm.toLowerCase();
     return base.filter((p) => {
-      if (!withinRange(p.payment_date || p.date)) return false;
+      if (!withinRange(p.payment_date || p.paymentDate || p.date)) return false;
       
       // Branch filtering: determine if user can see this payment
       const paymentBranchName = (p.branchName || p.branch_name || p.branch || '').toString();
@@ -316,6 +325,46 @@ export function Reports({ mode = 'mandates' }) {
     return filteredPayments.slice(start, start + rowsPerPage);
   }, [filteredPayments, paymentPage, rowsPerPage]);
 
+  const pageMandateInstallment = useMemo(
+    () =>
+      pagedMandates.reduce(
+        (sum, m) => sum + Number(m.installmentAmount ?? m.installment_amount ?? 0),
+        0
+      ),
+    [pagedMandates]
+  );
+
+  const pageMandateTotal = useMemo(
+    () => pagedMandates.reduce((sum, m) => sum + Number(m.totalAmount ?? m.total_amount ?? 0), 0),
+    [pagedMandates]
+  );
+
+  const pageMandatePaid = useMemo(
+    () =>
+      pagedMandates.reduce((sum, m) => {
+        const summary = mandatePaymentSummary[m.id];
+        return sum + Number(summary?.paid ?? 0);
+      }, 0),
+    [pagedMandates, mandatePaymentSummary]
+  );
+
+  const pageMandateRemaining = useMemo(
+    () =>
+      pagedMandates.reduce((sum, m) => {
+        const summary = mandatePaymentSummary[m.id];
+        const remaining = summary
+          ? summary.remaining
+          : Number(m.totalAmount ?? m.total_amount ?? 0);
+        return sum + Number(remaining);
+      }, 0),
+    [pagedMandates, mandatePaymentSummary]
+  );
+
+  const pagePaymentAmount = useMemo(
+    () => pagedPayments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0),
+    [pagedPayments]
+  );
+
   const mandateStartIndex = (mandatePage - 1) * rowsPerPage;
   const paymentStartIndex = (paymentPage - 1) * rowsPerPage;
 
@@ -446,9 +495,11 @@ export function Reports({ mode = 'mandates' }) {
         payment.check_number || payment.checkNumber || '',
         payment.branchName || payment.branch_name || payment.branch || '',
         Number(payment.amount ?? 0),
-        (payment.date || payment.payment_date || '').slice(0, 10),
+        normalizeDateOnly(payment.payment_date || payment.paymentDate || payment.date),
         payment.status || '',
       ]);
+
+      rows.push(['', '', '', 'TOTAL PAYMENTS', Number(totalPaymentAmount), '', `Count: ${filteredPayments.length}`]);
 
       return {
         fileBaseName: `payments-report-${today}`,
@@ -473,7 +524,7 @@ export function Reports({ mode = 'mandates' }) {
     ];
 
     const rows = filteredMandates.map((mandate, index) => {
-      const createdAt = (mandate.created_at || '').toString().slice(0, 10);
+      const createdAt = normalizeDateOnly(mandate.created_at || mandate.createdAt || mandate.start_date || mandate.startDate);
       const summary = mandatePaymentSummary[mandate.id] || { paid: 0, remaining: 0 };
       return [
         index + 1,
@@ -490,6 +541,20 @@ export function Reports({ mode = 'mandates' }) {
       ];
     });
 
+    rows.push([
+      '',
+      '',
+      '',
+      'TOTAL MANDATES',
+      Number(totalMandateInstallment),
+      Number(totalMandateTotal),
+      Number(totalMandatePaid),
+      Number(totalMandateRemaining),
+      '',
+      '',
+      `Count: ${filteredMandates.length}`,
+    ]);
+
     return {
       fileBaseName: `mandates-report-${today}`,
       title: 'Mandates Report',
@@ -498,29 +563,57 @@ export function Reports({ mode = 'mandates' }) {
     };
   };
 
-  const downloadCurrentReport = (format) => {
+  const downloadBlobFile = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadCurrentReport = async (format) => {
     const { fileBaseName, title, headers, rows } = getReportExportData();
 
     if (format === 'csv') {
       const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${fileBaseName}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      downloadBlobFile(blob, `${fileBaseName}.csv`);
       return;
     }
 
     if (format === 'excel') {
-      const worksheetData = [headers, ...rows];
-      const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Report');
-      XLSX.writeFile(workbook, `${fileBaseName}.xlsx`);
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Report');
+      worksheet.addRow(headers);
+      rows.forEach((row) => worksheet.addRow(row));
+
+      worksheet.columns.forEach((column) => {
+        let maxLength = 12;
+        column.eachCell({ includeEmpty: true }, (cell) => {
+          const len = String(cell.value ?? '').length;
+          if (len > maxLength) maxLength = len;
+        });
+        column.width = Math.min(maxLength + 2, 40);
+      });
+
+      const headerRow = worksheet.getRow(1);
+      headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      headerRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: '4F46E5' },
+      };
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([
+        buffer,
+      ], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      downloadBlobFile(blob, `${fileBaseName}.xlsx`);
       return;
     }
 
@@ -784,16 +877,7 @@ export function Reports({ mode = 'mandates' }) {
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                 {pagedMandates.map((mandate, index) => {
                   // Format created_at as yyyy-MM-dd
-                  let createdAt = '';
-                  if (mandate.created_at) {
-                    if (typeof mandate.created_at === 'string') {
-                      createdAt = mandate.created_at.slice(0, 10);
-                    } else if (mandate.created_at instanceof Date) {
-                      createdAt = mandate.created_at.toISOString().slice(0, 10);
-                    } else if (mandate.created_at && mandate.created_at.seconds) {
-                      createdAt = new Date(mandate.created_at.seconds * 1000).toISOString().slice(0, 10);
-                    }
-                  }
+                  const createdAt = normalizeDateOnly(mandate.created_at || mandate.createdAt || mandate.start_date || mandate.startDate);
                   return (
                     <tr key={mandate.id}>
                       <td className="px-6 py-4 text-sm">{mandateStartIndex + index + 1}</td>
@@ -844,9 +928,29 @@ export function Reports({ mode = 'mandates' }) {
                   );
                 })}
                 {filteredMandates.length > 0 && (
+                  <>
                   <tr className="bg-gray-50 dark:bg-gray-900">
                     <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
-                      Total mandates: {filteredMandates.length}
+                      Page totals: {pagedMandates.length}
+                    </td>
+                    <td className="px-6 py-3" colSpan={3} />
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {pageMandateInstallment.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {pageMandateTotal.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {pageMandatePaid.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {pageMandateRemaining.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3" colSpan={2} />
+                  </tr>
+                  <tr className="bg-indigo-50 dark:bg-indigo-950/30">
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      Filtered totals: {filteredMandates.length}
                     </td>
                     <td className="px-6 py-3" colSpan={3} />
                     <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
@@ -863,6 +967,7 @@ export function Reports({ mode = 'mandates' }) {
                     </td>
                     <td className="px-6 py-3" colSpan={2} />
                   </tr>
+                  </>
                 )}
               </tbody>
             </table>
@@ -955,7 +1060,7 @@ export function Reports({ mode = 'mandates' }) {
                       {payment.branchName || payment.branch_name || payment.branch || ''}
                     </td>
                     <td className="px-6 py-4 text-sm">TZS {Number(payment.amount ?? 0).toLocaleString()}</td>
-                    <td className="px-6 py-4 text-sm">{(payment.date || payment.payment_date || '').slice(0, 10)}</td>
+                    <td className="px-6 py-4 text-sm">{normalizeDateOnly(payment.payment_date || payment.paymentDate || payment.date)}</td>
                     <td className="px-6 py-4">
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusClass(
@@ -968,9 +1073,20 @@ export function Reports({ mode = 'mandates' }) {
                   </tr>
                 ))}
                 {filteredPayments.length > 0 && (
+                  <>
                   <tr className="bg-gray-50 dark:bg-gray-900">
                     <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
-                      Total payments: {filteredPayments.length}
+                      Page totals: {pagedPayments.length}
+                    </td>
+                    <td className="px-6 py-3" colSpan={3} />
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      TZS {pagePaymentAmount.toLocaleString()}
+                    </td>
+                    <td className="px-6 py-3" colSpan={2} />
+                  </tr>
+                  <tr className="bg-indigo-50 dark:bg-indigo-950/30">
+                    <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                      Filtered totals: {filteredPayments.length}
                     </td>
                     <td className="px-6 py-3" colSpan={3} />
                     <td className="px-6 py-3 text-xs font-semibold text-gray-700 dark:text-gray-200">
@@ -978,6 +1094,7 @@ export function Reports({ mode = 'mandates' }) {
                     </td>
                     <td className="px-6 py-3" colSpan={2} />
                   </tr>
+                  </>
                 )}
               </tbody>
             </table>
