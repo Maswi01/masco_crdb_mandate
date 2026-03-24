@@ -15,6 +15,22 @@ export function Reports() {
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
   const [branches, setBranches] = useState([]);
+
+  const mandateStatusTabs = [
+    { key: 'all', label: 'All' },
+    { key: 'Active', label: 'Active' },
+    { key: 'Rejected', label: 'Rejected' },
+    { key: 'Waiting Approval', label: 'Waiting Approval' },
+    { key: 'Cancelled', label: 'Cancelled' },
+    { key: 'Fully Paid', label: 'Fully Paid' },
+  ];
+
+  const paymentStatusTabs = [
+    { key: 'all', label: 'All' },
+    { key: 'Successful', label: 'Successful' },
+    { key: 'Failed', label: 'Failed' },
+    { key: 'Insufficient Amount', label: 'Insufficient' },
+  ];
   const loadReportsData = async () => {
     try {
       const [m, p] = await Promise.all([fetchMandates(authToken), fetchPayments(authToken)]);
@@ -419,7 +435,7 @@ export function Reports() {
             activeTab === 'mandates' ? 'border-indigo-600 text-indigo-600' : 'border-transparent'
           }`}
         >
-          Mandates
+          Mandates Report
         </button>
         <button
           onClick={() => setActiveTab('payments')}
@@ -427,28 +443,30 @@ export function Reports() {
             activeTab === 'payments' ? 'border-indigo-600 text-indigo-600' : 'border-transparent'
           }`}
         >
-          Payments
+          Payments Report
         </button>
       </div>
 
       {activeTab === 'mandates' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <label htmlFor="mandate_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
-            <select
-              id="mandate_status_filter"
-              name="mandateFilter"
-              value={mandateFilter}
-              onChange={(e) => setMandateFilter(e.target.value)}
-              className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
-            >
-              <option value="all">All Mandates</option>
-              <option value="Active">Active</option>
-              <option value="Waiting Approval">Waiting Approval</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Cancelled">Cancelled</option>
-              <option value="Fully Paid">Fully Paid</option>
-            </select>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <div className="flex flex-wrap gap-2">
+              {mandateStatusTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setMandateFilter(tab.key)}
+                  className={`text-xs md:text-sm px-3 py-1.5 rounded-full border transition ${
+                    mandateFilter === tab.key
+                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
             <table className="w-full min-w-[900px]">
@@ -581,19 +599,23 @@ export function Reports() {
       {activeTab === 'payments' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <label htmlFor="payment_status_filter" className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</label>
-            <select
-              id="payment_status_filter"
-              name="paymentFilter"
-              value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value)}
-              className="text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100"
-            >
-              <option value="all">All Payments</option>
-              <option value="Successful">Successful</option>
-              <option value="Insufficient Amount">Insufficient Amount</option>
-              <option value="Failed">Failed</option>
-            </select>
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
+            <div className="flex flex-wrap gap-2">
+              {paymentStatusTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setPaymentFilter(tab.key)}
+                  className={`text-xs md:text-sm px-3 py-1.5 rounded-full border transition ${
+                    paymentFilter === tab.key
+                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
             <table className="w-full min-w-[900px]">
