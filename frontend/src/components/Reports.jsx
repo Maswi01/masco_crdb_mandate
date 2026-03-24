@@ -12,7 +12,7 @@ export function Reports({ mode = 'mandates' }) {
   const [toDate, setToDate] = useState('');
   const [mandatePage, setMandatePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const [mandates, setMandates] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -426,6 +426,84 @@ export function Reports({ mode = 'mandates' }) {
     return classes[status] || 'bg-gray-100 text-gray-700';
   };
 
+  const escapeCsv = (value) => {
+    const raw = value == null ? '' : String(value);
+    const escaped = raw.replace(/"/g, '""');
+    return `"${escaped}"`;
+  };
+
+  const downloadCurrentReport = () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (reportMode === 'payments') {
+      const headers = ['S/N', 'Customer', 'Check Number', 'Branch', 'Amount', 'Date', 'Status'];
+      const rows = filteredPayments.map((payment, index) => [
+        index + 1,
+        payment.customer_name || payment.customerName || 'Customer',
+        payment.check_number || payment.checkNumber || '',
+        payment.branchName || payment.branch_name || payment.branch || '',
+        Number(payment.amount ?? 0),
+        (payment.date || payment.payment_date || '').slice(0, 10),
+        payment.status || '',
+      ]);
+
+      const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `payments-report-${today}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    const headers = [
+      'S/N',
+      'Customer',
+      'Check Number',
+      'Branch',
+      'Installment',
+      'Total Amount',
+      'Paid Amount',
+      'Balance',
+      'Frequency',
+      'Created At',
+      'Status',
+    ];
+
+    const rows = filteredMandates.map((mandate, index) => {
+      const createdAt = (mandate.created_at || '').toString().slice(0, 10);
+      const summary = mandatePaymentSummary[mandate.id] || { paid: 0, remaining: 0 };
+      return [
+        index + 1,
+        mandate.customer_name || mandate.customerName || '',
+        mandate.check_number || mandate.checkNumber || '',
+        mandate.branchName || mandate.branch_name || mandate.branch || '',
+        Number(mandate.installmentAmount ?? mandate.installment_amount ?? 0),
+        Number(mandate.totalAmount ?? mandate.total_amount ?? 0),
+        Number(summary.paid ?? 0),
+        Number(summary.remaining ?? 0),
+        `${mandate.frequency || ''} ${(mandate.frequencyType || mandate.frequency_type || '').toUpperCase()}`.trim(),
+        createdAt,
+        mandate.status || '',
+      ];
+    });
+
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mandates-report-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 print-office-reports">
       <div className="flex items-center justify-between gap-4">
@@ -440,6 +518,13 @@ export function Reports({ mode = 'mandates' }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={downloadCurrentReport}
+            className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Download Report
+          </button>
           <button
             type="button"
             onClick={loadReportsData}
