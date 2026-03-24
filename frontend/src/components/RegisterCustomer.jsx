@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { createCustomer, fetchBranches } from '../api';
+import { createCustomer, fetchBranches, updateCustomer } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function RegisterCustomer() {
-  const { setCurrentPage, authToken, user } = useApp();
+  const { setCurrentPage, authToken, user, pageParams } = useApp();
+  const editCustomer = pageParams?.editCustomer;
+  const isEditMode = !!editCustomer?.id;
 
-  const [formData, setFormData] = useState({
+  const emptyFormData = {
     firstName: '',
     middleName: '',
     surname: '',
@@ -15,7 +17,9 @@ export function RegisterCustomer() {
     accountNumber: '',
     phoneNumber: '',
     branchId: '',
-  });
+  };
+
+  const [formData, setFormData] = useState(emptyFormData);
 
   const [branches, setBranches] = useState([]);
   const [loadingBranches, setLoadingBranches] = useState(false);
@@ -51,6 +55,23 @@ export function RegisterCustomer() {
 
     load();
   }, [authToken, user]);
+
+  useEffect(() => {
+    if (!isEditMode) {
+      setFormData(emptyFormData);
+      return;
+    }
+
+    setFormData({
+      firstName: editCustomer.firstName || editCustomer.first_name || '',
+      middleName: editCustomer.middleName || editCustomer.middle_name || '',
+      surname: editCustomer.surname || '',
+      checkNumber: editCustomer.checkNumber || editCustomer.check_number || '',
+      accountNumber: editCustomer.accountNumber || editCustomer.account_number || '',
+      phoneNumber: editCustomer.phoneNumber || editCustomer.phone_number || editCustomer.phone || '',
+      branchId: String(editCustomer.branchId || editCustomer.branch_id || ''),
+    });
+  }, [isEditMode, editCustomer]);
 
   useEffect(() => {
     if (branches.length === 1 && !formData.branchId) {
@@ -123,6 +144,29 @@ export function RegisterCustomer() {
     phone = `255${rest}`;
 
     try {
+      if (isEditMode) {
+        const payload = {
+          first_name: toUpperSafe(formData.firstName),
+          middle_name: toUpperSafe(formData.middleName),
+          surname: toUpperSafe(formData.surname),
+          check_number: toUpperSafe(formData.checkNumber),
+          account_number: toUpperSafe(formData.accountNumber),
+          phone_number: phone,
+          branch_id: Number(formData.branchId),
+        };
+
+        await updateCustomer(editCustomer.id, payload, authToken);
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Customer updated',
+          text: 'Customer updated successfully!',
+        }).then(() => {
+          setCurrentPage('customerList');
+        });
+        return;
+      }
+
       const payload = {
         first_name: toUpperSafe(formData.firstName),
         middle_name: toUpperSafe(formData.middleName),
@@ -145,8 +189,10 @@ export function RegisterCustomer() {
     } catch (err) {
       Swal.fire({
         icon: 'error',
-        title: 'Failed to register customer',
-        text: err?.message || 'An error occurred while registering the customer.',
+        title: isEditMode ? 'Failed to update customer' : 'Failed to register customer',
+        text: err?.message || (isEditMode
+          ? 'An error occurred while updating the customer.'
+          : 'An error occurred while registering the customer.'),
       });
     }
   };
@@ -156,7 +202,7 @@ export function RegisterCustomer() {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-8">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-8 h-8 text-indigo-600" />
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Register Customer</h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">{isEditMode ? 'Edit Customer' : 'Register Customer'}</h1>
         </div>
 
         <div className="space-y-4">
@@ -287,7 +333,7 @@ export function RegisterCustomer() {
               onClick={handleSubmit}
               className="bg-indigo-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-indigo-700"
             >
-              Register Customer
+              {isEditMode ? 'Update Customer' : 'Register Customer'}
             </button>
           </div>
         </div>

@@ -501,9 +501,13 @@ func (h *CustomersHandler) CreateCustomer(w http.ResponseWriter, r *http.Request
 
 // UpdateCustomerRequest represents the payload to update a customer.
 type UpdateCustomerRequest struct {
-	CheckNumber string `json:"check_number"`
-	PhoneNumber string `json:"phone_number"`
-	BranchID    int    `json:"branch_id"`
+	FirstName     string `json:"first_name"`
+	MiddleName    string `json:"middle_name"`
+	Surname       string `json:"surname"`
+	CheckNumber   string `json:"check_number"`
+	AccountNumber string `json:"account_number"`
+	PhoneNumber   string `json:"phone_number"`
+	BranchID      int    `json:"branch_id"`
 }
 
 // UpdateCustomer updates an existing customer in the database.
@@ -521,7 +525,7 @@ func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if req.CheckNumber == "" || req.BranchID == 0 {
+	if req.FirstName == "" || req.Surname == "" || req.CheckNumber == "" || req.AccountNumber == "" || req.BranchID == 0 {
 		http.Error(w, "missing required fields", http.StatusBadRequest)
 		return
 	}
@@ -539,12 +543,17 @@ func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request
 
 	const q = `
 		UPDATE customers
-		SET check_number = ?, phone_number = ?, branch_id = ?
+		SET first_name = ?, middle_name = ?, surname = ?,
+		    check_number = ?, account_number = ?, phone_number = ?, branch_id = ?
 		WHERE id = ? AND deleted_at IS NULL
 	`
 
 	_, err = h.DB.Exec(q,
+		req.FirstName,
+		req.MiddleName,
+		req.Surname,
 		req.CheckNumber,
+		req.AccountNumber,
 		req.PhoneNumber,
 		req.BranchID,
 		customerID,
@@ -555,7 +564,9 @@ func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request
 		// Return clear validation-style errors for duplicate keys
 		if mysqlErr, ok := err.(*mysql.MySQLError); ok && mysqlErr.Number == 1062 {
 			msg := "duplicate value"
-			if strings.Contains(mysqlErr.Message, "check_number") {
+			if strings.Contains(mysqlErr.Message, "account_number") {
+				msg = "account number already exists"
+			} else if strings.Contains(mysqlErr.Message, "check_number") {
 				msg = "check number already exists"
 			}
 			http.Error(w, msg, http.StatusBadRequest)
@@ -573,9 +584,13 @@ func (h *CustomersHandler) UpdateCustomer(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id":           customerID,
-		"check_number": req.CheckNumber,
-		"phone_number": req.PhoneNumber,
-		"branch_id":    req.BranchID,
+		"id":             customerID,
+		"first_name":     req.FirstName,
+		"middle_name":    req.MiddleName,
+		"surname":        req.Surname,
+		"check_number":   req.CheckNumber,
+		"account_number": req.AccountNumber,
+		"phone_number":   req.PhoneNumber,
+		"branch_id":      req.BranchID,
 	})
 }
