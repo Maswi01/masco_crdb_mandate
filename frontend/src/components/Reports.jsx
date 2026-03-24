@@ -4,7 +4,6 @@ import { useApp } from '../context/AppContext';
 
 export function Reports() {
   const { user, authToken, pageParams } = useApp();
-  const [activeTab, setActiveTab] = useState('mandates');
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -46,12 +45,7 @@ export function Reports() {
     loadReportsData();
   }, []);
 
-  useEffect(() => {
-    const requestedTab = pageParams?.reportTab;
-    if (requestedTab === 'mandates' || requestedTab === 'payments') {
-      setActiveTab(requestedTab);
-    }
-  }, [pageParams]);
+  const reportMode = pageParams?.reportTab === 'payments' ? 'payments' : 'mandates';
 
   // Load branches for mapping branch_ids -> branch names (Zonal restriction)
   useEffect(() => {
@@ -309,8 +303,14 @@ export function Reports() {
     <div className="space-y-6 print-office-reports">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Office Reports</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">View back-office mandate and payment performance.</p>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">
+            {reportMode === 'payments' ? 'Payments Report' : 'Mandates Report'}
+          </h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">
+            {reportMode === 'payments'
+              ? 'View back-office payment performance.'
+              : 'View back-office mandate performance.'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -409,7 +409,11 @@ export function Reports() {
             spellCheck="false"
             onFocus={(e) => e.target.setAttribute('autocomplete', 'off')}
             className="w-full px-3 py-2 text-sm border rounded-lg dark:bg-gray-700 dark:border-gray-600"
-            placeholder="Type to filter mandates and payments"
+            placeholder={
+              reportMode === 'payments'
+                ? 'Type to filter payments'
+                : 'Type to filter mandates'
+            }
           />
         </div>
         <button
@@ -419,8 +423,11 @@ export function Reports() {
             setToDate('');
             setBranchFilter('all');
             setSearchTerm('');
-            setMandateFilter('all');
-            setPaymentFilter('all');
+            if (reportMode === 'payments') {
+              setPaymentFilter('all');
+            } else {
+              setMandateFilter('all');
+            }
           }}
           className="ml-auto text-xs px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
         >
@@ -428,26 +435,7 @@ export function Reports() {
         </button>
       </form>
 
-      <div className="flex gap-6 border-b border-gray-200 dark:border-gray-700">
-        <button
-          onClick={() => setActiveTab('mandates')}
-          className={`pb-4 px-2 font-semibold border-b-2 ${
-            activeTab === 'mandates' ? 'border-indigo-600 text-indigo-600' : 'border-transparent'
-          }`}
-        >
-          Mandates Report
-        </button>
-        <button
-          onClick={() => setActiveTab('payments')}
-          className={`pb-4 px-2 font-semibold border-b-2 ${
-            activeTab === 'payments' ? 'border-indigo-600 text-indigo-600' : 'border-transparent'
-          }`}
-        >
-          Payments Report
-        </button>
-      </div>
-
-      {activeTab === 'mandates' && (
+      {reportMode === 'mandates' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
             <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
@@ -596,7 +584,7 @@ export function Reports() {
         </>
       )}
 
-      {activeTab === 'payments' && (
+      {reportMode === 'payments' && (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-3">
             <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Status</span>
