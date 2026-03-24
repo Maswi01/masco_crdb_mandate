@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import logo from '../assets/masco_logo.png';
 
 export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, setSidebarOpen }) {
-  const { user, hasPermission, hasAnyPermission } = useApp();
+  const { user, hasPermission, hasAnyPermission, pageParams } = useApp();
   const canViewDashboard = hasPermission('dashboard.read');
   const canViewCustomers = hasAnyPermission(['customers.read', 'customers.create', 'customers.update']);
   const canRequestDebit = hasPermission('mandates.create');
@@ -21,6 +21,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
         ? 'bg-indigo-600 text-white'
         : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
     }`;
+
+  const reportsTab = pageParams?.reportTab;
+  const reportSubItemClasses = (reportKey) => {
+    const isActive =
+      (reportKey === 'customers' && currentPage === 'customerReports') ||
+      (reportKey === 'mandates' && currentPage === 'reports' && reportsTab !== 'payments') ||
+      (reportKey === 'payments' && currentPage === 'reports' && reportsTab === 'payments');
+
+    return `w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
+      isActive
+        ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200'
+        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+    }`;
+  };
 
   return (
     <>
@@ -76,26 +90,46 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
           </button>
         )}
         {canViewReports && (
-          <>
-            <button
-              id="nav_customer_reports"
-              name="nav_customer_reports"
-              type="button"
-              onClick={() => setCurrentPage('customerReports')}
-              className={itemClasses('customerReports')}
-            >
-              <FileText className="w-4 h-4" /> Customer Reports
-            </button>
+          <div className="space-y-1 pt-1">
             <button
               id="nav_office_reports"
               name="nav_office_reports"
               type="button"
-              onClick={() => setCurrentPage('reports')}
+              onClick={() => setCurrentPage('reports', { reportTab: 'mandates' })}
               className={itemClasses('reports')}
             >
               <FileText className="w-4 h-4" /> Office Reports
             </button>
-          </>
+            <div className="pl-4 space-y-1">
+              <button
+                id="nav_reports_mandates"
+                name="nav_reports_mandates"
+                type="button"
+                onClick={() => setCurrentPage('reports', { reportTab: 'mandates' })}
+                className={reportSubItemClasses('mandates')}
+              >
+                Mandate Reports
+              </button>
+              <button
+                id="nav_reports_payments"
+                name="nav_reports_payments"
+                type="button"
+                onClick={() => setCurrentPage('reports', { reportTab: 'payments' })}
+                className={reportSubItemClasses('payments')}
+              >
+                Payment Reports
+              </button>
+              <button
+                id="nav_reports_customers"
+                name="nav_reports_customers"
+                type="button"
+                onClick={() => setCurrentPage('customerReports')}
+                className={reportSubItemClasses('customers')}
+              >
+                Customer Reports
+              </button>
+            </div>
+          </div>
         )}
       {canManageUsers && (
 				<button
@@ -304,32 +338,58 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 </button>
               )}
               {canViewReports && (
-                <>
-                  <button
-                    id="nav_customer_reports_mobile"
-                    name="nav_customer_reports_mobile"
-                    type="button"
-                    onClick={() => {
-                      setCurrentPage('customerReports');
-                      setSidebarOpen(false);
-                    }}
-                    className={itemClasses('customerReports')}
-                  >
-                    <FileText className="w-4 h-4" /> Customer Reports
-                  </button>
+                <div className="space-y-1">
                   <button
                     id="nav_office_reports_mobile"
                     name="nav_office_reports_mobile"
                     type="button"
                     onClick={() => {
-                      setCurrentPage('reports');
+                      setCurrentPage('reports', { reportTab: 'mandates' });
                       setSidebarOpen(false);
                     }}
                     className={itemClasses('reports')}
                   >
                     <FileText className="w-4 h-4" /> Office Reports
                   </button>
-                </>
+                  <div className="pl-4 space-y-1">
+                    <button
+                      id="nav_reports_mandates_mobile"
+                      name="nav_reports_mandates_mobile"
+                      type="button"
+                      onClick={() => {
+                        setCurrentPage('reports', { reportTab: 'mandates' });
+                        setSidebarOpen(false);
+                      }}
+                      className={reportSubItemClasses('mandates')}
+                    >
+                      Mandate Reports
+                    </button>
+                    <button
+                      id="nav_reports_payments_mobile"
+                      name="nav_reports_payments_mobile"
+                      type="button"
+                      onClick={() => {
+                        setCurrentPage('reports', { reportTab: 'payments' });
+                        setSidebarOpen(false);
+                      }}
+                      className={reportSubItemClasses('payments')}
+                    >
+                      Payment Reports
+                    </button>
+                    <button
+                      id="nav_reports_customers_mobile"
+                      name="nav_reports_customers_mobile"
+                      type="button"
+                      onClick={() => {
+                        setCurrentPage('customerReports');
+                        setSidebarOpen(false);
+                      }}
+                      className={reportSubItemClasses('customers')}
+                    >
+                      Customer Reports
+                    </button>
+                  </div>
+                </div>
               )}
               {canManageUsers && (
                 <button

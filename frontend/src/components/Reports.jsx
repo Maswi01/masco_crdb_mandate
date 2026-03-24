@@ -3,7 +3,7 @@ import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function Reports() {
-  const { user, authToken } = useApp();
+  const { user, authToken, pageParams } = useApp();
   const [activeTab, setActiveTab] = useState('mandates');
   const [mandateFilter, setMandateFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
@@ -29,6 +29,13 @@ export function Reports() {
   useEffect(() => {
     loadReportsData();
   }, []);
+
+  useEffect(() => {
+    const requestedTab = pageParams?.reportTab;
+    if (requestedTab === 'mandates' || requestedTab === 'payments') {
+      setActiveTab(requestedTab);
+    }
+  }, [pageParams]);
 
   // Load branches for mapping branch_ids -> branch names (Zonal restriction)
   useEffect(() => {
