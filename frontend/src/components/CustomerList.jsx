@@ -111,6 +111,15 @@ export function CustomerList() {
     return items;
   }, [branches, allowedBranchIds]);
 
+  const summaryPeriodLabel = useMemo(() => {
+    if (dateFrom === todayIso && dateTo === todayIso) return 'Showing: Today';
+    if (dateFrom === monthStartIso && dateTo === todayIso) return 'Showing: This Month';
+    if (!dateFrom && !dateTo) return 'Showing: All Time';
+    if (dateFrom && dateTo) return `Showing: ${dateFrom} to ${dateTo}`;
+    if (dateFrom) return `Showing: From ${dateFrom}`;
+    return `Showing: Up to ${dateTo}`;
+  }, [dateFrom, dateTo, todayIso, monthStartIso]);
+
   const visibleCustomers = response.data || [];
 
   const handleEdit = (customer) => {
@@ -145,6 +154,7 @@ export function CustomerList() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Summary</p>
             <h2 className="text-sm text-gray-600 dark:text-gray-300">Newly Registered Customers</h2>
+            <p className="text-xs text-indigo-600/80 dark:text-indigo-300/80 mt-1">{summaryPeriodLabel}</p>
           </div>
           <div className="text-right">
             <div className="text-3xl font-bold text-indigo-700 dark:text-indigo-300">{response.total}</div>
