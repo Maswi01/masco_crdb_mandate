@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 import { fetchMandates, fetchPayments, fetchBranches } from '../api';
 import { useApp } from '../context/AppContext';
 
@@ -432,7 +435,7 @@ export function Reports({ mode = 'mandates' }) {
     return `"${escaped}"`;
   };
 
-  const downloadCurrentReport = () => {
+  const getReportExportData = () => {
     const today = new Date().toISOString().slice(0, 10);
 
     if (reportMode === 'payments') {
@@ -447,17 +450,12 @@ export function Reports({ mode = 'mandates' }) {
         payment.status || '',
       ]);
 
-      const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `payments-report-${today}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      return;
+      return {
+        fileBaseName: `payments-report-${today}`,
+        title: 'Payments Report',
+        headers,
+        rows,
+      };
     }
 
     const headers = [
@@ -492,16 +490,54 @@ export function Reports({ mode = 'mandates' }) {
       ];
     });
 
-    const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `mandates-report-${today}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    return {
+      fileBaseName: `mandates-report-${today}`,
+      title: 'Mandates Report',
+      headers,
+      rows,
+    };
+  };
+
+  const downloadCurrentReport = (format) => {
+    const { fileBaseName, title, headers, rows } = getReportExportData();
+
+    if (format === 'csv') {
+      const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${fileBaseName}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (format === 'excel') {
+      const worksheetData = [headers, ...rows];
+      const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Report');
+      XLSX.writeFile(workbook, `${fileBaseName}.xlsx`);
+      return;
+    }
+
+    if (format === 'pdf') {
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      doc.setFontSize(12);
+      doc.text(title, 40, 36);
+      autoTable(doc, {
+        head: [headers],
+        body: rows,
+        startY: 48,
+        styles: { fontSize: 8, cellPadding: 4 },
+        headStyles: { fillColor: [79, 70, 229] },
+        margin: { left: 20, right: 20 },
+      });
+      doc.save(`${fileBaseName}.pdf`);
+    }
   };
 
   return (
@@ -520,10 +556,24 @@ export function Reports({ mode = 'mandates' }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={downloadCurrentReport}
+            onClick={() => downloadCurrentReport('pdf')}
             className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
           >
-            Download Report
+            Download PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadCurrentReport('excel')}
+            className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Download Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadCurrentReport('csv')}
+            className="text-xs md:text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Download CSV
           </button>
           <button
             type="button"
