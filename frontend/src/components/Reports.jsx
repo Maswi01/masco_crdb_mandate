@@ -319,6 +319,17 @@ export function Reports({ mode = 'mandates' }) {
   const renderPagination = (currentPage, totalPages, onPageChange, totalRows) => {
     if (totalRows === 0) return null;
 
+    const pageButtons = [];
+    const windowSize = 5;
+    const half = Math.floor(windowSize / 2);
+    let start = Math.max(1, currentPage - half);
+    let end = Math.min(totalPages, start + windowSize - 1);
+    start = Math.max(1, end - windowSize + 1);
+
+    for (let i = start; i <= end; i += 1) {
+      pageButtons.push(i);
+    }
+
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
         <div className="text-xs md:text-sm text-gray-600 dark:text-gray-300">
@@ -341,6 +352,45 @@ export function Reports({ mode = 'mandates' }) {
           >
             Prev
           </button>
+          {start > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => onPageChange(1)}
+                className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 hover:bg-white dark:hover:bg-gray-800"
+              >
+                1
+              </button>
+              {start > 2 && <span className="px-1 text-xs text-gray-500">...</span>}
+            </>
+          )}
+          {pageButtons.map((pageNo) => (
+            <button
+              key={pageNo}
+              type="button"
+              onClick={() => onPageChange(pageNo)}
+              className={`px-2 py-1 text-xs md:text-sm rounded border ${
+                currentPage === pageNo
+                  ? 'bg-indigo-600 border-indigo-600 text-white'
+                  : 'border-gray-300 dark:border-gray-600 hover:bg-white dark:hover:bg-gray-800'
+              }`}
+              aria-current={currentPage === pageNo ? 'page' : undefined}
+            >
+              {pageNo}
+            </button>
+          ))}
+          {end < totalPages && (
+            <>
+              {end < totalPages - 1 && <span className="px-1 text-xs text-gray-500">...</span>}
+              <button
+                type="button"
+                onClick={() => onPageChange(totalPages)}
+                className="px-2 py-1 text-xs md:text-sm rounded border border-gray-300 dark:border-gray-600 hover:bg-white dark:hover:bg-gray-800"
+              >
+                {totalPages}
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
