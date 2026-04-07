@@ -15,23 +15,58 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func corsMiddleware(next http.Handler) http.Handler {
+func parseAllowedOrigins(raw string) map[string]struct{} {
+	allowed := make(map[string]struct{})
+	for _, candidate := range strings.Split(raw, ",") {
+		origin := strings.TrimSpace(candidate)
+		if origin != "" {
+			allowed[origin] = struct{}{}
+		}
+	}
+	return allowed
+}
+
+func originMatchesHost(origin, host string) bool {
+	if origin == "" || host == "" {
+		return false
+	}
+	return origin == "http://"+host || origin == "https://"+host
+}
+
+func corsMiddleware(allowedOrigins map[string]struct{}) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
+		w.Header().Add("Vary", "Origin")
+
+		allowOrigin := false
 		if origin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
+			if len(allowedOrigins) == 0 {
+				allowOrigin = originMatchesHost(origin, r.Host)
+			} else {
+				_, allowOrigin = allowedOrigins[origin]
+			}
 		}
-		w.Header().Set("Access-Control-Allow-Credentials", "true")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+
+		if allowOrigin {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+		}
 
 		if r.Method == http.MethodOptions {
+			if origin != "" && !allowOrigin {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 
 		next.ServeHTTP(w, r)
 	})
+}
 }
 
 func resolveFrontendDistDir() string {
@@ -101,6 +136,7 @@ func main() {
 	}
 
 	cfg := config.LoadConfig()
+	allowedOrigins := parseAllowedOrigins(cfg.AllowedCORS)
 
 	db, err := OpenDB(cfg)
 	if err != nil {
@@ -112,7 +148,7 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
-	r.Use(corsMiddleware)
+	r.Use(corsMiddleware(allowedOrigins))
 	r.Use(handlers.RateLimitMiddleware(100, 5*time.Minute))
 
 	frontendDistDir := resolveFrontendDistDir()
@@ -252,8 +288,8 @@ func main() {
 		r.With(handlers.RequirePermission("system.read")).Post("/api/system/terminal", systemHandler.Terminal)
 	})
 
-	log.Println("Backend listening on :8080")
-	if err := http.ListenAndServe(":8080", r); err != nil {
+	log.Printf("Backend listening on %s", cfg.ListenAddr)
+	if err := http.ListenAndServe(cfg.ListenAddr, r); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
