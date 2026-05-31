@@ -11,3 +11,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App initialPage={initialPage} />
   </React.StrictMode>
 );
+
+// PWA service worker registration (production only).
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  import('virtual:pwa-register')
+    .then(({ registerSW }) => {
+      registerSW({ immediate: true });
+    })
+    .catch(() => {
+      // Ignore: PWA registration is non-critical.
+    });
+}
