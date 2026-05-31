@@ -383,33 +383,58 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		mandateIDs = append(mandateIDs, rec.MandateID)
 	}
 
+	// Build a quick lookup of each mandate's start date so we can bucket
+	// payments by installment cycle rather than calendar month. A payment
+	// belongs to installment i if its date falls in
+	// [startDate + i months, startDate + (i+1) months). For a mandate that
+	// starts on the 19th, that means 19 Apr ... 18 May counts as April.
+	startByMandate := make(map[int]time.Time, len(recs))
+	for _, rec := range recs {
+		startByMandate[rec.MandateID] = rec.StartDate
+	}
+
 	paidByMandateMonth := make(map[int]map[string]float64)
 	if len(mandateIDs) > 0 {
 		payQuery := `
-			SELECT mandate_id, DATE_FORMAT(payment_date, '%Y-%m') AS m, SUM(amount)
+			SELECT mandate_id, payment_date, amount
 			FROM payments
 			WHERE payment_date IS NOT NULL
 			  AND status NOT IN ('Failed', 'Reversed', 'Cancelled')
 			  AND mandate_id IN (` + inClausePlaceholders(len(mandateIDs)) + `)
-			GROUP BY mandate_id, m
 		`
 		pRows, perr := h.DB.Query(payQuery, mandateIDs...)
 		if perr == nil {
 			defer pRows.Close()
 			for pRows.Next() {
 				var mid int
-				var monthStr sql.NullString
+				var payDate sql.NullTime
 				var amt sql.NullFloat64
-				if err := pRows.Scan(&mid, &monthStr, &amt); err != nil {
+				if err := pRows.Scan(&mid, &payDate, &amt); err != nil {
 					continue
 				}
-				if !monthStr.Valid {
+				if !payDate.Valid {
 					continue
 				}
+				start, ok := startByMandate[mid]
+				if !ok {
+					continue
+				}
+				// Months elapsed between start and payment date, adjusted so
+				// that a payment before the start-day of the month still
+				// belongs to the previous installment cycle.
+				diff := (payDate.Time.Year()-start.Year())*12 + int(payDate.Time.Month()-start.Month())
+				if payDate.Time.Day() < start.Day() {
+					diff--
+				}
+				if diff < 0 {
+					diff = 0
+				}
+				bucket := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, diff, 0)
+				label := bucket.Format("2006-01")
 				if _, ok := paidByMandateMonth[mid]; !ok {
 					paidByMandateMonth[mid] = make(map[string]float64)
 				}
-				paidByMandateMonth[mid][monthStr.String] += amt.Float64
+				paidByMandateMonth[mid][label] += amt.Float64
 			}
 		}
 	}

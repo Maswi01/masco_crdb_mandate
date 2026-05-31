@@ -96,7 +96,7 @@ function CohortTable({ cohort, filterRow }) {
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">S/N</th>
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left min-w-[180px]">Name</th>
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Check No</th>
-              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Loan ID</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Branch</th>
               {labels.map((m) => (
                 <th key={m} colSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-center bg-emerald-600 text-white">
                   {formatMonthLabel(m)}
@@ -148,7 +148,7 @@ function CohortTable({ cohort, filterRow }) {
                     {row.check_number || '-'}
                   </td>
                   <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 whitespace-nowrap text-gray-700 dark:text-gray-200">
-                    {row.loan_id || '-'}
+                    {row.branch_name || '-'}
                   </td>
                   {labels.map((label) => {
                     const m = monthMap.get(label);
