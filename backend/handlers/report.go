@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -232,6 +233,7 @@ type MonthlyCollectionMonth struct {
 	Month    string  `json:"month"`
 	Expected float64 `json:"expected"`
 	Paid     float64 `json:"paid"`
+	HasPaid  bool    `json:"has_paid"`
 }
 
 type MonthlyCollectionRow struct {
@@ -251,6 +253,13 @@ type MonthlyCollectionRow struct {
 	Months            []MonthlyCollectionMonth `json:"months"`
 }
 
+type MonthlyCollectionCohort struct {
+	Month       string                 `json:"month"`
+	MaxMonths   int                    `json:"max_months"`
+	MonthLabels []string               `json:"month_labels"`
+	Rows        []MonthlyCollectionRow `json:"rows"`
+}
+
 func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	userIDAny := r.Context().Value(UserIDKey)
@@ -267,8 +276,8 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	}
 
 	now := time.Now()
-	defaultFrom := time.Date(now.Year(), now.Month()-2, 1, 0, 0, 0, 0, time.UTC)
-	defaultTo := time.Date(now.Year(), now.Month()+9, 1, 0, 0, 0, 0, time.UTC)
+	defaultFrom := time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC)
+	defaultTo := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	from := defaultFrom
 	to := defaultTo
 	if s := strings.TrimSpace(r.URL.Query().Get("from")); s != "" {
@@ -284,14 +293,13 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	if to.Before(from) {
 		to = from
 	}
-	// Cap range to avoid runaway responses (max 24 months)
 	if to.AddDate(0, -24, 0).After(from) {
 		to = from.AddDate(0, 24, 0)
 	}
 
-	months := make([]string, 0)
+	cohortMonths := make([]string, 0)
 	for cur := from; !cur.After(to); cur = cur.AddDate(0, 1, 0) {
-		months = append(months, cur.Format("2006-01"))
+		cohortMonths = append(cohortMonths, cur.Format("2006-01"))
 	}
 
 	query := `
@@ -303,13 +311,18 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		LEFT JOIN customers c ON m.customer_id = c.id
 		LEFT JOIN branches b ON c.branch_id = b.id
 		WHERE m.status IN ('Active', 'Fully Paid')
+		  AND m.start_date >= ?
+		  AND m.start_date < ?
 	`
-	args := make([]any, 0)
+	args := []any{
+		from.Format("2006-01-02"),
+		to.AddDate(0, 1, 0).Format("2006-01-02"),
+	}
 	if !hasAllBranches {
 		if len(branchIDs) == 0 {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"from": from.Format("2006-01"), "to": to.Format("2006-01"),
-				"months": months, "rows": []MonthlyCollectionRow{},
+				"cohorts": []MonthlyCollectionCohort{},
 			})
 			return
 		}
@@ -399,20 +412,35 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	out := make([]MonthlyCollectionRow, 0, len(recs))
+	cohortMap := make(map[string]*MonthlyCollectionCohort)
 	for _, rec := range recs {
 		startMonth := time.Date(rec.StartDate.Year(), rec.StartDate.Month(), 1, 0, 0, 0, 0, time.UTC)
-		endMonth := time.Date(rec.EndDate.Year(), rec.EndDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+		cohortKey := startMonth.Format("2006-01")
 
-		entries := make([]MonthlyCollectionMonth, 0, len(months))
-		for _, m := range months {
-			mt, _ := time.Parse("2006-01", m)
-			entry := MonthlyCollectionMonth{Month: m}
-			if !mt.Before(startMonth) && !mt.After(endMonth) {
-				entry.Expected = rec.InstallmentAmount
+		// Number of installments
+		n := 1
+		if rec.InstallmentAmount > 0 {
+			n = int(math.Ceil(rec.TotalAmount / rec.InstallmentAmount))
+			if n < 1 {
+				n = 1
 			}
-			if paid, ok := paidByMandateMonth[rec.MandateID][m]; ok {
+		}
+
+		entries := make([]MonthlyCollectionMonth, 0, n)
+		for i := 0; i < n; i++ {
+			mt := startMonth.AddDate(0, i, 0)
+			label := mt.Format("2006-01")
+			expected := rec.InstallmentAmount
+			if i == n-1 {
+				last := rec.TotalAmount - rec.InstallmentAmount*float64(n-1)
+				if last > 0 && last < rec.InstallmentAmount {
+					expected = last
+				}
+			}
+			entry := MonthlyCollectionMonth{Month: label, Expected: expected}
+			if paid, ok := paidByMandateMonth[rec.MandateID][label]; ok {
 				entry.Paid = paid
+				entry.HasPaid = true
 			}
 			entries = append(entries, entry)
 		}
@@ -423,7 +451,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			loanID = fmt.Sprintf("%s-%d", first, rec.MandateID)
 		}
 
-		out = append(out, MonthlyCollectionRow{
+		row := MonthlyCollectionRow{
 			MandateID:         rec.MandateID,
 			CustomerID:        rec.CustomerID,
 			CustomerName:      rec.CustomerName,
@@ -438,13 +466,37 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			Frequency:         rec.Frequency,
 			Status:            rec.Status,
 			Months:            entries,
-		})
+		}
+
+		coh, ok := cohortMap[cohortKey]
+		if !ok {
+			coh = &MonthlyCollectionCohort{Month: cohortKey}
+			cohortMap[cohortKey] = coh
+		}
+		if n > coh.MaxMonths {
+			coh.MaxMonths = n
+		}
+		coh.Rows = append(coh.Rows, row)
+	}
+
+	cohorts := make([]MonthlyCollectionCohort, 0, len(cohortMap))
+	for _, m := range cohortMonths {
+		coh, ok := cohortMap[m]
+		if !ok {
+			continue
+		}
+		startMonth, _ := time.Parse("2006-01", coh.Month)
+		labels := make([]string, 0, coh.MaxMonths)
+		for i := 0; i < coh.MaxMonths; i++ {
+			labels = append(labels, startMonth.AddDate(0, i, 0).Format("2006-01"))
+		}
+		coh.MonthLabels = labels
+		cohorts = append(cohorts, *coh)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"from":   from.Format("2006-01"),
-		"to":     to.Format("2006-01"),
-		"months": months,
-		"rows":   out,
+		"from":    from.Format("2006-01"),
+		"to":      to.Format("2006-01"),
+		"cohorts": cohorts,
 	})
 }
