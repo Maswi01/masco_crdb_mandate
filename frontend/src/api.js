@@ -192,6 +192,16 @@ export async function fetchPayments(authToken) {
   return handleResponse(res);
 }
 
+export async function fetchMonthlyCollection(authToken, { from, to } = {}) {
+  const params = new URLSearchParams();
+  if (from) params.append('from', from);
+  if (to) params.append('to', to);
+  const qs = params.toString();
+  const url = `${API_BASE_URL}/api/reports/monthly-collection${qs ? `?${qs}` : ''}`;
+  const res = await fetch(url, { headers: getAuthHeaders(authToken) });
+  return handleResponse(res);
+}
+
 export async function createMandate(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/mandates`, {
     method: 'POST',

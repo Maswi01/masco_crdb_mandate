@@ -249,6 +249,7 @@ func main() {
 
 		// Payment routes
 		r.With(handlers.RequirePermission("reports.read")).Get("/api/payments", reportHandler.ListPaymentsReport)
+		r.With(handlers.RequirePermission("reports.read")).Get("/api/reports/monthly-collection", reportHandler.MonthlyCollectionReport)
 
 		// Users management
 		r.With(handlers.RequirePermission("users.manage")).Get("/api/users", usersHandler.ListUsers)

@@ -26,7 +26,8 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
     const isActive =
       (reportKey === 'customers' && currentPage === 'customerReports') ||
       (reportKey === 'mandates' && currentPage === 'mandateReports') ||
-      (reportKey === 'payments' && currentPage === 'paymentReports');
+      (reportKey === 'payments' && currentPage === 'paymentReports') ||
+      (reportKey === 'monthlyCollection' && currentPage === 'monthlyCollectionReport');
 
     return `w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
       isActive
@@ -38,7 +39,8 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
   const officeReportsIsActive =
     currentPage === 'mandateReports' ||
     currentPage === 'paymentReports' ||
-    currentPage === 'customerReports';
+    currentPage === 'customerReports' ||
+    currentPage === 'monthlyCollectionReport';
   const officeReportsLabelClasses = `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold ${
     officeReportsIsActive
       ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20'
@@ -134,6 +136,15 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 className={reportSubItemClasses('payments')}
               >
                 Payments
+              </button>
+              <button
+                id="nav_reports_monthly_collection"
+                name="nav_reports_monthly_collection"
+                type="button"
+                onClick={() => setCurrentPage('monthlyCollectionReport')}
+                className={reportSubItemClasses('monthlyCollection')}
+              >
+                Monthly Collection
               </button>
             </div>
           </div>
@@ -389,6 +400,18 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                       className={reportSubItemClasses('payments')}
                     >
                       Payments
+                    </button>
+                    <button
+                      id="nav_reports_monthly_collection_mobile"
+                      name="nav_reports_monthly_collection_mobile"
+                      type="button"
+                      onClick={() => {
+                        setCurrentPage('monthlyCollectionReport');
+                        setSidebarOpen(false);
+                      }}
+                      className={reportSubItemClasses('monthlyCollection')}
+                    >
+                      Monthly Collection
                     </button>
                   </div>
                 </div>

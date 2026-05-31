@@ -3,7 +3,9 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -224,4 +226,225 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 	}
 
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+type MonthlyCollectionMonth struct {
+	Month    string  `json:"month"`
+	Expected float64 `json:"expected"`
+	Paid     float64 `json:"paid"`
+}
+
+type MonthlyCollectionRow struct {
+	MandateID         int                      `json:"mandate_id"`
+	CustomerID        int                      `json:"customer_id"`
+	CustomerName      string                   `json:"customer_name"`
+	CheckNumber       string                   `json:"check_number"`
+	BranchName        string                   `json:"branch_name"`
+	LoanID            string                   `json:"loan_id"`
+	InstallmentAmount float64                  `json:"installment_amount"`
+	TotalAmount       float64                  `json:"total_amount"`
+	StartDate         string                   `json:"start_date"`
+	EndDate           string                   `json:"end_date"`
+	FrequencyType     string                   `json:"frequency_type"`
+	Frequency         int                      `json:"frequency"`
+	Status            string                   `json:"status"`
+	Months            []MonthlyCollectionMonth `json:"months"`
+}
+
+func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	userIDAny := r.Context().Value(UserIDKey)
+	userID, ok := userIDAny.(int)
+	if !ok || userID <= 0 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		http.Error(w, "failed to resolve branch access", http.StatusForbidden)
+		return
+	}
+
+	now := time.Now()
+	defaultFrom := time.Date(now.Year(), now.Month()-2, 1, 0, 0, 0, 0, time.UTC)
+	defaultTo := time.Date(now.Year(), now.Month()+9, 1, 0, 0, 0, 0, time.UTC)
+	from := defaultFrom
+	to := defaultTo
+	if s := strings.TrimSpace(r.URL.Query().Get("from")); s != "" {
+		if v, e := time.Parse("2006-01", s); e == nil {
+			from = time.Date(v.Year(), v.Month(), 1, 0, 0, 0, 0, time.UTC)
+		}
+	}
+	if s := strings.TrimSpace(r.URL.Query().Get("to")); s != "" {
+		if v, e := time.Parse("2006-01", s); e == nil {
+			to = time.Date(v.Year(), v.Month(), 1, 0, 0, 0, 0, time.UTC)
+		}
+	}
+	if to.Before(from) {
+		to = from
+	}
+	// Cap range to avoid runaway responses (max 24 months)
+	if to.AddDate(0, -24, 0).After(from) {
+		to = from.AddDate(0, 24, 0)
+	}
+
+	months := make([]string, 0)
+	for cur := from; !cur.After(to); cur = cur.AddDate(0, 1, 0) {
+		months = append(months, cur.Format("2006-01"))
+	}
+
+	query := `
+		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
+			m.start_date, m.end_date, m.frequency, m.frequency_type, m.status,
+			TRIM(CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname)) AS customer_name,
+			c.check_number, IFNULL(b.branch_name, '') AS branch_name
+		FROM mandates m
+		LEFT JOIN customers c ON m.customer_id = c.id
+		LEFT JOIN branches b ON c.branch_id = b.id
+		WHERE m.status IN ('Active', 'Fully Paid')
+	`
+	args := make([]any, 0)
+	if !hasAllBranches {
+		if len(branchIDs) == 0 {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"from": from.Format("2006-01"), "to": to.Format("2006-01"),
+				"months": months, "rows": []MonthlyCollectionRow{},
+			})
+			return
+		}
+		query += " AND c.branch_id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+		for _, id := range branchIDs {
+			args = append(args, id)
+		}
+	}
+	query += " ORDER BY customer_name"
+
+	rows, err := h.DB.Query(query, args...)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to fetch mandates"})
+		return
+	}
+	defer rows.Close()
+
+	type mandateRec struct {
+		MandateID         int
+		CustomerID        int
+		TotalAmount       float64
+		InstallmentAmount float64
+		StartDate         time.Time
+		EndDate           time.Time
+		Frequency         int
+		FrequencyType     string
+		Status            string
+		CustomerName      string
+		CheckNumber       string
+		BranchName        string
+	}
+
+	recs := make([]mandateRec, 0)
+	mandateIDs := make([]any, 0)
+	for rows.Next() {
+		var rec mandateRec
+		var customerName, checkNumber, branchName sql.NullString
+		if err := rows.Scan(
+			&rec.MandateID, &rec.CustomerID, &rec.TotalAmount, &rec.InstallmentAmount,
+			&rec.StartDate, &rec.EndDate, &rec.Frequency, &rec.FrequencyType, &rec.Status,
+			&customerName, &checkNumber, &branchName,
+		); err != nil {
+			continue
+		}
+		if customerName.Valid {
+			rec.CustomerName = strings.Join(strings.Fields(customerName.String), " ")
+		}
+		if checkNumber.Valid {
+			rec.CheckNumber = checkNumber.String
+		}
+		if branchName.Valid {
+			rec.BranchName = branchName.String
+		}
+		recs = append(recs, rec)
+		mandateIDs = append(mandateIDs, rec.MandateID)
+	}
+
+	paidByMandateMonth := make(map[int]map[string]float64)
+	if len(mandateIDs) > 0 {
+		payQuery := `
+			SELECT mandate_id, DATE_FORMAT(payment_date, '%Y-%m') AS m, SUM(amount)
+			FROM payments
+			WHERE payment_date IS NOT NULL
+			  AND status NOT IN ('Failed', 'Reversed', 'Cancelled')
+			  AND mandate_id IN (` + inClausePlaceholders(len(mandateIDs)) + `)
+			GROUP BY mandate_id, m
+		`
+		pRows, perr := h.DB.Query(payQuery, mandateIDs...)
+		if perr == nil {
+			defer pRows.Close()
+			for pRows.Next() {
+				var mid int
+				var monthStr sql.NullString
+				var amt sql.NullFloat64
+				if err := pRows.Scan(&mid, &monthStr, &amt); err != nil {
+					continue
+				}
+				if !monthStr.Valid {
+					continue
+				}
+				if _, ok := paidByMandateMonth[mid]; !ok {
+					paidByMandateMonth[mid] = make(map[string]float64)
+				}
+				paidByMandateMonth[mid][monthStr.String] += amt.Float64
+			}
+		}
+	}
+
+	out := make([]MonthlyCollectionRow, 0, len(recs))
+	for _, rec := range recs {
+		startMonth := time.Date(rec.StartDate.Year(), rec.StartDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+		endMonth := time.Date(rec.EndDate.Year(), rec.EndDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+		entries := make([]MonthlyCollectionMonth, 0, len(months))
+		for _, m := range months {
+			mt, _ := time.Parse("2006-01", m)
+			entry := MonthlyCollectionMonth{Month: m}
+			if !mt.Before(startMonth) && !mt.After(endMonth) {
+				entry.Expected = rec.InstallmentAmount
+			}
+			if paid, ok := paidByMandateMonth[rec.MandateID][m]; ok {
+				entry.Paid = paid
+			}
+			entries = append(entries, entry)
+		}
+
+		loanID := fmt.Sprintf("L-%d", rec.MandateID)
+		if rec.BranchName != "" {
+			first := strings.ToLower(strings.Fields(rec.BranchName)[0])
+			loanID = fmt.Sprintf("%s-%d", first, rec.MandateID)
+		}
+
+		out = append(out, MonthlyCollectionRow{
+			MandateID:         rec.MandateID,
+			CustomerID:        rec.CustomerID,
+			CustomerName:      rec.CustomerName,
+			CheckNumber:       rec.CheckNumber,
+			BranchName:        rec.BranchName,
+			LoanID:            loanID,
+			InstallmentAmount: rec.InstallmentAmount,
+			TotalAmount:       rec.TotalAmount,
+			StartDate:         rec.StartDate.Format("2006-01-02"),
+			EndDate:           rec.EndDate.Format("2006-01-02"),
+			FrequencyType:     rec.FrequencyType,
+			Frequency:         rec.Frequency,
+			Status:            rec.Status,
+			Months:            entries,
+		})
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"from":   from.Format("2006-01"),
+		"to":     to.Format("2006-01"),
+		"months": months,
+		"rows":   out,
+	})
 }
