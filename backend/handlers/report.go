@@ -277,8 +277,8 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	}
 
 	now := time.Now()
-	defaultFrom := time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC)
-	defaultTo := time.Date(now.Year(), now.Month()+12, 1, 0, 0, 0, 0, time.UTC)
+	defaultTo := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+	defaultFrom := defaultTo.AddDate(0, -23, 0)
 	from := defaultFrom
 	to := defaultTo
 	if s := strings.TrimSpace(r.URL.Query().Get("from")); s != "" {
