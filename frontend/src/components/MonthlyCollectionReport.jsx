@@ -68,7 +68,10 @@ function CohortTable({ cohort, filterRow }) {
       if (!m) return s;
       const expected = Number(m.expected || 0);
       const paid = Number(m.paid || 0);
-      return s + Math.max(0, expected - paid);
+      const outstanding = Number(
+        m.outstanding !== undefined ? m.outstanding : Math.max(0, expected - paid),
+      );
+      return s + outstanding;
     }, 0),
   );
   const grandPaid = rowTotals.reduce((s, r) => s + r.totalPaid, 0);
@@ -158,8 +161,11 @@ function CohortTable({ cohort, filterRow }) {
                     }
                     const expected = Number(m.expected || 0);
                     const paid = Number(m.paid || 0);
-                    const fullyPaid = paid + 0.5 >= expected && expected > 0;
-                    const outstanding = Math.max(0, expected - paid);
+                    const outstanding = Number(
+                      m.outstanding !== undefined ? m.outstanding : Math.max(0, expected - paid),
+                    );
+                    const fullyPaid = expected > 0 && outstanding <= 0.5;
+                    const partiallyPaid = !fullyPaid && paid > 0;
 
                     return (
                       <React.Fragment key={label}>
@@ -168,7 +174,7 @@ function CohortTable({ cohort, filterRow }) {
                         </td>
                         <td className={`px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-center whitespace-nowrap ${
                           fullyPaid ? 'bg-emerald-50 dark:bg-emerald-900/20' :
-                          paid > 0 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 font-semibold' :
+                          partiallyPaid ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 font-semibold' :
                           'text-gray-700 dark:text-gray-200'
                         }`}>
                           {fullyPaid ? (

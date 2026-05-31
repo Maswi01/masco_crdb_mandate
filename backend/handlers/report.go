@@ -230,10 +230,11 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 }
 
 type MonthlyCollectionMonth struct {
-	Month    string  `json:"month"`
-	Expected float64 `json:"expected"`
-	Paid     float64 `json:"paid"`
-	HasPaid  bool    `json:"has_paid"`
+	Month       string  `json:"month"`
+	Expected    float64 `json:"expected"`
+	Paid        float64 `json:"paid"`
+	Outstanding float64 `json:"outstanding"`
+	HasPaid     bool    `json:"has_paid"`
 }
 
 type MonthlyCollectionRow struct {
@@ -304,7 +305,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 
 	query := `
 		SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
-			m.start_date, m.end_date, m.frequency, m.frequency_type, m.status,
+			m.start_date, m.end_date, m.frequency, m.frequency_type, m.status, m.updated_at,
 			TRIM(CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname)) AS customer_name,
 			c.check_number, IFNULL(b.branch_name, '') AS branch_name
 		FROM mandates m
@@ -351,6 +352,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		Frequency         int
 		FrequencyType     string
 		Status            string
+		UpdatedAt         time.Time
 		CustomerName      string
 		CheckNumber       string
 		BranchName        string
@@ -363,7 +365,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		var customerName, checkNumber, branchName sql.NullString
 		if err := rows.Scan(
 			&rec.MandateID, &rec.CustomerID, &rec.TotalAmount, &rec.InstallmentAmount,
-			&rec.StartDate, &rec.EndDate, &rec.Frequency, &rec.FrequencyType, &rec.Status,
+			&rec.StartDate, &rec.EndDate, &rec.Frequency, &rec.FrequencyType, &rec.Status, &rec.UpdatedAt,
 			&customerName, &checkNumber, &branchName,
 		); err != nil {
 			continue
@@ -426,6 +428,29 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			}
 		}
 
+		// Cancelled mandates: drop expected installments after the cancellation
+		// month and drop the row entirely if no payments were ever received.
+		isCancelled := strings.EqualFold(rec.Status, "Cancelled")
+		cutoffIdx := n // exclusive upper bound on expected installments
+		if isCancelled {
+			totalPaid := 0.0
+			for _, v := range paidByMandateMonth[rec.MandateID] {
+				totalPaid += v
+			}
+			if totalPaid <= 0 {
+				continue
+			}
+			cancelMonth := time.Date(rec.UpdatedAt.Year(), rec.UpdatedAt.Month(), 1, 0, 0, 0, 0, time.UTC)
+			diff := (cancelMonth.Year()-startMonth.Year())*12 + int(cancelMonth.Month()-startMonth.Month())
+			cutoffIdx = diff + 1 // include the cancellation month
+			if cutoffIdx < 1 {
+				cutoffIdx = 1
+			}
+			if cutoffIdx > n {
+				cutoffIdx = n
+			}
+		}
+
 		entries := make([]MonthlyCollectionMonth, 0, n)
 		for i := 0; i < n; i++ {
 			mt := startMonth.AddDate(0, i, 0)
@@ -437,6 +462,9 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 					expected = last
 				}
 			}
+			if i >= cutoffIdx {
+				expected = 0
+			}
 			entry := MonthlyCollectionMonth{Month: label, Expected: expected}
 			if paid, ok := paidByMandateMonth[rec.MandateID][label]; ok {
 				entry.Paid = paid
@@ -445,10 +473,41 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			entries = append(entries, entry)
 		}
 
+		// Carry-over: allocate total payments across installments in order,
+		// so an overpayment in month N retires shortfalls from earlier months.
+		remaining := 0.0
+		for _, e := range entries {
+			remaining += e.Paid
+		}
+		for i := range entries {
+			alloc := entries[i].Expected
+			if alloc > remaining {
+				alloc = remaining
+			}
+			if alloc < 0 {
+				alloc = 0
+			}
+			entries[i].Outstanding = entries[i].Expected - alloc
+			if entries[i].Outstanding < 0 {
+				entries[i].Outstanding = 0
+			}
+			remaining -= alloc
+		}
+
 		loanID := fmt.Sprintf("L-%d", rec.MandateID)
 		if rec.BranchName != "" {
 			first := strings.ToLower(strings.Fields(rec.BranchName)[0])
 			loanID = fmt.Sprintf("%s-%d", first, rec.MandateID)
+		}
+
+		// Cancelled mandates are written off at cancellation: the effective
+		// obligation equals what was actually paid, so Balance is zero.
+		effectiveTotal := rec.TotalAmount
+		if isCancelled {
+			effectiveTotal = 0
+			for _, e := range entries {
+				effectiveTotal += e.Paid
+			}
 		}
 
 		row := MonthlyCollectionRow{
@@ -459,7 +518,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			BranchName:        rec.BranchName,
 			LoanID:            loanID,
 			InstallmentAmount: rec.InstallmentAmount,
-			TotalAmount:       rec.TotalAmount,
+			TotalAmount:       effectiveTotal,
 			StartDate:         rec.StartDate.Format("2006-01-02"),
 			EndDate:           rec.EndDate.Format("2006-01-02"),
 			FrequencyType:     rec.FrequencyType,
