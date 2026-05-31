@@ -452,6 +452,15 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 				n = 1
 			}
 		}
+		// Cap n by the mandate's actual end_date so a bad installment/total
+		// ratio cannot stretch the cohort past the longest real schedule.
+		if !rec.EndDate.IsZero() && rec.EndDate.After(rec.StartDate) {
+			endMonth := time.Date(rec.EndDate.Year(), rec.EndDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+			maxN := (endMonth.Year()-startMonth.Year())*12 + int(endMonth.Month()-startMonth.Month()) + 1
+			if maxN >= 1 && maxN < n {
+				n = maxN
+			}
+		}
 
 		// Cancelled mandates: drop expected installments after the cancellation
 		// month and drop the row entirely if no payments were ever received.
