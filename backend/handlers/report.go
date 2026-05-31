@@ -277,7 +277,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 
 	now := time.Now()
 	defaultFrom := time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, time.UTC)
-	defaultTo := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	defaultTo := time.Date(now.Year(), now.Month()+12, 1, 0, 0, 0, 0, time.UTC)
 	from := defaultFrom
 	to := defaultTo
 	if s := strings.TrimSpace(r.URL.Query().Get("from")); s != "" {
@@ -310,7 +310,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		FROM mandates m
 		LEFT JOIN customers c ON m.customer_id = c.id
 		LEFT JOIN branches b ON c.branch_id = b.id
-		WHERE m.status IN ('Active', 'Fully Paid')
+		WHERE m.status NOT IN ('Waiting Approval', 'Rejected')
 		  AND m.start_date >= ?
 		  AND m.start_date < ?
 	`

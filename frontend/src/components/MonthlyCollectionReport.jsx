@@ -46,6 +46,35 @@ function CohortTable({ cohort, filterRow }) {
   if (rows.length === 0) return null;
   const labels = cohort.month_labels || [];
 
+  // Per-row + grand totals
+  const rowTotals = rows.map((row) => {
+    const totalPaid = (row.months || []).reduce((s, m) => s + Number(m.paid || 0), 0);
+    const totalAmount = Number(row.total_amount || 0);
+    return {
+      totalPaid,
+      totalAmount,
+      balance: Math.max(0, totalAmount - totalPaid),
+    };
+  });
+  const monthPaidTotals = labels.map((label) =>
+    rows.reduce((s, row) => {
+      const m = (row.months || []).find((x) => x.month === label);
+      return s + Number(m?.paid || 0);
+    }, 0),
+  );
+  const monthOutTotals = labels.map((label) =>
+    rows.reduce((s, row) => {
+      const m = (row.months || []).find((x) => x.month === label);
+      if (!m) return s;
+      const expected = Number(m.expected || 0);
+      const paid = Number(m.paid || 0);
+      return s + Math.max(0, expected - paid);
+    }, 0),
+  );
+  const grandPaid = rowTotals.reduce((s, r) => s + r.totalPaid, 0);
+  const grandAmount = rowTotals.reduce((s, r) => s + r.totalAmount, 0);
+  const grandBalance = rowTotals.reduce((s, r) => s + r.balance, 0);
+
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
@@ -60,21 +89,20 @@ function CohortTable({ cohort, filterRow }) {
         <table className="text-xs border-collapse min-w-full">
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200">
-              <th className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">S/N</th>
-              <th className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left min-w-[180px]">Name</th>
-              <th className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Check No</th>
-              <th className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Loan ID</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">S/N</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left min-w-[180px]">Name</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Check No</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Loan ID</th>
               {labels.map((m) => (
                 <th key={m} colSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-center bg-emerald-600 text-white">
                   {formatMonthLabel(m)}
                 </th>
               ))}
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right bg-indigo-600 text-white">Total Paid</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right bg-indigo-600 text-white">Total Amount</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right bg-indigo-600 text-white">Balance</th>
             </tr>
             <tr className="bg-slate-50 dark:bg-slate-800/60 text-gray-700 dark:text-gray-200">
-              <th className="px-2 py-1 border border-gray-200 dark:border-gray-700"></th>
-              <th className="px-2 py-1 border border-gray-200 dark:border-gray-700"></th>
-              <th className="px-2 py-1 border border-gray-200 dark:border-gray-700"></th>
-              <th className="px-2 py-1 border border-gray-200 dark:border-gray-700"></th>
               {labels.map((m) => (
                 <React.Fragment key={m}>
                   <th className="px-2 py-1 border border-gray-200 dark:border-gray-700 text-center font-semibold bg-emerald-100 dark:bg-emerald-900/40">Paid</th>
@@ -86,11 +114,31 @@ function CohortTable({ cohort, filterRow }) {
           <tbody>
             {rows.map((row, idx) => {
               const monthMap = new Map((row.months || []).map((m) => [m.month, m]));
+              const totals = rowTotals[idx];
+              const status = (row.status || '').toString();
+              const isCancelled = /cancel/i.test(status);
+              const isLiquidated = /liquidat/i.test(status);
+              const rowTint = isCancelled
+                ? 'bg-rose-50/60 dark:bg-rose-900/10'
+                : isLiquidated
+                ? 'bg-sky-50/60 dark:bg-sky-900/10'
+                : '';
               return (
-                <tr key={row.mandate_id} className="hover:bg-indigo-50/40 dark:hover:bg-indigo-900/20">
+                <tr key={row.mandate_id} className={`hover:bg-indigo-50/40 dark:hover:bg-indigo-900/20 ${rowTint}`}>
                   <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-center">{idx + 1}</td>
                   <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">
-                    {row.customer_name || '-'}
+                    <div className="flex items-center gap-2">
+                      <span>{row.customer_name || '-'}</span>
+                      {(isCancelled || isLiquidated) && (
+                        <span className={`px-1.5 py-0.5 text-[10px] rounded font-semibold uppercase ${
+                          isCancelled
+                            ? 'bg-rose-200 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200'
+                            : 'bg-sky-200 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200'
+                        }`}>
+                          {status}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 whitespace-nowrap text-gray-700 dark:text-gray-200">
                     {row.check_number || '-'}
@@ -110,34 +158,65 @@ function CohortTable({ cohort, filterRow }) {
                     }
                     const expected = Number(m.expected || 0);
                     const paid = Number(m.paid || 0);
-                    const hasPaid = !!m.has_paid;
-                    const fullyPaid = hasPaid && paid + 0.5 >= expected;
-                    const partiallyPaid = hasPaid && paid > 0 && paid + 0.5 < expected;
+                    const fullyPaid = paid + 0.5 >= expected && expected > 0;
                     const outstanding = Math.max(0, expected - paid);
 
                     return (
                       <React.Fragment key={label}>
                         <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap text-gray-900 dark:text-gray-100">
-                          {hasPaid ? formatAmount(paid) : ''}
+                          {paid > 0 ? formatAmount(paid) : ''}
                         </td>
                         <td className={`px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-center whitespace-nowrap ${
                           fullyPaid ? 'bg-emerald-50 dark:bg-emerald-900/20' :
-                          partiallyPaid ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 font-semibold' :
-                          ''
+                          paid > 0 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 font-semibold' :
+                          'text-gray-700 dark:text-gray-200'
                         }`}>
                           {fullyPaid ? (
                             <Check className="inline w-4 h-4 text-emerald-600" />
-                          ) : partiallyPaid ? (
+                          ) : outstanding > 0 ? (
                             formatAmount(outstanding)
                           ) : ''}
                         </td>
                       </React.Fragment>
                     );
                   })}
+                  <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                    {formatAmount(totals.totalPaid)}
+                  </td>
+                  <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                    {formatAmount(totals.totalAmount)}
+                  </td>
+                  <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
+                    {formatAmount(totals.balance)}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
+          <tfoot>
+            <tr className="bg-slate-100 dark:bg-slate-800 text-gray-900 dark:text-gray-100 font-semibold">
+              <td colSpan={4} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right">Totals</td>
+              {labels.map((label, i) => (
+                <React.Fragment key={label}>
+                  <td className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap">
+                    {monthPaidTotals[i] > 0 ? formatAmount(monthPaidTotals[i]) : ''}
+                  </td>
+                  <td className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap">
+                    {monthOutTotals[i] > 0 ? formatAmount(monthOutTotals[i]) : ''}
+                  </td>
+                </React.Fragment>
+              ))}
+              <td className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap">
+                {formatAmount(grandPaid)}
+              </td>
+              <td className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap">
+                {formatAmount(grandAmount)}
+              </td>
+              <td className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap">
+                {formatAmount(grandBalance)}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
