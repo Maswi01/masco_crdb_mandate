@@ -539,7 +539,8 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	}
 
 	cohorts := make([]MonthlyCollectionCohort, 0, len(cohortMap))
-	for _, m := range cohortMonths {
+	for i := len(cohortMonths) - 1; i >= 0; i-- {
+		m := cohortMonths[i]
 		coh, ok := cohortMap[m]
 		if !ok {
 			continue
