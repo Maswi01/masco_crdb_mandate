@@ -26,12 +26,13 @@ function formatCohortTitle(ym) {
 
 function defaultFromMonth() {
   const d = new Date();
-  d.setMonth(d.getMonth() - 11);
+  d.setMonth(d.getMonth() - 22);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function defaultToMonth() {
   const d = new Date();
+  d.setMonth(d.getMonth() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
