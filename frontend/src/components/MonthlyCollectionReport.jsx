@@ -83,7 +83,7 @@ function CohortTable({ cohort, filterRow }) {
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
         <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-          Cohort: {formatCohortTitle(cohort.month)}
+          {formatCohortTitle(cohort.month)}
         </h3>
         <span className="text-xs text-gray-500 dark:text-gray-400">
           {rows.length} customer{rows.length === 1 ? '' : 's'}
