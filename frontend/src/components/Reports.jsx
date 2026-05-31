@@ -747,7 +747,7 @@ export function Reports({ mode = 'mandates' }) {
             </div>
           )}
         </div>
-        <div className="flex-1 min-w-[160px]">
+        <div className="flex-1 min-w-40">
           <label
             htmlFor="reports_search"
             className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1"
@@ -836,7 +836,7 @@ export function Reports({ mode = 'mandates' }) {
             </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="w-full min-w-225">
               <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
@@ -1020,7 +1020,7 @@ export function Reports({ mode = 'mandates' }) {
             </div>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="w-full min-w-225">
               <thead className="bg-gray-50 dark:bg-gray-700">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">

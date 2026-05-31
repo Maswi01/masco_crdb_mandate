@@ -94,7 +94,7 @@ function CohortTable({ cohort, filterRow }) {
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200">
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">S/N</th>
-              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left min-w-[180px]">Name</th>
+              <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left min-w-45">Name</th>
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Check No</th>
               <th rowSpan={2} className="px-2 py-2 border border-gray-200 dark:border-gray-700 text-left">Branch</th>
               {labels.map((m) => (
@@ -377,7 +377,7 @@ export function MonthlyCollectionReport() {
           placeholder="Search by name, check no, loan ID…"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 min-w-[260px]"
+          className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 min-w-65"
         />
         <select
           value={branchFilter}
