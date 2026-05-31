@@ -193,7 +193,11 @@ function CohortTable({ cohort, filterRow }) {
                     {formatAmount(totals.totalAmount)}
                   </td>
                   <td className="px-2 py-1.5 border border-gray-200 dark:border-gray-700 text-right whitespace-nowrap font-medium text-gray-900 dark:text-gray-100">
-                    {formatAmount(totals.balance)}
+                    {totals.balance <= 0 && totals.totalAmount > 0 ? (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Fully settled">✓✓</span>
+                    ) : (
+                      formatAmount(totals.balance)
+                    )}
                   </td>
                 </tr>
               );
