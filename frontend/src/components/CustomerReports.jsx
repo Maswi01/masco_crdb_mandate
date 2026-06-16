@@ -42,7 +42,6 @@ export function CustomerReports() {
   }, [selectedCustomerId]);
 
   const customersWithStats = useMemo(() => {
-    const term = search.toLowerCase();
     const base = customers
       .filter((c) => {
         const branchName = (c.branchName || c.branch_name || '').toString();
@@ -107,15 +106,21 @@ export function CustomerReports() {
         phoneNumber: c.phoneNumber || c.phone_number,
         branchName: c.branchName || c.branch_name,
       };
-    })
-    .filter((c) => {
-      if (!term) return true;
-      const name = c.fullName.toLowerCase();
+    });
+  }, [customers, mandates, payments, userHasAllBranches, userBranchIds, userBranchName]);
+
+  // Cheap search filter kept separate so typing does not re-run the expensive
+  // per-customer stats computation above on every keystroke.
+  const filteredCustomers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return customersWithStats;
+    return customersWithStats.filter((c) => {
+      const name = (c.fullName || '').toLowerCase();
       const check = (c.checkNumber || c.check_number || '').toLowerCase();
       const account = (c.accountNumber || c.account_number || '').toLowerCase();
       return name.includes(term) || check.includes(term) || account.includes(term);
     });
-  }, [search, customers, mandates, payments]);
+  }, [customersWithStats, search]);
 
   const { selectedCustomer, mandatesForCustomer, paymentsForCustomer } = useMemo(() => {
     if (!selectedCustomerId) {
@@ -256,10 +261,10 @@ export function CustomerReports() {
           </div>
 
           <div className="border rounded-lg dark:border-gray-700 max-h-[420px] overflow-y-auto bg-white dark:bg-gray-900 divide-y dark:divide-gray-800">
-            {customersWithStats.length === 0 && (
+            {filteredCustomers.length === 0 && (
               <div className="p-4 text-sm text-gray-500 dark:text-gray-400">No customers found.</div>
             )}
-            {customersWithStats.map((c) => (
+            {filteredCustomers.map((c) => (
               <button
                 key={c.id}
                 type="button"
