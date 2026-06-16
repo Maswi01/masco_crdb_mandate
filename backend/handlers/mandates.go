@@ -166,9 +166,9 @@ type CrdbUnifiedCallback struct {
 	Data         json.RawMessage `json:"data"`
 }
 
-// flexibleInt unmarshals from either a JSON number (10212) or a quoted
-// JSON string ("10212"). CRDB sometimes sends numeric fields as strings,
-// which would otherwise fail to decode into a plain int.
+// flexibleInt unmarshals from either a JSON number (10212), a JSON float
+// (18050.0), or a quoted JSON string ("10212"). CRDB sends the reference as
+// a float, which would otherwise fail to decode into a plain int.
 type flexibleInt int
 
 func (f *flexibleInt) UnmarshalJSON(b []byte) error {
@@ -178,11 +178,13 @@ func (f *flexibleInt) UnmarshalJSON(b []byte) error {
 		*f = 0
 		return nil
 	}
-	n, err := strconv.Atoi(s)
+	// Parse as float first so values like "18050.0" are accepted, then
+	// truncate to an int (references are whole numbers).
+	n, err := strconv.ParseFloat(s, 64)
 	if err != nil {
 		return err
 	}
-	*f = flexibleInt(n)
+	*f = flexibleInt(int(n))
 	return nil
 }
 
