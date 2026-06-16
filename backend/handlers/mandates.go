@@ -210,12 +210,15 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	// Read the raw body once so we can log exactly what CRDB sent if parsing fails.
 	rawBody, readErr := io.ReadAll(r.Body)
 	if readErr != nil {
+		fmt.Printf("[CALLBACK DEBUG] body read error: %v\n", readErr)
 		http.Error(w, "failed to read callback body", http.StatusBadRequest)
 		return
 	}
 	contentType := r.Header.Get("Content-Type")
 	// Strip a UTF-8 BOM if present; some clients prepend it and it breaks JSON decoding.
 	rawBody = bytes.TrimPrefix(rawBody, []byte{0xEF, 0xBB, 0xBF})
+
+	fmt.Printf("[CALLBACK DEBUG] received remote=%s content-type=%q len=%d raw=%q\n", r.RemoteAddr, contentType, len(rawBody), string(rawBody))
 
 	// reasonPtr returns a pointer to a string, used to record parse failures.
 	reasonPtr := func(s string) *string { return &s }
@@ -228,6 +231,8 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	fmt.Printf("[CALLBACK DEBUG] parsed callbackType=%q requestId=%q status=%q data=%q\n", cb.CallbackType, cb.RequestId, cb.Status, string(cb.Data))
+
 	switch cb.CallbackType {
 	case "REQUEST_STATUS":
 		{
@@ -239,18 +244,23 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 				return
 			}
 
+			fmt.Printf("[CALLBACK DEBUG] mandate data reference=%d status=%q\n", int(data.Reference), data.Status)
+
 			// Check current mandate status
 			var currentStatus string
 			err := h.DB.QueryRow(`SELECT status FROM mandates WHERE request_id = ?`, cb.RequestId).Scan(&currentStatus)
 			if err != nil && err != sql.ErrNoRows {
+				fmt.Printf("[CALLBACK DEBUG] mandate lookup db error: %v\n", err)
 				http.Error(w, "Database error: "+err.Error(), http.StatusInternalServerError)
 				return
 			}
+			fmt.Printf("[CALLBACK DEBUG] mandate currentStatus=%q (sqlNoRows=%t) for requestId=%q\n", currentStatus, err == sql.ErrNoRows, cb.RequestId)
 
 			// If mandate is Active, only accept cancellation callbacks
 			callbackStatus := strings.ToLower(data.Status)
 			if currentStatus == "Active" {
 				if callbackStatus != "cancelled" && callbackStatus != "canceled" {
+					fmt.Printf("[CALLBACK DEBUG] rejecting non-cancellation callback for Active mandate requestId=%q status=%q\n", cb.RequestId, data.Status)
 					http.Error(w, "Active mandate can only receive cancellation callbacks", http.StatusBadRequest)
 					return
 				}
@@ -274,6 +284,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 
 			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, int(data.Reference), cb.RequestId)
 			if err != nil {
+				fmt.Printf("[CALLBACK DEBUG] mandate update db error: %v\n", err)
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -284,6 +295,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			} else {
 				respMsg = "Mandate not found for update"
 			}
+			fmt.Printf("[CALLBACK DEBUG] mandate update done requestId=%q newStatus=%q rowsAffected=%d\n", cb.RequestId, status, rows)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"requestId":  cb.RequestId,
 				"receivedAt": time.Now(),
@@ -294,6 +306,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 	case "PAYMENT_STATUS":
 		var data CrdbPaymentStatusData
 		if err := json.Unmarshal(cb.Data, &data); err != nil {
+			fmt.Printf("[CALLBACK PARSE ERROR] payment data content-type=%q err=%v raw=%q data=%q\n", contentType, err, string(rawBody), string(cb.Data))
 			http.Error(w, "invalid payment status data", http.StatusBadRequest)
 			return
 		}
@@ -314,6 +327,10 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			"receivedAt": time.Now(),
 			"message":    "Payment created successfully",
 		})
+		return
+	default:
+		fmt.Printf("[CALLBACK DEBUG] unhandled callbackType=%q requestId=%q raw=%q\n", cb.CallbackType, cb.RequestId, string(rawBody))
+		http.Error(w, "unsupported callbackType: "+cb.CallbackType, http.StatusBadRequest)
 		return
 	}
 }
