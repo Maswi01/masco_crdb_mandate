@@ -166,9 +166,29 @@ type CrdbUnifiedCallback struct {
 	Data         json.RawMessage `json:"data"`
 }
 
+// flexibleInt unmarshals from either a JSON number (10212) or a quoted
+// JSON string ("10212"). CRDB sometimes sends numeric fields as strings,
+// which would otherwise fail to decode into a plain int.
+type flexibleInt int
+
+func (f *flexibleInt) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	s = strings.Trim(s, `"`)
+	if s == "" || s == "null" {
+		*f = 0
+		return nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	*f = flexibleInt(n)
+	return nil
+}
+
 type CrdbMandateStatusData struct {
-	Reference int    `json:"reference"`
-	Status    string `json:"status"`
+	Reference flexibleInt `json:"reference"`
+	Status    string      `json:"status"`
 }
 
 type CrdbPaymentStatusData struct {
@@ -185,8 +205,23 @@ type CrdbPaymentStatusData struct {
 
 // POST /api/crdb/callback
 func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Request) {
+	// Read the raw body once so we can log exactly what CRDB sent if parsing fails.
+	rawBody, readErr := io.ReadAll(r.Body)
+	if readErr != nil {
+		http.Error(w, "failed to read callback body", http.StatusBadRequest)
+		return
+	}
+	contentType := r.Header.Get("Content-Type")
+	// Strip a UTF-8 BOM if present; some clients prepend it and it breaks JSON decoding.
+	rawBody = bytes.TrimPrefix(rawBody, []byte{0xEF, 0xBB, 0xBF})
+
+	// reasonPtr returns a pointer to a string, used to record parse failures.
+	reasonPtr := func(s string) *string { return &s }
+
 	var cb CrdbUnifiedCallback
-	if err := json.NewDecoder(r.Body).Decode(&cb); err != nil {
+	if err := json.Unmarshal(rawBody, &cb); err != nil {
+		fmt.Printf("[CALLBACK PARSE ERROR] content-type=%q err=%v raw=%q\n", contentType, err, string(rawBody))
+		h.logCallback("unknown", "", 0, "parse_error", reasonPtr(err.Error()), nil, nil, json.RawMessage(rawBody))
 		http.Error(w, "invalid callback payload", http.StatusBadRequest)
 		return
 	}
@@ -196,6 +231,8 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 		{
 			var data CrdbMandateStatusData
 			if err := json.Unmarshal(cb.Data, &data); err != nil {
+				fmt.Printf("[CALLBACK PARSE ERROR] mandate data content-type=%q err=%v raw=%q data=%q\n", contentType, err, string(rawBody), string(cb.Data))
+				h.logCallback("mandate", cb.RequestId, 0, "parse_error", reasonPtr(err.Error()), nil, nil, cb.Data)
 				http.Error(w, "invalid mandate status data", http.StatusBadRequest)
 				return
 			}
@@ -231,9 +268,9 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			}
 
 			// Log callback with original status from CRDB
-			h.logCallback("mandate", cb.RequestId, data.Reference, data.Status, nil, nil, nil, cb.Data)
+			h.logCallback("mandate", cb.RequestId, int(data.Reference), data.Status, nil, nil, nil, cb.Data)
 
-			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, data.Reference, cb.RequestId)
+			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, int(data.Reference), cb.RequestId)
 			if err != nil {
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)
 				return
