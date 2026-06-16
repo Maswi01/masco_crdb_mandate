@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, CheckCircle, DollarSign, TrendingUp, PieChart, XCircle, Clock, AlertCircle, Calendar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { fetchMandates, fetchPayments, fetchBranches } from '../api';
+import { fetchMandates, fetchPayments, fetchBranches, isUserBusy } from '../api';
 
 export function Dashboard() {
   const { user, authToken } = useApp();
@@ -38,8 +38,8 @@ export function Dashboard() {
       }
     };
     load();
-    // Background auto-refresh every 15 seconds to reflect new mandates/payments
-    const interval = setInterval(load, 15000);
+    // Background auto-refresh every 15 seconds (paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) load(); }, 15000);
     return () => {
       mounted = false;
       clearInterval(interval);

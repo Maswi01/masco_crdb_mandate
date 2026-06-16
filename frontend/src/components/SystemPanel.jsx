@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Server } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
-import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls } from '../api';
+import { API_BASE_URL, fetchSystemStatus, fetchServiceStatus, fetchIpsecStatus, restartBackend, restartIpsec, deployBackend, deployFrontend, fetchCrdbCalls, isUserBusy } from '../api';
 
 export function SystemPanel() {
   const { user, authToken } = useApp();
@@ -96,8 +96,8 @@ export function SystemPanel() {
     };
 
     loadDetailStatus();
-    // Background auto-refresh every 10 seconds (silent) for live CRDB calls/callbacks
-    const interval = setInterval(() => loadDetailStatus(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) loadDetailStatus(true); }, 10000);
     return () => clearInterval(interval);
   }, [canManageDeveloperSettings]);
 

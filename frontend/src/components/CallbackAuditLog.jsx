@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export default function CallbackAuditLog() {
@@ -20,8 +20,8 @@ export default function CallbackAuditLog() {
 
   useEffect(() => {
     fetchLogs();
-    // Background auto-refresh every 5 seconds (no spinner, avoids table flicker)
-    const interval = setInterval(() => fetchLogs(true), 5000);
+    // Background auto-refresh every 5 seconds (no spinner; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) fetchLogs(true); }, 5000);
     return () => clearInterval(interval);
   }, [type, status, startDate, endDate, limit, offset]);
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Search, Download, RefreshCw, Filter, Eye, Clock, User, FileText } from 'lucide-react';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export default function AuditLog() {
@@ -17,8 +17,8 @@ export default function AuditLog() {
 
   useEffect(() => {
     fetchLogs();
-    // Background auto-refresh every 10 seconds (silent, avoids table flicker)
-    const interval = setInterval(() => fetchLogs(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) fetchLogs(true); }, 10000);
     return () => clearInterval(interval);
   }, [userID, tableName, action]);
 

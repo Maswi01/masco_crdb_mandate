@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Users, Mail, Building2, Lock, Unlock, RefreshCw, Shield, UserPlus, Search } from 'lucide-react';
 import UserRolesEditor from './UserRolesEditor';
 import Swal from 'sweetalert2';
-import { fetchUsers, updateUserStatus, resetUserPassword } from '../api';
+import { fetchUsers, updateUserStatus, resetUserPassword, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function UsersManagement() {
@@ -38,8 +38,8 @@ export function UsersManagement() {
       }
     };
     load();
-    // Background auto-refresh every 10 seconds (silent)
-    const interval = setInterval(() => load(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) load(true); }, 10000);
     return () => clearInterval(interval);
   }, [authToken, page, pageSize, search]);
 

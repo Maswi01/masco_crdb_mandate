@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Edit, Trash2, Plus, AlertCircle } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export default function RolesList() {
@@ -39,9 +39,9 @@ export default function RolesList() {
   useEffect(() => {
     fetchRoles();
     fetchPermissions();
-    // Background auto-refresh of roles every 10 seconds while viewing the list
+    // Background auto-refresh of roles every 10 seconds (paused while typing)
     const interval = setInterval(() => {
-      if (viewMode === 'list') fetchRoles();
+      if (viewMode === 'list' && !isUserBusy()) fetchRoles();
     }, 10000);
     return () => clearInterval(interval);
   }, [viewMode]);

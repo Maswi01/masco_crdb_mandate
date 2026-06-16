@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, Phone, MapPin, Plus, Search } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { fetchBranches } from '../api';
+import { fetchBranches, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export function BranchList() {
@@ -27,8 +27,8 @@ export function BranchList() {
       }
     };
     load();
-    // Background auto-refresh every 10 seconds (silent)
-    const interval = setInterval(() => load(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) load(true); }, 10000);
     return () => clearInterval(interval);
   }, [authToken]);
 

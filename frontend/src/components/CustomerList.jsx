@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Users, Phone, Building2, CreditCard, UserPlus, Search, Edit } from 'lucide-react';
-import { fetchCustomers, fetchBranches } from '../api';
+import { fetchCustomers, fetchBranches, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 import Swal from 'sweetalert2';
 
@@ -56,8 +56,8 @@ export function CustomerList() {
       }
     };
     load();
-    // Background auto-refresh every 10 seconds (silent)
-    const interval = setInterval(() => load(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) load(true); }, 10000);
     return () => {
       mounted = false;
       clearInterval(interval);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, isUserBusy } from '../api';
 import { useApp } from '../context/AppContext';
 
 export default function CrdbRequestsLog() {
@@ -20,7 +20,7 @@ export default function CrdbRequestsLog() {
   useEffect(() => {
     fetchRequests();
     if (autoRefresh) {
-      const interval = setInterval(fetchRequests, 5000); // Refresh every 5 seconds
+      const interval = setInterval(() => { if (!isUserBusy()) fetchRequests(); }, 5000); // Refresh every 5 seconds (paused while typing)
       return () => clearInterval(interval);
     }
   }, [statusFilter, autoRefresh]);

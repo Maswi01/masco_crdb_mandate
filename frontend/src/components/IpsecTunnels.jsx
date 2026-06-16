@@ -3,7 +3,7 @@ import { Activity, Server, Plus, Eye, EyeOff, Settings } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useApp } from '../context/AppContext';
 import { LogViewer } from './LogViewer';
-import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel, fetchIpsecTunnelLogs } from '../api';
+import { fetchIpsecStatus, fetchIpsecTunnels, restartIpsec, updateIpsecTunnel, fetchIpsecTunnelLogs, isUserBusy } from '../api';
 
 function healthClasses(health) {
   if (health === 'green') return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
@@ -107,8 +107,8 @@ export function IpsecTunnels() {
     };
 
     load();
-    // Background auto-refresh every 10 seconds (silent)
-    const interval = setInterval(() => load(true), 10000);
+    // Background auto-refresh every 10 seconds (silent; paused while typing)
+    const interval = setInterval(() => { if (!isUserBusy()) load(true); }, 10000);
     return () => clearInterval(interval);
   }, [canView]);
 

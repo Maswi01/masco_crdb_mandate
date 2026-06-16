@@ -4,6 +4,19 @@
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
+// Returns true when the user is actively interacting with an input control.
+// Background auto-refresh pollers use this to skip a tick so they never
+// re-render a list under the user's cursor or interrupt typing.
+export function isUserBusy() {
+  if (typeof document === 'undefined') return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (el.isContentEditable) return true;
+  return false;
+}
+
 function getAuthHeaders(authToken) {
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) {
