@@ -82,9 +82,9 @@ export function IpsecTunnels() {
   useEffect(() => {
     if (!canView) return;
 
-    const load = async () => {
+    const load = async (silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const [tunnels, raw] = await Promise.all([
           fetchIpsecTunnels(authToken).catch((err) => ({ error: err.message })),
           fetchIpsecStatus(authToken).catch((err) => ({ error: err.message })),
@@ -102,11 +102,14 @@ export function IpsecTunnels() {
       } catch (err) {
         setBackendStatus({ output: '', error: err.message || 'Unable to load ipsec status.' });
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     };
 
     load();
+    // Background auto-refresh every 10 seconds (silent)
+    const interval = setInterval(() => load(true), 10000);
+    return () => clearInterval(interval);
   }, [canView]);
 
   if (!canView) {

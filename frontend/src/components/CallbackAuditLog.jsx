@@ -20,10 +20,13 @@ export default function CallbackAuditLog() {
 
   useEffect(() => {
     fetchLogs();
+    // Background auto-refresh every 5 seconds (no spinner, avoids table flicker)
+    const interval = setInterval(() => fetchLogs(true), 5000);
+    return () => clearInterval(interval);
   }, [type, status, startDate, endDate, limit, offset]);
 
-  const fetchLogs = async () => {
-    setLoading(true);
+  const fetchLogs = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (type) params.append('type', type);

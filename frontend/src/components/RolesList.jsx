@@ -39,7 +39,12 @@ export default function RolesList() {
   useEffect(() => {
     fetchRoles();
     fetchPermissions();
-  }, []);
+    // Background auto-refresh of roles every 10 seconds while viewing the list
+    const interval = setInterval(() => {
+      if (viewMode === 'list') fetchRoles();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [viewMode]);
 
   useEffect(() => {
     if (selectedRole) {

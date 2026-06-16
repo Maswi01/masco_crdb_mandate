@@ -38,8 +38,11 @@ export function Dashboard() {
       }
     };
     load();
+    // Background auto-refresh every 15 seconds to reflect new mandates/payments
+    const interval = setInterval(load, 15000);
     return () => {
       mounted = false;
+      clearInterval(interval);
     };
   }, [authToken]);
 

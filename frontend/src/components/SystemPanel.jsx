@@ -52,9 +52,9 @@ export function SystemPanel() {
   useEffect(() => {
     if (!canManageDeveloperSettings) return;
 
-    const loadDetailStatus = async () => {
+    const loadDetailStatus = async (silent = false) => {
       try {
-        setCrdbLoading(true);
+        if (!silent) setCrdbLoading(true);
         const [svc, ipsec, crdb] = await Promise.all([
           fetchServiceStatus(authToken).catch((err) => ({ error: err.message })),
           fetchIpsecStatus(authToken).catch((err) => ({ error: err.message })),
@@ -91,11 +91,14 @@ export function SystemPanel() {
         // eslint-disable-next-line no-console
         console.error('Error loading CRDB status:', err);
       } finally {
-        setCrdbLoading(false);
+        if (!silent) setCrdbLoading(false);
       }
     };
 
     loadDetailStatus();
+    // Background auto-refresh every 10 seconds (silent) for live CRDB calls/callbacks
+    const interval = setInterval(() => loadDetailStatus(true), 10000);
+    return () => clearInterval(interval);
   }, [canManageDeveloperSettings]);
 
   const handleRestartBackend = async () => {

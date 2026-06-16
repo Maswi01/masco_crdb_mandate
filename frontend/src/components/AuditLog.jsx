@@ -17,10 +17,13 @@ export default function AuditLog() {
 
   useEffect(() => {
     fetchLogs();
+    // Background auto-refresh every 10 seconds (silent, avoids table flicker)
+    const interval = setInterval(() => fetchLogs(true), 10000);
+    return () => clearInterval(interval);
   }, [userID, tableName, action]);
 
-  const fetchLogs = async () => {
-    setLoading(true);
+  const fetchLogs = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (userID) params.append('user_id', userID);

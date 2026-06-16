@@ -12,9 +12,9 @@ export function BranchList() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const load = async () => {
+    const load = async (silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         setError('');
         const data = await fetchBranches(authToken);
         setBranches(data || []);
@@ -23,10 +23,13 @@ export function BranchList() {
         console.error('Failed to load branches', err);
         setError('Failed to load branches');
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     };
     load();
+    // Background auto-refresh every 10 seconds (silent)
+    const interval = setInterval(() => load(true), 10000);
+    return () => clearInterval(interval);
   }, [authToken]);
 
   const filtered = branches.filter((b) => {

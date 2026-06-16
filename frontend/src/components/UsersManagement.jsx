@@ -15,9 +15,9 @@ export function UsersManagement() {
   const [response, setResponse] = useState({ data: [], page: 1, page_size: 20, total: 0, total_pages: 1 });
 
   useEffect(() => {
-    const load = async () => {
+    const load = async (silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const result = await fetchUsers(authToken, { page, pageSize, search });
         // Handle both paginated response (with data/page/total) and legacy array response
         if (result && typeof result === 'object') {
@@ -32,12 +32,15 @@ export function UsersManagement() {
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('Failed to load users', err);
-        Swal.fire({ icon: 'error', title: 'Failed to load users', text: err.message });
+        if (!silent) Swal.fire({ icon: 'error', title: 'Failed to load users', text: err.message });
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     };
     load();
+    // Background auto-refresh every 10 seconds (silent)
+    const interval = setInterval(() => load(true), 10000);
+    return () => clearInterval(interval);
   }, [authToken, page, pageSize, search]);
 
   const canManageUsers = Array.isArray(user?.permissions)

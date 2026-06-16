@@ -25,8 +25,8 @@ export function CustomerList() {
 
   useEffect(() => {
     let mounted = true;
-    const load = async () => {
-      setLoading(true);
+    const load = async (silent = false) => {
+      if (!silent) setLoading(true);
       setError('');
       try {
         const result = await fetchCustomers(authToken, {
@@ -52,12 +52,15 @@ export function CustomerList() {
         console.error(err);
         if (mounted) setError('Failed to load customers');
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted && !silent) setLoading(false);
       }
     };
     load();
+    // Background auto-refresh every 10 seconds (silent)
+    const interval = setInterval(() => load(true), 10000);
     return () => {
       mounted = false;
+      clearInterval(interval);
     };
   }, [authToken, page, pageSize, search, branchFilter, dateFrom, dateTo]);
 
