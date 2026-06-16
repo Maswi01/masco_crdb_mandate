@@ -47,7 +47,11 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 	}
 
 	// Set amount to 0 for failed/insufficient payments
-	amount := data.Amount
+	var amount *float64
+	if data.Amount != nil {
+		v := float64(*data.Amount)
+		amount = &v
+	}
 	if paymentStatus != "Successful" {
 		amount = new(float64)
 		*amount = 0
@@ -93,7 +97,7 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 	}
 
 	// Log callback
-	logCallback("payment", requestId, data.Reference, status, data.Remarks, finalAmount, data.TransactionReference, rawData)
+	logCallback("payment", requestId, int(data.Reference), status, data.Remarks, finalAmount, data.TransactionReference, rawData)
 
 	// INSERT new payment record
 	_, err = h.DB.Exec(`

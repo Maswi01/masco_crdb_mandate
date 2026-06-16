@@ -188,21 +188,40 @@ func (f *flexibleInt) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// flexibleFloat unmarshals from either a JSON number (1000.00) or a quoted
+// JSON string ("1000.00"). CRDB may send monetary amounts in either form.
+type flexibleFloat float64
+
+func (f *flexibleFloat) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	s = strings.Trim(s, `"`)
+	if s == "" || s == "null" {
+		*f = 0
+		return nil
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return err
+	}
+	*f = flexibleFloat(n)
+	return nil
+}
+
 type CrdbMandateStatusData struct {
 	Reference flexibleInt `json:"reference"`
 	Status    string      `json:"status"`
 }
 
 type CrdbPaymentStatusData struct {
-	Reference            int      `json:"reference"`
-	PhoneNumber          *string  `json:"phoneNumber,omitempty"`
-	AccountNumber        *string  `json:"accountNumber,omitempty"`
-	Amount               *float64 `json:"amount,omitempty"`
-	TransferResponse     *string  `json:"transferResponse,omitempty"`
-	TransactionReference *string  `json:"transactionReference,omitempty"`
-	CollectionDate       *string  `json:"collectionDate,omitempty"`
-	TransactionDateTime  *string  `json:"transactionDateTime,omitempty"`
-	Remarks              *string  `json:"remarks,omitempty"`
+	Reference            flexibleInt    `json:"reference"`
+	PhoneNumber          *string        `json:"phoneNumber,omitempty"`
+	AccountNumber        *string        `json:"accountNumber,omitempty"`
+	Amount               *flexibleFloat `json:"amount,omitempty"`
+	TransferResponse     *string        `json:"transferResponse,omitempty"`
+	TransactionReference *string        `json:"transactionReference,omitempty"`
+	CollectionDate       *string        `json:"collectionDate,omitempty"`
+	TransactionDateTime  *string        `json:"transactionDateTime,omitempty"`
+	Remarks              *string        `json:"remarks,omitempty"`
 }
 
 // POST /api/crdb/callback
@@ -1004,6 +1023,9 @@ func (h *MandatesHandler) GetCallbackLogs(w http.ResponseWriter, r *http.Request
 
 // Log callback to audit table
 func (h *MandatesHandler) logCallback(callbackType string, requestId string, reference int, status string, remarks *string, amount *float64, txnRef *string, rawData json.RawMessage) {
+	if h.DB == nil {
+		return
+	}
 	failureReason := ""
 	if remarks != nil {
 		failureReason = *remarks

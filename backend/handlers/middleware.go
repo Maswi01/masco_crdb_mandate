@@ -203,6 +203,13 @@ func RateLimitMiddleware(maxRequests int, window time.Duration) func(http.Handle
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Exempt the CRDB callback endpoint: callbacks are server-to-server
+			// from CRDB's gateway and must never be throttled.
+			if r.URL.Path == "/api/crdb/callback" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			ip := r.RemoteAddr
 			mu.Lock()
 			bucket, ok := buckets[ip]
