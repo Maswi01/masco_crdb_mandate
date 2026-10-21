@@ -56,9 +56,12 @@ type periodCollectionRow struct {
 type collectionExceptionRow struct {
 	collectionIdentity
 	Category              string  `json:"category"`
-	Expected              float64 `json:"expected"`
-	CollectedByCutoff     float64 `json:"collected_by_cutoff"`
+	OpeningArrears        float64 `json:"opening_arrears"`
+	InstallmentDue        float64 `json:"installment_due"`
+	TotalExpected         float64 `json:"total_expected"`
 	ReceivedInCycle       float64 `json:"received_in_cycle"`
+	AppliedToArrears      float64 `json:"applied_to_arrears"`
+	AppliedToInstallment  float64 `json:"applied_to_installment"`
 	Shortfall             float64 `json:"shortfall"`
 	OutstandingNow        float64 `json:"outstanding_now"`
 	ConsecutiveIncomplete int     `json:"consecutive_incomplete"`
@@ -180,16 +183,22 @@ func calculateCollectionException(mandate collectionMandate, month, cutoff time.
 			}
 		}
 		if entry.Month == label && entry.Expected > 0 {
-			row.Expected = entry.Expected
-			row.CollectedByCutoff = collected
+			paidAtStart := collectionPaidBefore(mandate.Payments, cycleStart)
+			row.OpeningArrears = materialCollectionShortfall(previous - paidAtStart)
+			prepaid := math.Min(entry.Expected, math.Max(0, paidAtStart-previous))
+			currentDue := collectionMoney(entry.Expected - prepaid)
+			row.InstallmentDue = currentDue
+			row.TotalExpected = collectionMoney(row.OpeningArrears + currentDue)
 			row.ReceivedInCycle = received
-			row.Shortfall = shortfall
+			row.AppliedToArrears = collectionMoney(math.Min(row.OpeningArrears, received))
+			row.AppliedToInstallment = collectionMoney(math.Min(currentDue, math.Max(0, received-row.AppliedToArrears)))
+			row.Shortfall = materialCollectionShortfall(row.TotalExpected - math.Min(row.TotalExpected, received))
 			row.OutstandingNow = materialCollectionShortfall(previous + entry.Expected - collectionPaidBefore(mandate.Payments, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)))
 			if shortfall < minimumCollectionShortfall {
 				return row, false
 			}
 			row.Category = "no_collection"
-			if collected > 0 || received > 0 {
+			if received > 0 {
 				row.Category = "partial"
 			}
 			cumulative := 0.0

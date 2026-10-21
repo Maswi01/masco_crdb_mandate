@@ -82,14 +82,53 @@ func TestCollectionExceptionsPreserveHistory(t *testing.T) {
 	row, include := calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
 	require.True(t, include)
 	assert.Equal(t, "partial", row.Category)
+	assert.Equal(t, float64(50), row.OpeningArrears)
+	assert.Equal(t, float64(100), row.InstallmentDue)
+	assert.Equal(t, float64(150), row.TotalExpected)
 	assert.Equal(t, float64(50), row.ReceivedInCycle)
-	assert.Zero(t, row.CollectedByCutoff)
+	assert.Equal(t, float64(50), row.AppliedToArrears)
+	assert.Zero(t, row.AppliedToInstallment)
 	assert.Equal(t, float64(100), row.Shortfall)
 	assert.Zero(t, row.OutstandingNow)
 	assert.Equal(t, 2, row.ConsecutivePartial)
 	assert.Equal(t, 2, row.ConsecutiveIncomplete)
 	assert.True(t, row.SettledLate)
 	assert.Equal(t, "2026-07-20", row.CompletedAt)
+
+	mandate.TotalAmount = 668000
+	mandate.InstallmentAmount = 167000
+	mandate.Payments = []collectionPayment{
+		{collectionTestDate("2026-04-20"), 100000},
+		{collectionTestDate("2026-05-20"), 67000},
+		{collectionTestDate("2026-06-20"), 310693.14},
+	}
+	row, include = calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
+	require.True(t, include)
+	assert.Equal(t, float64(167000), row.OpeningArrears)
+	assert.Equal(t, float64(167000), row.InstallmentDue)
+	assert.Equal(t, float64(334000), row.TotalExpected)
+	assert.Equal(t, float64(310693.14), row.ReceivedInCycle)
+	assert.Equal(t, float64(167000), row.AppliedToArrears)
+	assert.InDelta(t, 143693.14, row.AppliedToInstallment, 0.001)
+	assert.InDelta(t, 23306.86, row.Shortfall, 0.001)
+	assert.InDelta(t, row.OpeningArrears+row.InstallmentDue, row.TotalExpected, 0.001)
+	assert.InDelta(t, row.TotalExpected-row.ReceivedInCycle, row.Shortfall, 0.001)
+	assert.InDelta(t, row.TotalExpected-row.ReceivedInCycle, row.OutstandingNow, 0.001)
+
+	mandate.Payments = append(mandate.Payments, collectionPayment{collectionTestDate("2026-06-25"), 23306.86})
+	_, include = calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
+	assert.False(t, include, "fully covered arrears plus installment must not appear as an exception")
+
+	mandate.Payments = []collectionPayment{
+		{collectionTestDate("2026-05-20"), 367000},
+		{collectionTestDate("2026-06-20"), 100},
+	}
+	row, include = calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
+	require.True(t, include)
+	assert.Zero(t, row.OpeningArrears)
+	assert.Equal(t, float64(134000), row.InstallmentDue, "installment due is net of prepayment")
+	assert.Equal(t, float64(134000), row.TotalExpected)
+
 	mandate.Payments = nil
 	row, include = calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
 	require.True(t, include)

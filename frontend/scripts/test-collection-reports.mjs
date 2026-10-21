@@ -13,8 +13,8 @@ const periodRows = [
   { ...second, opening_arrears: 0, scheduled: 100, prepaid: 0, current_due: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, advance: 0, remaining: 100 },
 ];
 const exceptionRows = [
-  { ...identity, category: 'partial', expected: 100, received_in_cycle: 50, collected_by_cutoff: 0, shortfall: 100, outstanding_now: 0, consecutive_incomplete: 2, consecutive_partial: 2, completed_at: '2026-07-20', settled_late: true },
-  { ...second, category: 'no_collection', expected: 100, received_in_cycle: 0, collected_by_cutoff: 0, shortfall: 100, outstanding_now: 100, consecutive_incomplete: 1, consecutive_partial: 0, completed_at: '', settled_late: false },
+  { ...identity, category: 'partial', opening_arrears: 167000, installment_due: 167000, total_expected: 334000, received_in_cycle: 310693.14, applied_to_arrears: 167000, applied_to_installment: 143693.14, shortfall: 23306.86, outstanding_now: 23306.86, consecutive_incomplete: 2, consecutive_partial: 2, completed_at: '', settled_late: false },
+  { ...second, category: 'no_collection', opening_arrears: 0, installment_due: 100000, total_expected: 100000, received_in_cycle: 0, applied_to_arrears: 0, applied_to_installment: 0, shortfall: 100000, outstanding_now: 100000, consecutive_incomplete: 1, consecutive_partial: 0, completed_at: '', settled_late: false },
 ];
 
 try {
@@ -47,7 +47,14 @@ try {
       if (exceptions) {
         await page.getByLabel('Exception category').selectOption('repeated_partial');
         assert.equal(await page.getByRole('cell', { name: '00987654321', exact: true }).count(), 0);
-        await page.getByRole('cell', { name: 'Paid late', exact: true }).waitFor();
+        await page.getByRole('cell', { name: 'Deducted / shortfall remains', exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Total to Collect', exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Applied to Previous Arrears', exact: true }).waitFor();
+        const exceptionRow = page.getByRole('row').filter({ hasText: 'Sample Customer' });
+        assert.equal(await exceptionRow.getByRole('cell').nth(7).innerText(), '334,000');
+        assert.equal(await exceptionRow.getByRole('cell').nth(8).innerText(), '310,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(10).innerText(), '143,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(11).innerText(), '23,306.86');
         await page.getByLabel('Exception category').selectOption('no_collection');
         await page.getByRole('cell', { name: '00987654321', exact: true }).waitFor();
         await page.getByLabel('Exception category').selectOption('all');
@@ -72,7 +79,8 @@ try {
       assert.ok(download.suggestedFilename().endsWith('.xlsx'));
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await readFile(await download.path()));
-      assert.equal(workbook.worksheets[0].getRow(2).getCell(3).value, '00123456789');
+      const accountColumn = workbook.worksheets[0].getRow(1).values.indexOf('Account Number');
+      assert.equal(workbook.worksheets[0].getRow(2).getCell(accountColumn).value, '00123456789');
       await page.getByLabel('Branch', { exact: true }).selectOption('all');
       await page.getByLabel('Search customers').fill('does-not-exist');
       await page.getByText('No matching mandates.', { exact: true }).waitFor();

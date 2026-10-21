@@ -76,11 +76,16 @@ Endpoint: `GET /api/reports/period-collection`.
 Page: `frontend/reports-collection-exceptions.html`.
 Endpoint: `GET /api/reports/collection-exceptions`.
 
-- Shows selected-month installments incomplete at the cutoff, with customer,
-	check number, account number, branch, and mandate ID.
-- Received in Cycle is actual cash in that business window. Applied to
-	Installment is the portion available after settling older installments.
-	A customer can be deducted but still have an incomplete current installment.
+- Shows selected-month obligations incomplete at the cutoff, with customer,
+	account number, branch, and mandate ID.
+- Opening Arrears plus Installment Due equals Total to Collect (after any
+	prepayment). Cash Received is the actual successful cash in the business
+	window. Applied to Arrears and Applied to Installment show its allocation.
+	Shortfall at Cutoff is Total to Collect minus cash received, not merely the
+	shortfall on the current installment.
+- A customer may receive more than the installment amount because some cash
+	settles arrears first. This is not an over-deduction: the combined expected
+	amount and allocation columns show where the payment went.
 - Not deducted identifies incomplete installments with neither applied funds
 	nor receipts. Partial/incomplete identifies other installment shortfalls.
 - Repeated partial means at least two consecutive due cycles with positive

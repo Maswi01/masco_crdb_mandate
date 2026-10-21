@@ -12,23 +12,22 @@ const identityColumns = [
   { key: 'branch_name', label: 'Branch' },
   { key: 'mandate_id', label: 'Mandate' },
 ];
+const exceptionIdentityColumns = identityColumns.filter((column) => column.key !== 'check_number');
 const periodColumns = [
-  ['opening_arrears', 'Opening Arrears'], ['scheduled', 'Scheduled'], ['prepaid', 'Prepaid'],
-  ['current_due', 'Current Due'], ['expected', 'Total Expected'], ['received', 'Received'],
-  ['collected_arrears', 'To Arrears'], ['collected_current', 'To Current'],
-  ['collected', 'Collected'], ['advance', 'Advance'], ['remaining', 'Remaining'],
+  ['opening_arrears', 'Opening Arrears'], ['scheduled', 'Scheduled This Month'], ['prepaid', 'Prepaid'],
+  ['current_due', 'Current Due'], ['expected', 'Total to Collect'], ['received', 'Cash Received This Period'],
+  ['collected_arrears', 'Applied to Arrears'], ['collected_current', 'Applied to Current Due'],
+  ['collected', 'Applied Total'], ['advance', 'Advance'], ['remaining', 'Still Unpaid'],
 ].map(([key, label]) => ({ key, label, money: true }));
 const exceptionColumns = [
-  { key: 'category', label: 'Exception', value: (row) => row.category === 'no_collection' ? 'Not deducted' : 'Partial / incomplete' },
+  { key: 'category', label: 'Exception', value: (row) => row.settled_late ? 'Paid after cutoff' : row.category === 'no_collection' ? 'No deduction' : 'Deducted / shortfall remains' },
   ...[
-    ['expected', 'Installment Due'], ['received_in_cycle', 'Received in Cycle'],
-    ['collected_by_cutoff', 'Applied to Installment'], ['shortfall', 'Shortfall at Cutoff'],
-    ['outstanding_now', 'Still Outstanding'],
+    ['opening_arrears', 'Opening Arrears'], ['installment_due', 'Installment Due (after prepayment)'],
+    ['total_expected', 'Total to Collect'], ['received_in_cycle', 'Cash Received This Period'],
+    ['applied_to_arrears', 'Applied to Previous Arrears'], ['applied_to_installment', 'Applied to Current Installment'],
+    ['shortfall', 'Shortfall at Cutoff'], ['outstanding_now', 'Outstanding Now'],
   ].map(([key, label]) => ({ key, label, money: true })),
   { key: 'consecutive_incomplete', label: 'Incomplete Cycles' },
-  { key: 'consecutive_partial', label: 'Partial Cycles' },
-  { key: 'completed_at', label: 'Completed On', value: (row) => row.completed_at || '-' },
-  { key: 'settled_late', label: 'Late Settlement', value: (row) => row.settled_late ? 'Paid late' : '-' },
 ];
 
 function localToday() {
@@ -71,7 +70,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const [pageSize, setPageSize] = useState(25);
   const [exporting, setExporting] = useState(false);
   const bounds = periodBounds(month);
-  const columns = [...identityColumns, ...(exceptions ? exceptionColumns : periodColumns)];
+  const columns = [...(exceptions ? exceptionIdentityColumns : identityColumns), ...(exceptions ? exceptionColumns : periodColumns)];
   const cashReceived = (report?.cash_received_by_status || [])
     .filter((entry) => branch === 'all' || String(entry.branch_id) === branch)
     .reduce((total, entry) => total + Number(entry.amount || 0), 0);
@@ -125,7 +124,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const visibleRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const metrics = exceptions ? [
     ['Not Deducted', rows.filter((row) => row.category === 'no_collection').length],
-    ['Partial / Incomplete', rows.filter((row) => row.category === 'partial').length],
+    ['Deducted / Shortfall Remains', rows.filter((row) => row.category === 'partial').length],
     ['Repeated Partial', rows.filter((row) => row.consecutive_partial >= 2).length],
     ['Shortfall at Cutoff (TZS)', amount(sum('shortfall'))],
   ] : [
@@ -200,14 +199,16 @@ export function CollectionReports({ mode = 'period-collection' }) {
         </div>)}
       </div>
 
-      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Shortfalls below TZS 1 are excluded.</p>}
+      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Total to Collect is opening arrears plus this installment, less any prepayment. Cash is applied to arrears first. Shortfalls below TZS 1 are excluded.</p>}
 
       {!exceptions && <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
         <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
-        <span>Scheduled: <strong>{amount(sum('scheduled'))}</strong></span>
+        <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
+        <span>Scheduled this month: <strong>{amount(sum('scheduled'))}</strong></span>
         <span>Prepaid: <strong>{amount(sum('prepaid'))}</strong></span>
         <span>Current due: <strong>{amount(sum('current_due'))}</strong></span>
         <span>Advance received: <strong>{amount(sum('advance'))}</strong></span>
+        {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Installment Due is net of prepayment. Total to Collect = Opening Arrears + Installment Due. Period cash is applied to older arrears first; Shortfall at Cutoff is the remaining combined amount. Shortfalls below TZS 1 are excluded.</p>}
       </div>}
 
       {!exceptions && <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-l-2 border-emerald-500 pl-3 text-xs text-gray-600 dark:text-gray-300">
@@ -225,7 +226,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
         {exceptions && <select aria-label="Exception category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} className={`${fieldClass} max-w-full`}>
           <option value="all">All exceptions</option>
           <option value="no_collection">Not deducted</option>
-          <option value="partial">Partial / incomplete</option>
+          <option value="partial">Deducted / shortfall remains</option>
           <option value="repeated_partial">Repeated partial</option>
           <option value="paid_late">Paid late</option>
         </select>}
