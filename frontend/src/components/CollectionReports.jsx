@@ -182,7 +182,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-200 py-4 dark:border-gray-700 xl:grid-cols-4">
         {metrics.map(([label, value]) => <div key={label} className="min-w-0">
           <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
-          <div className="mt-1 break-words text-lg font-semibold tabular-nums">{loading ? '-' : value}</div>
+          <div className="mt-1 wrap-break-word text-lg font-semibold tabular-nums">{loading ? '-' : value}</div>
         </div>)}
       </div>
 
