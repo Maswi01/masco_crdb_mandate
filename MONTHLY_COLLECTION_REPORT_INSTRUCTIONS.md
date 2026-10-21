@@ -54,18 +54,21 @@ Endpoint: `GET /api/reports/period-collection`.
 	when July 1-18 falls within its receipt window.
 - Opening arrears are earlier scheduled installments less successful payments
 	received before the window opens, with a minimum of zero.
-- Prepaid is any remaining pre-window credit applied to the selected month's
-	scheduled installments. Current due is scheduled minus prepaid.
-- Total expected is opening arrears plus current due. Already prepaid amounts
-	are not requested again.
+- Scheduled This Month is the selected month's installment total minus excess
+	payments carried forward from earlier months. It is net of previous excess;
+	there are no separate Prepaid or Current Due amounts.
+- Total to Collect is Opening Arrears plus Scheduled This Month (net). The two
+	figures are shown separately to explain the total without repeating a
+	Current Due column.
 - Received is successful cash received within the business window through
 	the cutoff. This cash total includes payments for all mandate statuses and
 	is grouped by mandate status, matching the Dashboard's successful-payment
 	date-range KPI. Consequently, completed/cancelled/pending mandates can
 	contribute to cash received but never add expected dues. Allocate the
 	eligible Active-mandate receipts to opening arrears first, then current due.
-- Collected is the amount applied to these eligible obligations. Excess cash
-	is shown separately as advance, so collection rate cannot exceed 100%.
+- Collected is the amount applied to these eligible obligations. Excess
+	received in the selected window is carried forward to reduce a later month's
+	schedule; it is not treated as a separate Advance or discarded.
 - Remaining is expected minus collected. All money values use two-decimal
 	precision. Mandate-row totals reflect branch and search filters; the
 	all-status cash-received reconciliation reflects the selected branch and is

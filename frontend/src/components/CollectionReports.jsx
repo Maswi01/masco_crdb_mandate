@@ -14,15 +14,16 @@ const identityColumns = [
 ];
 const exceptionIdentityColumns = identityColumns.filter((column) => column.key !== 'check_number');
 const periodColumns = [
-  ['opening_arrears', 'Opening Arrears'], ['scheduled', 'Scheduled This Month'], ['prepaid', 'Prepaid'],
-  ['current_due', 'Current Due'], ['expected', 'Total to Collect'], ['received', 'Cash Received This Period'],
-  ['collected_arrears', 'Applied to Arrears'], ['collected_current', 'Applied to Current Due'],
-  ['collected', 'Applied Total'], ['advance', 'Advance'], ['remaining', 'Still Unpaid'],
+  ['opening_arrears', 'Opening Arrears'], ['scheduled_this_month', 'Scheduled This Month (net)'],
+  ['expected', 'Total to Collect'], ['received', 'Cash Received This Period'],
+  ['collected_arrears', 'Applied to Arrears'], ['collected_current', 'Applied to Current Month'],
+  ['collected', 'Applied Total'], ['excess_carried_forward', 'Excess Carried Forward'],
+  ['remaining', 'Still Unpaid'],
 ].map(([key, label]) => ({ key, label, money: true }));
 const exceptionColumns = [
   { key: 'category', label: 'Exception', value: (row) => row.settled_late ? 'Paid after cutoff' : row.category === 'no_collection' ? 'No deduction' : 'Deducted / shortfall remains' },
   ...[
-    ['opening_arrears', 'Opening Arrears'], ['installment_due', 'Installment Due (after prepayment)'],
+    ['opening_arrears', 'Opening Arrears'], ['installment_due', 'Scheduled This Month (net)'],
     ['total_expected', 'Total to Collect'], ['received_in_cycle', 'Cash Received This Period'],
     ['applied_to_arrears', 'Applied to Previous Arrears'], ['applied_to_installment', 'Applied to Current Installment'],
     ['shortfall', 'Shortfall at Cutoff'], ['outstanding_now', 'Outstanding Now'],
@@ -199,16 +200,13 @@ export function CollectionReports({ mode = 'period-collection' }) {
         </div>)}
       </div>
 
-      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Total to Collect is opening arrears plus this installment, less any prepayment. Cash is applied to arrears first. Shortfalls below TZS 1 are excluded.</p>}
+      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Scheduled This Month is reduced by excess payments from earlier months. Total to Collect = Opening Arrears + Scheduled This Month (net). Cash is applied to arrears first. Shortfalls below TZS 1 are excluded.</p>}
 
       {!exceptions && <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
         <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
-        <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
-        <span>Scheduled this month: <strong>{amount(sum('scheduled'))}</strong></span>
-        <span>Prepaid: <strong>{amount(sum('prepaid'))}</strong></span>
-        <span>Current due: <strong>{amount(sum('current_due'))}</strong></span>
-        <span>Advance received: <strong>{amount(sum('advance'))}</strong></span>
-        {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Installment Due is net of prepayment. Total to Collect = Opening Arrears + Installment Due. Period cash is applied to older arrears first; Shortfall at Cutoff is the remaining combined amount. Shortfalls below TZS 1 are excluded.</p>}
+        <span>Scheduled this month (net): <strong>{amount(sum('scheduled_this_month'))}</strong></span>
+        <span>Total to collect: <strong>{amount(sum('expected'))}</strong></span>
+        <span>Excess carried forward: <strong>{amount(sum('excess_carried_forward'))}</strong></span>
       </div>}
 
       {!exceptions && <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-l-2 border-emerald-500 pl-3 text-xs text-gray-600 dark:text-gray-300">

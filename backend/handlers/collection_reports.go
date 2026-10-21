@@ -34,18 +34,16 @@ type collectionIdentity struct {
 }
 
 type periodCollectionAmounts struct {
-	OpeningArrears   float64 `json:"opening_arrears"`
-	Scheduled        float64 `json:"scheduled"`
-	Prepaid          float64 `json:"prepaid"`
-	CurrentDue       float64 `json:"current_due"`
-	Expected         float64 `json:"expected"`
-	Received         float64 `json:"received"`
-	CollectedArrears float64 `json:"collected_arrears"`
-	CollectedCurrent float64 `json:"collected_current"`
-	Collected        float64 `json:"collected"`
-	Advance          float64 `json:"advance"`
-	Remaining        float64 `json:"remaining"`
-	CollectionRate   float64 `json:"collection_rate"`
+	OpeningArrears       float64 `json:"opening_arrears"`
+	ScheduledThisMonth   float64 `json:"scheduled_this_month"`
+	Expected             float64 `json:"expected"`
+	Received             float64 `json:"received"`
+	CollectedArrears     float64 `json:"collected_arrears"`
+	CollectedCurrent     float64 `json:"collected_current"`
+	Collected            float64 `json:"collected"`
+	ExcessCarriedForward float64 `json:"excess_carried_forward"`
+	Remaining            float64 `json:"remaining"`
+	CollectionRate       float64 `json:"collection_rate"`
 }
 
 type periodCollectionRow struct {
@@ -131,19 +129,19 @@ func calculatePeriodCollection(mandate collectionMandate, month, cutoff time.Tim
 		if entry.Month < month.Format("2006-01") {
 			previous += entry.Expected
 		} else if entry.Month == month.Format("2006-01") {
-			row.Scheduled += entry.Expected
+			row.ScheduledThisMonth += entry.Expected
 		}
 	}
 	paidBefore := collectionPaidBefore(mandate.Payments, start)
 	row.OpeningArrears = materialCollectionShortfall(previous - paidBefore)
-	row.Prepaid = collectionMoney(math.Min(row.Scheduled, math.Max(0, paidBefore-previous)))
-	row.CurrentDue = collectionMoney(row.Scheduled - row.Prepaid)
-	row.Expected = collectionMoney(row.OpeningArrears + row.CurrentDue)
+	priorExcess := collectionMoney(math.Max(0, paidBefore-previous))
+	row.ScheduledThisMonth = collectionMoney(math.Max(0, row.ScheduledThisMonth-priorExcess))
+	row.Expected = collectionMoney(row.OpeningArrears + row.ScheduledThisMonth)
 	row.Received = collectionMoney(math.Max(0, collectionPaidBefore(mandate.Payments, cutoff)-paidBefore))
 	row.CollectedArrears = math.Min(row.OpeningArrears, row.Received)
-	row.CollectedCurrent = collectionMoney(math.Min(row.CurrentDue, math.Max(0, row.Received-row.CollectedArrears)))
+	row.CollectedCurrent = collectionMoney(math.Min(row.ScheduledThisMonth, math.Max(0, row.Received-row.CollectedArrears)))
 	row.Collected = collectionMoney(row.CollectedArrears + row.CollectedCurrent)
-	row.Advance = collectionMoney(math.Max(0, row.Received-row.Collected))
+	row.ExcessCarriedForward = collectionMoney(math.Max(0, row.Received-row.Collected))
 	row.Remaining = materialCollectionShortfall(row.Expected - row.Collected)
 	if row.Expected > 0 {
 		row.CollectionRate = collectionMoney(row.Collected / row.Expected * 100)
@@ -185,13 +183,12 @@ func calculateCollectionException(mandate collectionMandate, month, cutoff time.
 		if entry.Month == label && entry.Expected > 0 {
 			paidAtStart := collectionPaidBefore(mandate.Payments, cycleStart)
 			row.OpeningArrears = materialCollectionShortfall(previous - paidAtStart)
-			prepaid := math.Min(entry.Expected, math.Max(0, paidAtStart-previous))
-			currentDue := collectionMoney(entry.Expected - prepaid)
-			row.InstallmentDue = currentDue
-			row.TotalExpected = collectionMoney(row.OpeningArrears + currentDue)
+			priorExcess := math.Max(0, paidAtStart-previous)
+			row.InstallmentDue = collectionMoney(math.Max(0, entry.Expected-priorExcess))
+			row.TotalExpected = collectionMoney(row.OpeningArrears + row.InstallmentDue)
 			row.ReceivedInCycle = received
 			row.AppliedToArrears = collectionMoney(math.Min(row.OpeningArrears, received))
-			row.AppliedToInstallment = collectionMoney(math.Min(currentDue, math.Max(0, received-row.AppliedToArrears)))
+			row.AppliedToInstallment = collectionMoney(math.Min(row.InstallmentDue, math.Max(0, received-row.AppliedToArrears)))
 			row.Shortfall = materialCollectionShortfall(row.TotalExpected - math.Min(row.TotalExpected, received))
 			row.OutstandingNow = materialCollectionShortfall(previous + entry.Expected - collectionPaidBefore(mandate.Payments, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)))
 			if shortfall < minimumCollectionShortfall {
@@ -407,7 +404,7 @@ func (h *ReportHandler) collectionPeriodReport(w http.ResponseWriter, r *http.Re
 			}
 		} else {
 			row := calculatePeriodCollection(mandate, month, cutoff)
-			if row.Expected > 0 || row.Scheduled > 0 || row.Received > 0 {
+			if row.Expected > 0 || row.ScheduledThisMonth > 0 || row.Received > 0 {
 				periodRows = append(periodRows, row)
 			}
 		}

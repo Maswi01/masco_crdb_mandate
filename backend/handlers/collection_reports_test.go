@@ -43,7 +43,7 @@ func TestPeriodCollectionAmounts(t *testing.T) {
 	row := calculatePeriodCollection(mandate, month, collectionTestDate("2026-07-19"))
 	assert.Equal(t, "00123456789", row.AccountNumber)
 	assert.Equal(t, float64(50), row.OpeningArrears)
-	assert.Equal(t, float64(100), row.Scheduled)
+	assert.Equal(t, float64(100), row.ScheduledThisMonth)
 	assert.Equal(t, float64(150), row.Expected)
 	assert.Equal(t, float64(120), row.Received)
 	assert.Equal(t, float64(50), row.CollectedArrears)
@@ -55,7 +55,7 @@ func TestPeriodCollectionAmounts(t *testing.T) {
 	assert.Equal(t, float64(110), partial.Remaining)
 }
 
-func TestPeriodCollectionPrepaymentsAndAdvances(t *testing.T) {
+func TestPeriodCollectionCarriesExcessForward(t *testing.T) {
 	mandate := collectionTestMandate()
 	mandate.Payments = []collectionPayment{
 		{collectionTestDate("2026-06-18"), 225},
@@ -63,12 +63,17 @@ func TestPeriodCollectionPrepaymentsAndAdvances(t *testing.T) {
 	}
 	row := calculatePeriodCollection(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
 	assert.Zero(t, row.OpeningArrears)
-	assert.Equal(t, float64(25), row.Prepaid)
+	assert.Equal(t, float64(75), row.ScheduledThisMonth)
 	assert.Equal(t, float64(75), row.Expected)
 	assert.Equal(t, float64(75), row.Collected)
-	assert.Equal(t, float64(25), row.Advance)
+	assert.Equal(t, float64(25), row.ExcessCarriedForward)
 	assert.Equal(t, float64(100), row.CollectionRate)
 	assert.Zero(t, row.Remaining)
+
+	nextMonth := calculatePeriodCollection(mandate, collectionTestDate("2026-07-01"), collectionTestDate("2026-08-19"))
+	assert.Zero(t, nextMonth.OpeningArrears)
+	assert.Equal(t, float64(75), nextMonth.ScheduledThisMonth)
+	assert.Equal(t, float64(75), nextMonth.Expected)
 }
 
 func TestCollectionExceptionsPreserveHistory(t *testing.T) {

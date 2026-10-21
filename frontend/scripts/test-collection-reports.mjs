@@ -9,8 +9,8 @@ const browser = await chromium.launch({ headless: true });
 const identity = { mandate_id: 1, customer_name: 'Sample Customer', check_number: '123', account_number: '00123456789', branch_id: 2, branch_name: 'Njombe', status: 'Active' };
 const second = { ...identity, mandate_id: 2, customer_name: 'Second Customer', account_number: '00987654321', branch_id: 3, branch_name: 'Tegeta' };
 const periodRows = [
-  { ...identity, opening_arrears: 50, scheduled: 100, prepaid: 0, current_due: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, advance: 0, remaining: 30 },
-  { ...second, opening_arrears: 0, scheduled: 100, prepaid: 0, current_due: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, advance: 0, remaining: 100 },
+  { ...identity, opening_arrears: 50, scheduled_this_month: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, excess_carried_forward: 0, remaining: 30 },
+  { ...second, opening_arrears: 0, scheduled_this_month: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, excess_carried_forward: 0, remaining: 100 },
 ];
 const exceptionRows = [
   { ...identity, category: 'partial', opening_arrears: 167000, installment_due: 167000, total_expected: 334000, received_in_cycle: 310693.14, applied_to_arrears: 167000, applied_to_installment: 143693.14, shortfall: 23306.86, outstanding_now: 23306.86, consecutive_incomplete: 2, consecutive_partial: 2, completed_at: '', settled_late: false },
@@ -61,6 +61,11 @@ try {
       } else {
         await page.getByText('48%', { exact: true }).waitFor();
         await page.getByText('Cash Received (TZS)', { exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Scheduled This Month (net)', exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Total to Collect', exact: true }).waitFor();
+        assert.equal(await page.getByRole('columnheader', { name: 'Current Due', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('columnheader', { name: 'Prepaid', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('columnheader', { name: 'Advance', exact: true }).count(), 0);
         await page.getByText('Completed:', { exact: false }).waitFor();
         await page.getByText('Active:', { exact: false }).waitFor();
       }
