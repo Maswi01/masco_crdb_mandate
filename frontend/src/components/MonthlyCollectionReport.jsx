@@ -165,7 +165,7 @@ function CohortTable({ cohort, filterRow }) {
                     const outstanding = Number(
                       m.outstanding !== undefined ? m.outstanding : Math.max(0, expected - paid),
                     );
-                    const fullyPaid = expected > 0 && outstanding <= 0.5;
+                    const fullyPaid = isCancelled ? paid > 0 : expected > 0 && outstanding <= 0.5;
                     const partiallyPaid = !fullyPaid && paid > 0;
 
                     return (
