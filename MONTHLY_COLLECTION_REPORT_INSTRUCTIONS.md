@@ -54,21 +54,28 @@ Endpoint: `GET /api/reports/period-collection`.
 	when July 1-18 falls within its receipt window.
 - Opening arrears are earlier scheduled installments less successful payments
 	received before the window opens, with a minimum of zero.
-- Scheduled This Month is the selected month's installment total minus excess
-	payments carried forward from earlier months. It is net of previous excess;
-	there are no separate Prepaid or Current Due amounts.
-- Total to Collect is Opening Arrears plus Scheduled This Month (net). The two
-	figures are shown separately to explain the total without repeating a
-	Current Due column.
+- Scheduled This Month is the selected month's installment total reduced by
+	amounts previously deducted above earlier scheduled installments. The
+	calculation uses successful-payment history; it is not a separate report
+	column. There are no separate Prepaid or Current Due amounts.
+- Both expected figures are shown at once: Scheduled This Month (net) is
+	expected without arrears; Expected Including Arrears is opening arrears plus
+	that scheduled amount.
+- The Period Collection page has an "Include opening arrears in expected
+	amounts in performance totals" checkbox, enabled by default. When unchecked,
+	applied, remaining, and collection-rate figures use this month's scheduled
+	installment only. Both expected figures remain visible and are included in
+	Excel export regardless of the checkbox.
 - Received is successful cash received within the business window through
 	the cutoff. This cash total includes payments for all mandate statuses and
 	is grouped by mandate status, matching the Dashboard's successful-payment
 	date-range KPI. Consequently, completed/cancelled/pending mandates can
 	contribute to cash received but never add expected dues. Allocate the
 	eligible Active-mandate receipts to opening arrears first, then current due.
-- Collected is the amount applied to these eligible obligations. Excess
-	received in the selected window is carried forward to reduce a later month's
-	schedule; it is not treated as a separate Advance or discarded.
+- Collected is the amount applied to these eligible obligations. Amounts
+	received above the current obligations remain in successful-payment history
+	and reduce a later month's scheduled amount. No separate advance or prepaid
+	column is shown.
 - Remaining is expected minus collected. All money values use two-decimal
 	precision. Mandate-row totals reflect branch and search filters; the
 	all-status cash-received reconciliation reflects the selected branch and is
@@ -112,7 +119,8 @@ Endpoint: `GET /api/reports/collection-exceptions`.
 	shortfall.
 
 Both pages support branch/search filtering, pagination, refresh, and Excel
-export. Account numbers remain text, preserving leading zeros.
+export. Both tables and exports include an S/N column. Account numbers remain
+text, preserving leading zeros.
 
 Backend checks: `cd backend && go test ./... && go vet ./...`.
 Browser smoke tests with sample responses: install Playwright in the test

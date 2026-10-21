@@ -9,8 +9,8 @@ const browser = await chromium.launch({ headless: true });
 const identity = { mandate_id: 1, customer_name: 'Sample Customer', check_number: '123', account_number: '00123456789', branch_id: 2, branch_name: 'Njombe', status: 'Active' };
 const second = { ...identity, mandate_id: 2, customer_name: 'Second Customer', account_number: '00987654321', branch_id: 3, branch_name: 'Tegeta' };
 const periodRows = [
-  { ...identity, opening_arrears: 50, scheduled_this_month: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, excess_carried_forward: 0, remaining: 30 },
-  { ...second, opening_arrears: 0, scheduled_this_month: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, excess_carried_forward: 0, remaining: 100 },
+  { ...identity, opening_arrears: 50, scheduled_this_month: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, remaining: 30 },
+  { ...second, opening_arrears: 0, scheduled_this_month: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, remaining: 100 },
 ];
 const exceptionRows = [
   { ...identity, category: 'partial', opening_arrears: 167000, installment_due: 167000, total_expected: 334000, received_in_cycle: 310693.14, applied_to_arrears: 167000, applied_to_installment: 143693.14, shortfall: 23306.86, outstanding_now: 23306.86, consecutive_incomplete: 2, consecutive_partial: 2, completed_at: '', settled_late: false },
@@ -39,7 +39,10 @@ try {
     for (const exceptions of [false, true]) {
       const path = exceptions ? 'reports-collection-exceptions.html' : 'reports-period-collection.html';
       await page.goto(`${baseURL}/${path}`);
+      await page.getByRole('columnheader', { name: 'S/N', exact: true }).waitFor();
       await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
+      const secondCustomerRow = page.getByRole('row').filter({ hasText: 'Second Customer' });
+      assert.equal(await secondCustomerRow.getByRole('cell').nth(0).innerText(), '2');
       await page.getByLabel('Collection month', { exact: true }).fill('2026-06');
       await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
       await page.getByText('2026-06-19 to 2026-07-18', { exact: false }).waitFor();
@@ -51,18 +54,27 @@ try {
         await page.getByRole('columnheader', { name: 'Total to Collect', exact: true }).waitFor();
         await page.getByRole('columnheader', { name: 'Applied to Previous Arrears', exact: true }).waitFor();
         const exceptionRow = page.getByRole('row').filter({ hasText: 'Sample Customer' });
-        assert.equal(await exceptionRow.getByRole('cell').nth(7).innerText(), '334,000');
-        assert.equal(await exceptionRow.getByRole('cell').nth(8).innerText(), '310,693.14');
-        assert.equal(await exceptionRow.getByRole('cell').nth(10).innerText(), '143,693.14');
-        assert.equal(await exceptionRow.getByRole('cell').nth(11).innerText(), '23,306.86');
+        assert.equal(await exceptionRow.getByRole('cell').nth(0).innerText(), '1');
+        assert.equal(await exceptionRow.getByRole('cell').nth(8).innerText(), '334,000');
+        assert.equal(await exceptionRow.getByRole('cell').nth(9).innerText(), '310,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(11).innerText(), '143,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(12).innerText(), '23,306.86');
         await page.getByLabel('Exception category').selectOption('no_collection');
         await page.getByRole('cell', { name: '00987654321', exact: true }).waitFor();
         await page.getByLabel('Exception category').selectOption('all');
       } else {
         await page.getByText('48%', { exact: true }).waitFor();
         await page.getByText('Cash Received (TZS)', { exact: true }).waitFor();
-        await page.getByRole('columnheader', { name: 'Scheduled This Month (net)', exact: true }).waitFor();
-        await page.getByRole('columnheader', { name: 'Total to Collect', exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Expected This Month (net)', exact: true }).waitFor();
+        await page.getByRole('columnheader', { name: 'Expected Including Arrears', exact: true }).waitFor();
+        const arrearsFilter = page.getByRole('checkbox', { name: 'Include opening arrears in applied, unpaid, and collection-rate totals', exact: true });
+        await arrearsFilter.uncheck();
+        await page.getByRole('columnheader', { name: 'Expected Including Arrears', exact: true }).waitFor();
+        await page.getByText('Expected this month only (TZS)', { exact: true }).waitFor();
+        assert.ok(await page.getByText('200', { exact: true }).count() > 0);
+        await page.getByText('Applied to Current Month (TZS)', { exact: true }).waitFor();
+        assert.ok(await page.getByText('70', { exact: true }).count() > 0);
+        assert.ok(await page.getByRole('columnheader', { name: 'Expected Including Arrears', exact: true }).count() > 0);
         assert.equal(await page.getByRole('columnheader', { name: 'Current Due', exact: true }).count(), 0);
         assert.equal(await page.getByRole('columnheader', { name: 'Prepaid', exact: true }).count(), 0);
         assert.equal(await page.getByRole('columnheader', { name: 'Advance', exact: true }).count(), 0);
@@ -84,8 +96,17 @@ try {
       assert.ok(download.suggestedFilename().endsWith('.xlsx'));
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await readFile(await download.path()));
+      assert.equal(workbook.worksheets[0].getRow(2).getCell(1).value, 1);
       const accountColumn = workbook.worksheets[0].getRow(1).values.indexOf('Account Number');
       assert.equal(workbook.worksheets[0].getRow(2).getCell(accountColumn).value, '00123456789');
+      if (!exceptions) {
+        const installmentExpectedColumn = workbook.worksheets[0].getRow(1).values.indexOf('Expected This Month (net)');
+        const arrearsExpectedColumn = workbook.worksheets[0].getRow(1).values.indexOf('Expected Including Arrears');
+        assert.ok(installmentExpectedColumn > 0);
+        assert.ok(arrearsExpectedColumn > 0);
+        assert.equal(workbook.worksheets[0].getRow(2).getCell(installmentExpectedColumn).value, 100);
+        assert.equal(workbook.worksheets[0].getRow(2).getCell(arrearsExpectedColumn).value, 150);
+      }
       await page.getByLabel('Branch', { exact: true }).selectOption('all');
       await page.getByLabel('Search customers').fill('does-not-exist');
       await page.getByText('No matching mandates.', { exact: true }).waitFor();

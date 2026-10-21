@@ -34,16 +34,15 @@ type collectionIdentity struct {
 }
 
 type periodCollectionAmounts struct {
-	OpeningArrears       float64 `json:"opening_arrears"`
-	ScheduledThisMonth   float64 `json:"scheduled_this_month"`
-	Expected             float64 `json:"expected"`
-	Received             float64 `json:"received"`
-	CollectedArrears     float64 `json:"collected_arrears"`
-	CollectedCurrent     float64 `json:"collected_current"`
-	Collected            float64 `json:"collected"`
-	ExcessCarriedForward float64 `json:"excess_carried_forward"`
-	Remaining            float64 `json:"remaining"`
-	CollectionRate       float64 `json:"collection_rate"`
+	OpeningArrears     float64 `json:"opening_arrears"`
+	ScheduledThisMonth float64 `json:"scheduled_this_month"`
+	Expected           float64 `json:"expected"`
+	Received           float64 `json:"received"`
+	CollectedArrears   float64 `json:"collected_arrears"`
+	CollectedCurrent   float64 `json:"collected_current"`
+	Collected          float64 `json:"collected"`
+	Remaining          float64 `json:"remaining"`
+	CollectionRate     float64 `json:"collection_rate"`
 }
 
 type periodCollectionRow struct {
@@ -141,7 +140,6 @@ func calculatePeriodCollection(mandate collectionMandate, month, cutoff time.Tim
 	row.CollectedArrears = math.Min(row.OpeningArrears, row.Received)
 	row.CollectedCurrent = collectionMoney(math.Min(row.ScheduledThisMonth, math.Max(0, row.Received-row.CollectedArrears)))
 	row.Collected = collectionMoney(row.CollectedArrears + row.CollectedCurrent)
-	row.ExcessCarriedForward = collectionMoney(math.Max(0, row.Received-row.Collected))
 	row.Remaining = materialCollectionShortfall(row.Expected - row.Collected)
 	if row.Expected > 0 {
 		row.CollectionRate = collectionMoney(row.Collected / row.Expected * 100)

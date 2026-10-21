@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 const fieldClass = 'px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100';
 const toolClass = 'inline-flex items-center justify-center w-9 h-9 rounded border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40';
 const identityColumns = [
+  { key: 'serial', label: 'S/N', value: (_row, index) => index + 1 },
   { key: 'customer_name', label: 'Customer' },
   { key: 'check_number', label: 'Check No' },
   { key: 'account_number', label: 'Account Number' },
@@ -14,11 +15,10 @@ const identityColumns = [
 ];
 const exceptionIdentityColumns = identityColumns.filter((column) => column.key !== 'check_number');
 const periodColumns = [
-  ['opening_arrears', 'Opening Arrears'], ['scheduled_this_month', 'Scheduled This Month (net)'],
-  ['expected', 'Total to Collect'], ['received', 'Cash Received This Period'],
+  ['opening_arrears', 'Opening Arrears'], ['scheduled_this_month', 'Expected This Month (net)'],
+  ['expected', 'Expected Including Arrears'], ['received', 'Cash Received This Period'],
   ['collected_arrears', 'Applied to Arrears'], ['collected_current', 'Applied to Current Month'],
-  ['collected', 'Applied Total'], ['excess_carried_forward', 'Excess Carried Forward'],
-  ['remaining', 'Still Unpaid'],
+  ['collected', 'Applied Total'], ['remaining', 'Still Unpaid'],
 ].map(([key, label]) => ({ key, label, money: true }));
 const exceptionColumns = [
   { key: 'category', label: 'Exception', value: (row) => row.settled_late ? 'Paid after cutoff' : row.category === 'no_collection' ? 'No deduction' : 'Deducted / shortfall remains' },
@@ -67,11 +67,21 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const [search, setSearch] = useState('');
   const [branch, setBranch] = useState('all');
   const [category, setCategory] = useState('all');
+  const [includeArrears, setIncludeArrears] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [exporting, setExporting] = useState(false);
   const bounds = periodBounds(month);
-  const columns = [...(exceptions ? exceptionIdentityColumns : identityColumns), ...(exceptions ? exceptionColumns : periodColumns)];
+  const visiblePeriodColumns = periodColumns.map((column) => {
+    if (column.key === 'collected') {
+      return { ...column, label: includeArrears ? 'Applied to Total Due' : 'Applied to Current Month' };
+    }
+    if (column.key === 'remaining') {
+      return { ...column, label: includeArrears ? 'Still Unpaid (incl. arrears)' : 'Current Month Unpaid' };
+    }
+    return column;
+  });
+  const columns = [...(exceptions ? exceptionIdentityColumns : identityColumns), ...(exceptions ? exceptionColumns : visiblePeriodColumns)];
   const cashReceived = (report?.cash_received_by_status || [])
     .filter((entry) => branch === 'all' || String(entry.branch_id) === branch)
     .reduce((total, entry) => total + Number(entry.amount || 0), 0);
@@ -116,8 +126,20 @@ export function CollectionReports({ mode = 'period-collection' }) {
     if (category === 'paid_late') return row.settled_late;
     return row.category === category;
   });
-  const sum = (key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
-  const expected = sum('expected');
+  const periodValue = (row, key) => {
+    if (!exceptions && !includeArrears) {
+      if (key === 'collected') return Number(row.collected_current || 0);
+      if (key === 'remaining') {
+        const remaining = Math.max(0, Number(row.scheduled_this_month || 0) - Number(row.collected_current || 0));
+        return remaining < 1 ? 0 : remaining;
+      }
+    }
+    return row[key] ?? 0;
+  };
+  const sum = (key) => rows.reduce((total, row) => total + Number(periodValue(row, key) || 0), 0);
+  const expectedWithArrears = sum('expected');
+  const expectedThisMonth = sum('scheduled_this_month');
+  const expected = includeArrears ? expectedWithArrears : expectedThisMonth;
   const collected = sum('collected');
   const rate = expected > 0 ? (sum('remaining') === 0 ? 100 : collected / expected * 100) : 0;
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -129,9 +151,12 @@ export function CollectionReports({ mode = 'period-collection' }) {
     ['Repeated Partial', rows.filter((row) => row.consecutive_partial >= 2).length],
     ['Shortfall at Cutoff (TZS)', amount(sum('shortfall'))],
   ] : [
-    ['Expected (TZS)', amount(expected)], ['Applied to Due (TZS)', amount(collected)],
+    ['Expected incl. arrears (TZS)', amount(expectedWithArrears)],
+    ['Expected this month only (TZS)', amount(expectedThisMonth)],
+    [includeArrears ? 'Applied to Due (TZS)' : 'Applied to Current Month (TZS)', amount(collected)],
     ['Cash Received (TZS)', amount(cashReceived)],
-    ['Remaining (TZS)', amount(sum('remaining'))], ['Collection Rate', `${amount(rate)}%`],
+    [includeArrears ? 'Remaining (TZS)' : 'Current Month Unpaid (TZS)', amount(sum('remaining'))],
+    ['Collection Rate', `${amount(rate)}%`],
   ];
 
   const exportReport = async () => {
@@ -140,8 +165,8 @@ export function CollectionReports({ mode = 'period-collection' }) {
       const ExcelJS = (await import('exceljs')).default;
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet(exceptions ? 'Collection Exceptions' : 'Period Collection');
-      sheet.columns = columns.map((column) => ({ header: column.label, key: column.key, width: column.key === 'customer_name' ? 32 : 23 }));
-      rows.forEach((row) => sheet.addRow(Object.fromEntries(columns.map((column) => [column.key, column.value ? column.value(row) : row[column.key]]))));
+      sheet.columns = columns.map((column) => ({ header: column.label, key: column.key, width: column.key === 'customer_name' ? 32 : column.key === 'serial' ? 8 : 23 }));
+      rows.forEach((row, rowIndex) => sheet.addRow(Object.fromEntries(columns.map((column) => [column.key, column.value ? column.value(row, rowIndex) : periodValue(row, column.key)]))));
       columns.forEach((column) => {
         if (column.money) sheet.getColumn(column.key).numFmt = '#,##0.00';
         if (column.key === 'account_number') sheet.getColumn(column.key).numFmt = '@';
@@ -193,21 +218,23 @@ export function CollectionReports({ mode = 'period-collection' }) {
         </div>
       </header>
 
-      <div className={`grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-200 py-4 dark:border-gray-700 ${exceptions ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}>
+      <div className={`grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-200 py-4 dark:border-gray-700 ${exceptions ? 'xl:grid-cols-4' : 'xl:grid-cols-6'}`}>
         {metrics.map(([label, value]) => <div key={label} className="min-w-0">
           <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
           <div className="mt-1 wrap-break-word text-lg font-semibold tabular-nums">{loading ? '-' : value}</div>
         </div>)}
       </div>
 
-      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Scheduled This Month is reduced by excess payments from earlier months. Total to Collect = Opening Arrears + Scheduled This Month (net). Cash is applied to arrears first. Shortfalls below TZS 1 are excluded.</p>}
+      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Amounts already deducted above earlier scheduled installments reduce Scheduled This Month. Total to Collect = Opening Arrears + Scheduled This Month (net). Cash is applied to arrears first. Shortfalls below TZS 1 are excluded.</p>}
 
       {!exceptions && <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
-        <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
-        <span>Scheduled this month (net): <strong>{amount(sum('scheduled_this_month'))}</strong></span>
-        <span>Total to collect: <strong>{amount(sum('expected'))}</strong></span>
-        <span>Excess carried forward: <strong>{amount(sum('excess_carried_forward'))}</strong></span>
+        <span>Opening arrears shown separately: <strong>{amount(sum('opening_arrears'))}</strong></span>
       </div>}
+
+      {!exceptions && <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+        <input type="checkbox" checked={includeArrears} onChange={(event) => setIncludeArrears(event.target.checked)} />
+        Include opening arrears in applied, unpaid, and collection-rate totals
+      </label>}
 
       {!exceptions && <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-l-2 border-emerald-500 pl-3 text-xs text-gray-600 dark:text-gray-300">
         <span>Cash received includes successful payments on every mandate status; expected dues include Active mandates only.</span>
@@ -240,15 +267,15 @@ export function CollectionReports({ mode = 'period-collection' }) {
           <tbody className="bg-white dark:bg-gray-900">
             {loading ? <tr><td colSpan={columns.length} className="px-3 py-12 text-center text-gray-500">Loading report...</td></tr> :
               visibleRows.length === 0 ? <tr><td colSpan={columns.length} className="px-3 py-12 text-center text-gray-500">{error ? 'Report unavailable.' : 'No matching mandates.'}</td></tr> :
-                visibleRows.map((row) => <tr key={row.mandate_id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                visibleRows.map((row, rowIndex) => <tr key={row.mandate_id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                   {columns.map((column) => <td key={column.key} className={`whitespace-nowrap border-b border-gray-100 px-3 py-3 dark:border-gray-800 ${column.money ? 'text-right tabular-nums' : 'text-left'} ${column.key === 'account_number' ? 'font-mono' : ''} ${['shortfall', 'remaining'].includes(column.key) && row[column.key] > 0 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}`}>
-                    {column.money ? amount(row[column.key]) : column.value ? column.value(row) : row[column.key] || '-'}
+                    {column.money ? amount(periodValue(row, column.key)) : column.value ? column.value(row, (currentPage - 1) * pageSize + rowIndex) : row[column.key] || '-'}
                   </td>)}
                 </tr>)}
           </tbody>
           {!loading && rows.length > 0 && <tfoot className="bg-gray-100 font-semibold dark:bg-gray-800">
             <tr>{columns.map((column, index) => <td key={column.key} className={`whitespace-nowrap px-3 py-3 ${column.money ? 'text-right tabular-nums' : 'text-left'}`}>
-              {index === 0 ? 'Totals' : column.money ? amount(sum(column.key)) : ''}
+              {column.key === 'serial' ? '' : index === 1 ? 'Totals' : column.money ? amount(sum(column.key)) : ''}
             </td>)}</tr>
           </tfoot>}
         </table>

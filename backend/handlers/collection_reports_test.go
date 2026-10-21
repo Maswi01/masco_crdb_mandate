@@ -55,7 +55,7 @@ func TestPeriodCollectionAmounts(t *testing.T) {
 	assert.Equal(t, float64(110), partial.Remaining)
 }
 
-func TestPeriodCollectionCarriesExcessForward(t *testing.T) {
+func TestPeriodCollectionAppliesPriorOverdeductionToSchedule(t *testing.T) {
 	mandate := collectionTestMandate()
 	mandate.Payments = []collectionPayment{
 		{collectionTestDate("2026-06-18"), 225},
@@ -66,7 +66,6 @@ func TestPeriodCollectionCarriesExcessForward(t *testing.T) {
 	assert.Equal(t, float64(75), row.ScheduledThisMonth)
 	assert.Equal(t, float64(75), row.Expected)
 	assert.Equal(t, float64(75), row.Collected)
-	assert.Equal(t, float64(25), row.ExcessCarriedForward)
 	assert.Equal(t, float64(100), row.CollectionRate)
 	assert.Zero(t, row.Remaining)
 
