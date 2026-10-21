@@ -105,6 +105,15 @@ func TestCollectionExceptionsExcludeOnTimePayments(t *testing.T) {
 	assert.False(t, include)
 }
 
+func TestCollectionExceptionsIgnoreImmaterialShortfall(t *testing.T) {
+	mandate := collectionTestMandate()
+	mandate.Payments = []collectionPayment{{collectionTestDate("2026-07-18"), 299.50}}
+	_, include := calculateCollectionException(mandate, collectionTestDate("2026-06-01"), collectionTestDate("2026-07-19"))
+	assert.False(t, include)
+	assert.Zero(t, materialCollectionShortfall(0.02))
+	assert.Equal(t, float64(1), materialCollectionShortfall(1))
+}
+
 func TestMonthlyCollectionRetainsEarlierBusinessMonth(t *testing.T) {
 	entries := monthlyCollectionEntries(collectionTestDate("2026-06-05"), collectionTestDate("2026-07-31"),
 		200, 100, 1, "monthly", false, map[string]float64{"2026-05": 50})
@@ -149,7 +158,7 @@ func TestCollectionReportsBranchScopeAndReadFailures(t *testing.T) {
 			mandates := sqlmock.NewRows([]string{"id", "customer_id", "total_amount", "installment_amount", "start_date", "end_date",
 				"frequency", "frequency_type", "status", "name", "check_number", "account_number", "branch_id", "branch_name"}).
 				AddRow(1, 1, 400, 100, collectionTestDate("2026-04-05"), collectionTestDate("2026-07-31"), 1, "monthly", "Active", "Customer", "123", "00123456789", 2, "Branch")
-			mock.ExpectQuery("SELECT m.id[\\s\\S]+m.start_date < \\?[\\s\\S]+c.branch_id IN \\(\\?\\)").
+			mock.ExpectQuery("SELECT m.id[\\s\\S]+LOWER\\(TRIM\\(m.status\\)\\) = 'active'[\\s\\S]+m.start_date < \\?[\\s\\S]+c.branch_id IN \\(\\?\\)").
 				WithArgs("2026-07-01", 2).WillReturnRows(mandates)
 			paymentQuery := mock.ExpectQuery("SELECT mandate_id, payment_date, amount FROM payments").
 				WithArgs(sqlmock.AnyArg(), 1)
@@ -157,6 +166,15 @@ func TestCollectionReportsBranchScopeAndReadFailures(t *testing.T) {
 				paymentQuery.WillReturnError(errors.New("payment query interrupted"))
 			} else {
 				paymentQuery.WillReturnRows(sqlmock.NewRows([]string{"mandate_id", "payment_date", "amount"}))
+				mock.ExpectQuery("SELECT LOWER").WithArgs(1).
+					WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("staff"))
+				mock.ExpectQuery("SELECT COALESCE\\(branch_id").WithArgs(1).
+					WillReturnRows(sqlmock.NewRows([]string{"branch_id"}).AddRow("2"))
+				mock.ExpectQuery("SELECT COALESCE\\(c.branch_id").
+					WithArgs("2026-06-19", "2026-07-19", 2).
+					WillReturnRows(sqlmock.NewRows([]string{"branch_id", "branch_name", "status", "amount"}).
+						AddRow(2, "Branch", "Active", 70).
+						AddRow(2, "Branch", "Completed", 30))
 			}
 			request := httptest.NewRequest(http.MethodGet, "/report?month=2026-06", nil)
 			request = request.WithContext(context.WithValue(request.Context(), UserIDKey, 1))
@@ -167,15 +185,19 @@ func TestCollectionReportsBranchScopeAndReadFailures(t *testing.T) {
 			} else {
 				require.Equal(t, http.StatusOK, response.Code)
 				var result struct {
-					PeriodStart string               `json:"period_start"`
-					PeriodEnd   string               `json:"period_end"`
-					Rows        []collectionIdentity `json:"rows"`
+					PeriodStart  string                `json:"period_start"`
+					PeriodEnd    string                `json:"period_end"`
+					Rows         []collectionIdentity  `json:"rows"`
+					CashReceived []collectionCashTotal `json:"cash_received_by_status"`
 				}
 				require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 				assert.Equal(t, "2026-06-19", result.PeriodStart)
 				assert.Equal(t, "2026-07-18", result.PeriodEnd)
 				require.Len(t, result.Rows, 1)
 				assert.Equal(t, "00123456789", result.Rows[0].AccountNumber)
+				require.Len(t, result.CashReceived, 2)
+				assert.Equal(t, float64(100), result.CashReceived[0].Amount+result.CashReceived[1].Amount)
+				assert.NotEqual(t, result.CashReceived[0].Status, result.CashReceived[1].Status)
 			}
 			require.NoError(t, mock.ExpectationsWereMet())
 			db.Close()

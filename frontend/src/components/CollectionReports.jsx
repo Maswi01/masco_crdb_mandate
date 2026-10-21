@@ -72,6 +72,16 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const [exporting, setExporting] = useState(false);
   const bounds = periodBounds(month);
   const columns = [...identityColumns, ...(exceptions ? exceptionColumns : periodColumns)];
+  const cashReceived = (report?.cash_received_by_status || [])
+    .filter((entry) => branch === 'all' || String(entry.branch_id) === branch)
+    .reduce((total, entry) => total + Number(entry.amount || 0), 0);
+  const cashByStatus = (report?.cash_received_by_status || [])
+    .filter((entry) => branch === 'all' || String(entry.branch_id) === branch)
+    .reduce((totals, entry) => {
+      const status = entry.status || 'Unknown';
+      totals[status] = (totals[status] || 0) + Number(entry.amount || 0);
+      return totals;
+    }, {});
 
   useEffect(() => {
     if (!canRead) return;
@@ -92,7 +102,10 @@ export function CollectionReports({ mode = 'period-collection' }) {
     return () => controller.abort();
   }, [authToken, mode, month, asOf, revision, canRead]);
 
-  const branches = Array.from(new Map((report?.rows || []).map((row) => [String(row.branch_id), row.branch_name])).entries())
+  const branches = Array.from(new Map([
+    ...(report?.rows || []).map((row) => [String(row.branch_id), row.branch_name]),
+    ...(report?.cash_received_by_status || []).map((entry) => [String(entry.branch_id), entry.branch_name]),
+  ]).entries())
     .sort((first, second) => first[1].localeCompare(second[1]));
   const rows = (report?.rows || []).filter((row) => {
     if (branch !== 'all' && String(row.branch_id) !== branch) return false;
@@ -106,7 +119,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const sum = (key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
   const expected = sum('expected');
   const collected = sum('collected');
-  const rate = expected > 0 ? collected / expected * 100 : 0;
+  const rate = expected > 0 ? (sum('remaining') === 0 ? 100 : collected / expected * 100) : 0;
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -116,7 +129,8 @@ export function CollectionReports({ mode = 'period-collection' }) {
     ['Repeated Partial', rows.filter((row) => row.consecutive_partial >= 2).length],
     ['Shortfall at Cutoff (TZS)', amount(sum('shortfall'))],
   ] : [
-    ['Expected (TZS)', amount(expected)], ['Collected (TZS)', amount(collected)],
+    ['Expected (TZS)', amount(expected)], ['Applied to Due (TZS)', amount(collected)],
+    ['Cash Received (TZS)', amount(cashReceived)],
     ['Remaining (TZS)', amount(sum('remaining'))], ['Collection Rate', `${amount(rate)}%`],
   ];
 
@@ -179,12 +193,14 @@ export function CollectionReports({ mode = 'period-collection' }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-200 py-4 dark:border-gray-700 xl:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-x-6 gap-y-4 border-y border-gray-200 py-4 dark:border-gray-700 ${exceptions ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}>
         {metrics.map(([label, value]) => <div key={label} className="min-w-0">
           <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
           <div className="mt-1 wrap-break-word text-lg font-semibold tabular-nums">{loading ? '-' : value}</div>
         </div>)}
       </div>
+
+      {exceptions && <p className="text-xs text-gray-500 dark:text-gray-400">Shortfalls below TZS 1 are excluded.</p>}
 
       {!exceptions && <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-600 dark:text-gray-300">
         <span>Opening arrears: <strong>{amount(sum('opening_arrears'))}</strong></span>
@@ -192,6 +208,11 @@ export function CollectionReports({ mode = 'period-collection' }) {
         <span>Prepaid: <strong>{amount(sum('prepaid'))}</strong></span>
         <span>Current due: <strong>{amount(sum('current_due'))}</strong></span>
         <span>Advance received: <strong>{amount(sum('advance'))}</strong></span>
+      </div>}
+
+      {!exceptions && <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-l-2 border-emerald-500 pl-3 text-xs text-gray-600 dark:text-gray-300">
+        <span>Cash received includes successful payments on every mandate status; expected dues include Active mandates only.</span>
+        {Object.entries(cashByStatus).map(([status, value]) => <span key={status}>{status}: <strong>{amount(value)}</strong></span>)}
       </div>}
 
       <div className="flex flex-wrap items-center gap-2">

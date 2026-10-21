@@ -59,11 +59,17 @@ Endpoint: `GET /api/reports/period-collection`.
 - Total expected is opening arrears plus current due. Already prepaid amounts
 	are not requested again.
 - Received is successful cash received within the business window through
-	the cutoff. Allocate it to opening arrears first, then current due.
+	the cutoff. This cash total includes payments for all mandate statuses and
+	is grouped by mandate status, matching the Dashboard's successful-payment
+	date-range KPI. Consequently, completed/cancelled/pending mandates can
+	contribute to cash received but never add expected dues. Allocate the
+	eligible Active-mandate receipts to opening arrears first, then current due.
 - Collected is the amount applied to these eligible obligations. Excess cash
 	is shown separately as advance, so collection rate cannot exceed 100%.
 - Remaining is expected minus collected. All money values use two-decimal
-	precision; totals reflect the selected branch and search filters.
+	precision. Mandate-row totals reflect branch and search filters; the
+	all-status cash-received reconciliation reflects the selected branch and is
+	independent of customer text search, like the Dashboard KPI.
 
 ### Collection Exceptions
 
@@ -89,6 +95,13 @@ Endpoint: `GET /api/reports/collection-exceptions`.
 	history, so these reports cannot reconstruct historical write-offs or
 	previous versions of a modified schedule; current mandate status and
 	schedule are used. `updated_at` is not treated as a cancellation date.
+- Only mandates whose current status is `Active` create expected dues or
+	exception rows. Completed, cancelled, liquidated, rejected, and waiting
+	approval mandates do not. Their successful payments remain included only in
+	the Period Collection cash-received-by-status reconciliation.
+- Shortfalls below TZS 1 are treated as immaterial and omitted from exception
+	rows and remaining-balance totals; they do not accumulate into a later
+	shortfall.
 
 Both pages support branch/search filtering, pagination, refresh, and Excel
 export. Account numbers remain text, preserving leading zeros.

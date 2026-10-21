@@ -31,7 +31,7 @@ try {
       const month = url.searchParams.get('month');
       const [year, number] = month.split('-').map(Number);
       const end = new Date(Date.UTC(year, number, 18)).toISOString().slice(0, 10);
-      await route.fulfill({ json: { month, period_start: `${month}-19`, period_end: end, as_of: url.searchParams.get('as_of'), provisional: false, rows: url.pathname.endsWith('collection-exceptions') ? exceptionRows : periodRows } });
+      await route.fulfill({ json: { month, period_start: `${month}-19`, period_end: end, as_of: url.searchParams.get('as_of'), provisional: false, cash_received_by_status: [{ branch_id: 2, branch_name: 'Njombe', status: 'Active', amount: 70 }, { branch_id: 2, branch_name: 'Njombe', status: 'Completed', amount: 50 }, { branch_id: 4, branch_name: 'HQ', status: 'Cancelled', amount: 20 }], rows: url.pathname.endsWith('collection-exceptions') ? exceptionRows : periodRows } });
     });
     const page = await context.newPage();
     const errors = [];
@@ -53,9 +53,19 @@ try {
         await page.getByLabel('Exception category').selectOption('all');
       } else {
         await page.getByText('48%', { exact: true }).waitFor();
+        await page.getByText('Cash Received (TZS)', { exact: true }).waitFor();
+        await page.getByText('Completed:', { exact: false }).waitFor();
+        await page.getByText('Active:', { exact: false }).waitFor();
       }
       await page.getByLabel('Branch', { exact: true }).selectOption('2');
       assert.equal(await page.getByRole('cell', { name: '00987654321', exact: true }).count(), 0);
+      if (!exceptions) {
+        await page.getByLabel('Branch', { exact: true }).selectOption('4');
+        await page.getByText('Cash Received (TZS)', { exact: true }).waitFor();
+        assert.equal(await page.getByText('20', { exact: true }).count(), 2);
+        assert.equal(await page.getByRole('cell', { name: '00123456789', exact: true }).count(), 0);
+        await page.getByLabel('Branch', { exact: true }).selectOption('2');
+      }
       const downloadPromise = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Export Excel', exact: true }).click();
       const download = await downloadPromise;

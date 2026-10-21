@@ -67,8 +67,25 @@ type collectionExceptionRow struct {
 	SettledLate           bool    `json:"settled_late"`
 }
 
+type collectionCashTotal struct {
+	BranchID   int     `json:"branch_id"`
+	BranchName string  `json:"branch_name"`
+	Status     string  `json:"status"`
+	Amount     float64 `json:"amount"`
+}
+
+const minimumCollectionShortfall = 1.0
+
 func collectionMoney(amount float64) float64 {
 	return math.Round(amount*100) / 100
+}
+
+func materialCollectionShortfall(amount float64) float64 {
+	amount = collectionMoney(math.Max(0, amount))
+	if amount < minimumCollectionShortfall {
+		return 0
+	}
+	return amount
 }
 
 func collectionWindow(month time.Time) (time.Time, time.Time) {
@@ -115,7 +132,7 @@ func calculatePeriodCollection(mandate collectionMandate, month, cutoff time.Tim
 		}
 	}
 	paidBefore := collectionPaidBefore(mandate.Payments, start)
-	row.OpeningArrears = collectionMoney(math.Max(0, previous-paidBefore))
+	row.OpeningArrears = materialCollectionShortfall(previous - paidBefore)
 	row.Prepaid = collectionMoney(math.Min(row.Scheduled, math.Max(0, paidBefore-previous)))
 	row.CurrentDue = collectionMoney(row.Scheduled - row.Prepaid)
 	row.Expected = collectionMoney(row.OpeningArrears + row.CurrentDue)
@@ -124,9 +141,12 @@ func calculatePeriodCollection(mandate collectionMandate, month, cutoff time.Tim
 	row.CollectedCurrent = collectionMoney(math.Min(row.CurrentDue, math.Max(0, row.Received-row.CollectedArrears)))
 	row.Collected = collectionMoney(row.CollectedArrears + row.CollectedCurrent)
 	row.Advance = collectionMoney(math.Max(0, row.Received-row.Collected))
-	row.Remaining = collectionMoney(row.Expected - row.Collected)
+	row.Remaining = materialCollectionShortfall(row.Expected - row.Collected)
 	if row.Expected > 0 {
 		row.CollectionRate = collectionMoney(row.Collected / row.Expected * 100)
+		if row.Remaining == 0 {
+			row.CollectionRate = 100
+		}
 	}
 	return row
 }
@@ -145,15 +165,15 @@ func calculateCollectionException(mandate collectionMandate, month, cutoff time.
 			close = cutoff
 		}
 		collected := collectionMoney(math.Min(entry.Expected, math.Max(0, collectionPaidBefore(mandate.Payments, close)-previous)))
-		shortfall := collectionMoney(entry.Expected - collected)
+		shortfall := materialCollectionShortfall(entry.Expected - collected)
 		received := collectionMoney(math.Max(0, collectionPaidBefore(mandate.Payments, close)-collectionPaidBefore(mandate.Payments, cycleStart)))
 		if entry.Expected > 0 {
-			if shortfall > 0 {
+			if shortfall >= minimumCollectionShortfall {
 				row.ConsecutiveIncomplete++
 			} else {
 				row.ConsecutiveIncomplete = 0
 			}
-			if received > 0 && received < entry.Expected && shortfall > 0 {
+			if received > 0 && received < entry.Expected && shortfall >= minimumCollectionShortfall {
 				row.ConsecutivePartial++
 			} else {
 				row.ConsecutivePartial = 0
@@ -164,8 +184,8 @@ func calculateCollectionException(mandate collectionMandate, month, cutoff time.
 			row.CollectedByCutoff = collected
 			row.ReceivedInCycle = received
 			row.Shortfall = shortfall
-			row.OutstandingNow = collectionMoney(math.Max(0, previous+entry.Expected-collectionPaidBefore(mandate.Payments, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC))))
-			if shortfall <= 0 {
+			row.OutstandingNow = materialCollectionShortfall(previous + entry.Expected - collectionPaidBefore(mandate.Payments, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)))
+			if shortfall < minimumCollectionShortfall {
 				return row, false
 			}
 			row.Category = "no_collection"
@@ -189,6 +209,49 @@ func calculateCollectionException(mandate collectionMandate, month, cutoff time.
 	return row, false
 }
 
+func (h *ReportHandler) collectionCashReceived(userID int, start, cutoff time.Time) ([]collectionCashTotal, error) {
+	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
+	if err != nil {
+		return nil, fmt.Errorf("branch access: %w", err)
+	}
+	query := `SELECT COALESCE(c.branch_id, 0), COALESCE(b.branch_name, ''),
+		COALESCE(m.status, 'Unlinked'), COALESCE(SUM(p.amount), 0)
+		FROM payments p
+		LEFT JOIN mandates m ON m.id = p.mandate_id
+		LEFT JOIN customers c ON c.id = m.customer_id
+		LEFT JOIN branches b ON b.id = c.branch_id
+		WHERE p.status = 'Successful' AND p.payment_date >= ? AND p.payment_date < ?`
+	args := []any{start.Format("2006-01-02"), cutoff.Format("2006-01-02")}
+	if !hasAllBranches {
+		if len(branchIDs) == 0 {
+			return []collectionCashTotal{}, nil
+		}
+		query += " AND c.branch_id IN (" + inClausePlaceholders(len(branchIDs)) + ")"
+		for _, branchID := range branchIDs {
+			args = append(args, branchID)
+		}
+	}
+	query += " GROUP BY c.branch_id, b.branch_name, m.status ORDER BY b.branch_name, m.status"
+	rows, err := h.DB.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]collectionCashTotal, 0)
+	for rows.Next() {
+		var total collectionCashTotal
+		if err := rows.Scan(&total.BranchID, &total.BranchName, &total.Status, &total.Amount); err != nil {
+			return nil, err
+		}
+		total.Amount = collectionMoney(total.Amount)
+		result = append(result, total)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (h *ReportHandler) loadCollectionMandates(userID int, month, today time.Time) ([]collectionMandate, error) {
 	hasAllBranches, branchIDs, err := getUserBranchScope(h.DB, userID)
 	if err != nil {
@@ -200,7 +263,7 @@ func (h *ReportHandler) loadCollectionMandates(userID int, month, today time.Tim
 		COALESCE(c.check_number, ''), COALESCE(c.account_number, ''), COALESCE(c.branch_id, 0), COALESCE(b.branch_name, '')
 		FROM mandates m JOIN customers c ON c.id = m.customer_id
 		LEFT JOIN branches b ON b.id = c.branch_id
-		WHERE m.status NOT IN ('Waiting Approval', 'Rejected', 'Cancelled', 'Liquidated')
+		WHERE LOWER(TRIM(m.status)) = 'active'
 		AND m.start_date < ?`
 	args := []any{month.AddDate(0, 1, 0).Format("2006-01-02")}
 	if !hasAllBranches {
@@ -317,6 +380,15 @@ func (h *ReportHandler) collectionPeriodReport(w http.ResponseWriter, r *http.Re
 		return
 	}
 	cutoff := asOf.AddDate(0, 0, 1)
+	cashReceived, err := h.collectionCashReceived(userID, start, cutoff)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if strings.HasPrefix(err.Error(), "branch access:") {
+			status = http.StatusForbidden
+		}
+		http.Error(w, "failed to total successful payments", status)
+		return
+	}
 	periodRows := make([]periodCollectionRow, 0)
 	exceptionRows := make([]collectionExceptionRow, 0)
 	for _, mandate := range mandates {
@@ -338,7 +410,7 @@ func (h *ReportHandler) collectionPeriodReport(w http.ResponseWriter, r *http.Re
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"month": monthText, "period_start": start.Format("2006-01-02"),
-		"period_end": end.AddDate(0, 0, -1).Format("2006-01-02"),
-		"as_of":      asOf.Format("2006-01-02"), "provisional": cutoff.Before(end), "rows": resultRows,
+		"period_end": end.AddDate(0, 0, -1).Format("2006-01-02"), "as_of": asOf.Format("2006-01-02"),
+		"provisional": cutoff.Before(end), "cash_received_by_status": cashReceived, "rows": resultRows,
 	})
 }
