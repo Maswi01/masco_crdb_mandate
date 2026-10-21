@@ -12,6 +12,7 @@ import { RegisterBranch } from './components/RegisterBranch';
 import { Reports } from './components/Reports';
 import { CustomerReports } from './components/CustomerReports';
 import { MonthlyCollectionReport } from './components/MonthlyCollectionReport';
+import { CollectionReports } from './components/CollectionReports';
 import { LiquidateMandate } from './components/LiquidateMandate';
 import { UsersManagement } from './components/UsersManagement';
 import { SettingsPage } from './components/SettingsPage';
@@ -227,6 +228,8 @@ export default function App({ initialPage = 'dashboard' }) {
               {currentPage === 'paymentReports' && <Reports mode="payments" />}
               {currentPage === 'customerReports' && <CustomerReports />}
               {currentPage === 'monthlyCollectionReport' && <MonthlyCollectionReport />}
+              {currentPage === 'collectionExceptions' && <CollectionReports mode="collection-exceptions" />}
+              {currentPage === 'periodCollection' && <CollectionReports />}
               {currentPage === 'users' && <UsersManagement />}
               {currentPage === 'userRegistration' && <UserRegistration />}
               {currentPage === 'settings' && <SettingsPage />}

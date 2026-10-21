@@ -2,18 +2,24 @@
 
 ## Current Report Rules
 
-The implementation in `backend/handlers/report.go` is authoritative. The
+The implementations in `backend/handlers/report.go` and
+`backend/handlers/collection_reports.go` are authoritative. The
 handoff sample below predates the following corrections and should not be
 copied verbatim without them:
 
 - From/To selects cohorts by mandate start month, not payment dates. Each
 	selected cohort includes the full schedule and all dated successful payments.
-- Monthly payment columns represent start-day cycles, not calendar months:
-	for an April 19 start, May 19 through June 18 appears under May. Start days
-	of 29, 30, or 31 clamp to the last valid day in shorter months.
+- All payment columns use the shared business window, regardless of mandate
+	start day or frequency: June means June 19 through July 18 inclusive;
+	July means July 19 through August 18 inclusive. The boundary is midnight
+	on the 19th. Payments are never reassigned to match a mandate's start day.
+- Mandate start dates determine cohort grouping and the installment schedule,
+	not payment-month assignment. Start days of 29, 30, or 31 clamp to the last
+	valid day in shorter months when generating monthly installment dates.
 - Scheduled dues respect the configured interval and monthly, weekly, or daily
 	frequency, stop at the mandate end date, and cap the final installment at
-	the remaining scheduled amount. Weekly/daily payments use calendar months.
+	the remaining scheduled amount. The shared business window also applies to
+	weekly/daily payments.
 - Payments after the schedule ends remain visible in additional columns and
 	count toward Total Paid and Balance. These columns add no scheduled dues.
 - Only payments with status `Successful` count as collections, consistent
@@ -29,6 +35,70 @@ copied verbatim without them:
 - Database query or scan failures return an error instead of partial totals.
 
 Regression checks: `cd backend && go test ./handlers -run TestMonthlyCollection`.
+
+## Collection Exceptions And Period Summary
+
+Both new reports require `reports.read` and enforce branch access on the server.
+They accept `month=YYYY-MM` and an optional `as_of=YYYY-MM-DD` within that
+month's collection window. Defaults use the current business month and date
+in Tanzania. A running cycle is marked "In progress", not a closed-month
+failure. Future cutoffs are rejected.
+
+### Period Collection Summary
+
+Page: `frontend/reports-period-collection.html`.
+Endpoint: `GET /api/reports/period-collection`.
+
+- Only mandates starting on or before the selected calendar month qualify.
+	A June report excludes July-starting mandates and July installments, even
+	when July 1-18 falls within its receipt window.
+- Opening arrears are earlier scheduled installments less successful payments
+	received before the window opens, with a minimum of zero.
+- Prepaid is any remaining pre-window credit applied to the selected month's
+	scheduled installments. Current due is scheduled minus prepaid.
+- Total expected is opening arrears plus current due. Already prepaid amounts
+	are not requested again.
+- Received is successful cash received within the business window through
+	the cutoff. Allocate it to opening arrears first, then current due.
+- Collected is the amount applied to these eligible obligations. Excess cash
+	is shown separately as advance, so collection rate cannot exceed 100%.
+- Remaining is expected minus collected. All money values use two-decimal
+	precision; totals reflect the selected branch and search filters.
+
+### Collection Exceptions
+
+Page: `frontend/reports-collection-exceptions.html`.
+Endpoint: `GET /api/reports/collection-exceptions`.
+
+- Shows selected-month installments incomplete at the cutoff, with customer,
+	check number, account number, branch, and mandate ID.
+- Received in Cycle is actual cash in that business window. Applied to
+	Installment is the portion available after settling older installments.
+	A customer can be deducted but still have an incomplete current installment.
+- Not deducted identifies incomplete installments with neither applied funds
+	nor receipts. Partial/incomplete identifies other installment shortfalls.
+- Repeated partial means at least two consecutive due cycles with positive
+	receipts below the installment amount and an incomplete installment.
+	Incomplete Cycles counts consecutive incomplete installments at their own
+	cycle cutoffs, including cycles without receipts.
+- Historical shortfalls are frozen at each cycle's close. Payments made later
+	do not erase them. Completed On, Paid Late, and Still Outstanding show
+	subsequent settlement through today; they are distinct from cutoff values.
+- Current cancelled and liquidated mandates are excluded from both reports'
+	collectible targets. The schema has no authoritative cancellation-date
+	history, so these reports cannot reconstruct historical write-offs or
+	previous versions of a modified schedule; current mandate status and
+	schedule are used. `updated_at` is not treated as a cancellation date.
+
+Both pages support branch/search filtering, pagination, refresh, and Excel
+export. Account numbers remain text, preserving leading zeros.
+
+Backend checks: `cd backend && go test ./... && go vet ./...`.
+Browser smoke tests with sample responses: install Playwright in the test
+environment, install its Chromium runtime, run the frontend preview, then
+run `cd frontend && node scripts/test-collection-reports.mjs`. When Playwright
+is installed outside the project, set `PLAYWRIGHT_MODULE` to its absolute
+`index.mjs` path. `REPORT_TEST_URL` defaults to `http://localhost:5173`.
 
 ---
 

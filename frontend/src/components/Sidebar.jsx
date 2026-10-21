@@ -27,7 +27,9 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
       (reportKey === 'customers' && currentPage === 'customerReports') ||
       (reportKey === 'mandates' && currentPage === 'mandateReports') ||
       (reportKey === 'payments' && currentPage === 'paymentReports') ||
-      (reportKey === 'monthlyCollection' && currentPage === 'monthlyCollectionReport');
+      (reportKey === 'monthlyCollection' && currentPage === 'monthlyCollectionReport') ||
+      (reportKey === 'collectionExceptions' && currentPage === 'collectionExceptions') ||
+      (reportKey === 'periodCollection' && currentPage === 'periodCollection');
 
     return `w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
       isActive
@@ -40,7 +42,9 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
     currentPage === 'mandateReports' ||
     currentPage === 'paymentReports' ||
     currentPage === 'customerReports' ||
-    currentPage === 'monthlyCollectionReport';
+    currentPage === 'monthlyCollectionReport' ||
+    currentPage === 'collectionExceptions' ||
+    currentPage === 'periodCollection';
   const officeReportsLabelClasses = `w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold ${
     officeReportsIsActive
       ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20'
@@ -145,6 +149,12 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                 className={reportSubItemClasses('monthlyCollection')}
               >
                 Monthly Collection
+              </button>
+              <button type="button" onClick={() => setCurrentPage('collectionExceptions')} className={reportSubItemClasses('collectionExceptions')}>
+                Collection Exceptions
+              </button>
+              <button type="button" onClick={() => setCurrentPage('periodCollection')} className={reportSubItemClasses('periodCollection')}>
+                Period Collection
               </button>
             </div>
           </div>
@@ -412,6 +422,12 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                       className={reportSubItemClasses('monthlyCollection')}
                     >
                       Monthly Collection
+                    </button>
+                    <button type="button" onClick={() => { setCurrentPage('collectionExceptions'); setSidebarOpen(false); }} className={reportSubItemClasses('collectionExceptions')}>
+                      Collection Exceptions
+                    </button>
+                    <button type="button" onClick={() => { setCurrentPage('periodCollection'); setSidebarOpen(false); }} className={reportSubItemClasses('periodCollection')}>
+                      Period Collection
                     </button>
                   </div>
                 </div>

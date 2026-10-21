@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ExcelJS = createRequire(import.meta.url)('exceljs');
+const baseURL = process.env.REPORT_TEST_URL || 'http://localhost:5173';
+const browser = await chromium.launch({ headless: true });
+const identity = { mandate_id: 1, customer_name: 'Sample Customer', check_number: '123', account_number: '00123456789', branch_id: 2, branch_name: 'Njombe', status: 'Active' };
+const second = { ...identity, mandate_id: 2, customer_name: 'Second Customer', account_number: '00987654321', branch_id: 3, branch_name: 'Tegeta' };
+const periodRows = [
+  { ...identity, opening_arrears: 50, scheduled: 100, prepaid: 0, current_due: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, advance: 0, remaining: 30 },
+  { ...second, opening_arrears: 0, scheduled: 100, prepaid: 0, current_due: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, advance: 0, remaining: 100 },
+];
+const exceptionRows = [
+  { ...identity, category: 'partial', expected: 100, received_in_cycle: 50, collected_by_cutoff: 0, shortfall: 100, outstanding_now: 0, consecutive_incomplete: 2, consecutive_partial: 2, completed_at: '2026-07-20', settled_late: true },
+  { ...second, category: 'no_collection', expected: 100, received_in_cycle: 0, collected_by_cutoff: 0, shortfall: 100, outstanding_now: 100, consecutive_incomplete: 1, consecutive_partial: 0, completed_at: '', settled_late: false },
+];
+
+try {
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+    await context.addInitScript(() => {
+      localStorage.setItem('authToken', 'report-test-token');
+      localStorage.setItem('authUser', JSON.stringify({ first_name: 'Tester', permissions: ['reports.read'], has_all_branches: true }));
+    });
+    let failRequest = false;
+    await context.route('**/api/reports/**', async (route) => {
+      if (failRequest) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Sample report failure' }) });
+      const url = new URL(route.request().url());
+      const month = url.searchParams.get('month');
+      const [year, number] = month.split('-').map(Number);
+      const end = new Date(Date.UTC(year, number, 18)).toISOString().slice(0, 10);
+      await route.fulfill({ json: { month, period_start: `${month}-19`, period_end: end, as_of: url.searchParams.get('as_of'), provisional: false, rows: url.pathname.endsWith('collection-exceptions') ? exceptionRows : periodRows } });
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const exceptions of [false, true]) {
+      const path = exceptions ? 'reports-collection-exceptions.html' : 'reports-period-collection.html';
+      await page.goto(`${baseURL}/${path}`);
+      await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
+      await page.getByLabel('Collection month', { exact: true }).fill('2026-06');
+      await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
+      await page.getByText('2026-06-19 to 2026-07-18', { exact: false }).waitFor();
+      assert.equal(await page.getByLabel('As of', { exact: true }).inputValue(), '2026-07-18');
+      if (exceptions) {
+        await page.getByLabel('Exception category').selectOption('repeated_partial');
+        assert.equal(await page.getByRole('cell', { name: '00987654321', exact: true }).count(), 0);
+        await page.getByRole('cell', { name: 'Paid late', exact: true }).waitFor();
+        await page.getByLabel('Exception category').selectOption('no_collection');
+        await page.getByRole('cell', { name: '00987654321', exact: true }).waitFor();
+        await page.getByLabel('Exception category').selectOption('all');
+      } else {
+        await page.getByText('48%', { exact: true }).waitFor();
+      }
+      await page.getByLabel('Branch', { exact: true }).selectOption('2');
+      assert.equal(await page.getByRole('cell', { name: '00987654321', exact: true }).count(), 0);
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Export Excel', exact: true }).click();
+      const download = await downloadPromise;
+      assert.ok(download.suggestedFilename().endsWith('.xlsx'));
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await readFile(await download.path()));
+      assert.equal(workbook.worksheets[0].getRow(2).getCell(3).value, '00123456789');
+      await page.getByLabel('Branch', { exact: true }).selectOption('all');
+      await page.getByLabel('Search customers').fill('does-not-exist');
+      await page.getByText('No matching mandates.', { exact: true }).waitFor();
+      await page.getByLabel('Search customers').fill('');
+      await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Page overflow at ${width}px: ${path}`);
+      await page.screenshot({ path: `/tmp/masco-${exceptions ? 'exceptions' : 'period'}-${width}.png`, fullPage: true });
+      failRequest = true;
+      await page.getByRole('button', { name: 'Refresh report', exact: true }).click();
+      await page.getByRole('alert').waitFor();
+      failRequest = false;
+      await page.getByRole('button', { name: 'Refresh report', exact: true }).click();
+      await page.getByRole('cell', { name: '00123456789', exact: true }).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(`PASS ${path} at ${width}px: dates, filters, Excel account numbers, empty/error states, no overflow`);
+    }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

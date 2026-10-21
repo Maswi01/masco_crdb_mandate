@@ -215,6 +215,16 @@ export async function fetchMonthlyCollection(authToken, { from, to } = {}) {
   return handleResponse(res);
 }
 
+export async function fetchCollectionReport(authToken, report, { month, asOf, signal } = {}) {
+  const params = new URLSearchParams();
+  if (month) params.set('month', month);
+  if (asOf) params.set('as_of', asOf);
+  const res = await fetch(`${API_BASE_URL}/api/reports/${report}?${params}`, {
+    headers: getAuthHeaders(authToken), signal,
+  });
+  return handleResponse(res);
+}
+
 export async function createMandate(payload, authToken) {
   const res = await fetch(`${API_BASE_URL}/api/mandates`, {
     method: 'POST',

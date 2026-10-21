@@ -35,38 +35,38 @@ func originMatchesHost(origin, host string) bool {
 
 func corsMiddleware(allowedOrigins map[string]struct{}) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-		w.Header().Add("Vary", "Origin")
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := r.Header.Get("Origin")
+			w.Header().Add("Vary", "Origin")
 
-		allowOrigin := false
-		if origin != "" {
-			if len(allowedOrigins) == 0 {
-				allowOrigin = originMatchesHost(origin, r.Host)
-			} else {
-				_, allowOrigin = allowedOrigins[origin]
+			allowOrigin := false
+			if origin != "" {
+				if len(allowedOrigins) == 0 {
+					allowOrigin = originMatchesHost(origin, r.Host)
+				} else {
+					_, allowOrigin = allowedOrigins[origin]
+				}
 			}
-		}
 
-		if allowOrigin {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		}
+			if allowOrigin {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			}
 
-		if r.Method == http.MethodOptions {
-			if origin != "" && !allowOrigin {
-				http.Error(w, "origin not allowed", http.StatusForbidden)
+			if r.Method == http.MethodOptions {
+				if origin != "" && !allowOrigin {
+					http.Error(w, "origin not allowed", http.StatusForbidden)
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
 
-		next.ServeHTTP(w, r)
-	})
-}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func resolveFrontendDistDir() string {
@@ -250,6 +250,8 @@ func main() {
 		// Payment routes
 		r.With(handlers.RequirePermission("reports.read")).Get("/api/payments", reportHandler.ListPaymentsReport)
 		r.With(handlers.RequirePermission("reports.read")).Get("/api/reports/monthly-collection", reportHandler.MonthlyCollectionReport)
+		r.With(handlers.RequirePermission("reports.read")).Get("/api/reports/collection-exceptions", reportHandler.CollectionExceptionsReport)
+		r.With(handlers.RequirePermission("reports.read")).Get("/api/reports/period-collection", reportHandler.PeriodCollectionReport)
 
 		// Users management
 		r.With(handlers.RequirePermission("users.manage")).Get("/api/users", usersHandler.ListUsers)

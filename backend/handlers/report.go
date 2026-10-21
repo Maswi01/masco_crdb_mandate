@@ -305,24 +305,21 @@ func monthlyCollectionDueDate(start time.Time, offset, frequency int, frequencyT
 	}
 }
 
-func monthlyCollectionPaymentMonth(start, payment time.Time, frequencyType string) string {
+func monthlyCollectionPaymentMonth(payment time.Time) string {
 	month := time.Date(payment.Year(), payment.Month(), 1, 0, 0, 0, 0, time.UTC)
-	if strings.EqualFold(strings.TrimSpace(frequencyType), "monthly") || strings.TrimSpace(frequencyType) == "" {
-		offset := (payment.Year()-start.Year())*12 + int(payment.Month()-start.Month())
-		boundary := monthlyCollectionDueDate(start, offset, 1, "monthly")
-		if payment.Day() < boundary.Day() {
-			month = month.AddDate(0, -1, 0)
-		}
-	}
-	startMonth := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
-	if month.Before(startMonth) {
-		month = startMonth
+	if payment.Day() < 19 {
+		month = month.AddDate(0, -1, 0)
 	}
 	return month.Format("2006-01")
 }
 
 func monthlyCollectionEntries(start, end time.Time, total, installment float64, frequency int, frequencyType string, cancelled bool, payments map[string]float64) []MonthlyCollectionMonth {
 	startMonth := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for label := range payments {
+		if month, err := time.Parse("2006-01", label); err == nil && month.Before(startMonth) {
+			startMonth = month
+		}
+	}
 	expectedByMonth := make(map[string]float64)
 	scheduled := 1
 	if installment > 0 && total > 0 {
@@ -334,7 +331,7 @@ func monthlyCollectionEntries(start, end time.Time, total, installment float64, 
 			}
 			expected := math.Min(installment, total-float64(offset)*installment)
 			expectedByMonth[due.Format("2006-01")] += expected
-			scheduled = (due.Year()-start.Year())*12 + int(due.Month()-start.Month()) + 1
+			scheduled = (due.Year()-startMonth.Year())*12 + int(due.Month()-startMonth.Month()) + 1
 		}
 	}
 	displayMonths := monthlyCollectionDisplayMonths(startMonth, scheduled, payments)
@@ -490,18 +487,6 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	}
 	rows.Close()
 
-	// Build a quick lookup of each mandate's start date so we can bucket
-	// payments by installment cycle rather than calendar month. A payment
-	// belongs to installment i if its date falls in
-	// [startDate + i months, startDate + (i+1) months). For a mandate that
-	// starts on the 19th, that means 19 Apr ... 18 May counts as April.
-	startByMandate := make(map[int]time.Time, len(recs))
-	frequencyTypeByMandate := make(map[int]string, len(recs))
-	for _, rec := range recs {
-		startByMandate[rec.MandateID] = rec.StartDate
-		frequencyTypeByMandate[rec.MandateID] = rec.FrequencyType
-	}
-
 	paidByMandateMonth := make(map[int]map[string]float64)
 	if len(mandateIDs) > 0 {
 		payQuery := `
@@ -529,11 +514,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 				if !payDate.Valid {
 					continue
 				}
-				start, ok := startByMandate[mid]
-				if !ok {
-					continue
-				}
-				label := monthlyCollectionPaymentMonth(start, payDate.Time, frequencyTypeByMandate[mid])
+				label := monthlyCollectionPaymentMonth(payDate.Time)
 				if _, ok := paidByMandateMonth[mid]; !ok {
 					paidByMandateMonth[mid] = make(map[string]float64)
 				}
@@ -618,6 +599,21 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			continue
 		}
 		startMonth, _ := time.Parse("2006-01", coh.Month)
+		lastMonth := startMonth
+		for _, row := range coh.Rows {
+			if len(row.Months) == 0 {
+				continue
+			}
+			first, _ := time.Parse("2006-01", row.Months[0].Month)
+			last, _ := time.Parse("2006-01", row.Months[len(row.Months)-1].Month)
+			if first.Before(startMonth) {
+				startMonth = first
+			}
+			if last.After(lastMonth) {
+				lastMonth = last
+			}
+		}
+		coh.MaxMonths = (lastMonth.Year()-startMonth.Year())*12 + int(lastMonth.Month()-startMonth.Month()) + 1
 		labels := make([]string, 0, coh.MaxMonths)
 		for i := 0; i < coh.MaxMonths; i++ {
 			labels = append(labels, startMonth.AddDate(0, i, 0).Format("2006-01"))

@@ -58,20 +58,20 @@ func TestMonthlyCollectionPaymentMonth(t *testing.T) {
 		{"before cycle day", "2026-04-19", "2026-06-17", "monthly", "2026-05"},
 		{"on cycle day", "2026-04-19", "2026-05-19", "monthly", "2026-05"},
 		{"late payment", "2026-04-19", "2026-06-24", "monthly", "2026-06"},
-		{"short month before boundary", "2026-01-31", "2026-02-27", "monthly", "2026-01"},
+		{"short month before boundary", "2026-01-31", "2026-02-18", "monthly", "2026-01"},
 		{"short month boundary", "2026-01-31", "2026-02-28", "monthly", "2026-02"},
 		{"leap year boundary", "2024-01-31", "2024-02-29", "monthly", "2024-02"},
 		{"year rollover", "2025-12-19", "2026-01-18", "monthly", "2025-12"},
-		{"pre-start payment retained", "2026-04-19", "2026-03-01", "monthly", "2026-04"},
-		{"weekly calendar month", "2026-04-19", "2026-05-02", "weekly", "2026-05"},
-		{"daily calendar month", "2026-04-19", "2026-05-02", "daily", "2026-05"},
+		{"pre-start payment month", "2026-04-19", "2026-03-01", "monthly", "2026-02"},
+		{"weekly business month", "2026-04-19", "2026-05-02", "weekly", "2026-04"},
+		{"daily business month", "2026-04-19", "2026-05-02", "daily", "2026-04"},
+		{"June window ends", "2026-01-05", "2026-07-18", "monthly", "2026-06"},
+		{"July window starts", "2026-01-31", "2026-07-19", "monthly", "2026-07"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			start, err := time.Parse("2006-01-02", test.start)
-			require.NoError(t, err)
 			payment, err := time.Parse("2006-01-02", test.payment)
 			require.NoError(t, err)
-			assert.Equal(t, test.want, monthlyCollectionPaymentMonth(start, payment, test.frequencyType))
+			assert.Equal(t, test.want, monthlyCollectionPaymentMonth(payment))
 		})
 	}
 }
@@ -92,7 +92,7 @@ func TestMonthlyCollectionEntriesLatePayments(t *testing.T) {
 	} {
 		date, err := time.Parse("2006-01-02", payment.date)
 		require.NoError(t, err)
-		payments[monthlyCollectionPaymentMonth(start, date, "monthly")] += payment.amount
+		payments[monthlyCollectionPaymentMonth(date)] += payment.amount
 	}
 	entries := monthlyCollectionEntries(start, end, 260000, 130000, 1, "monthly", false, payments)
 	require.Len(t, entries, 3)
