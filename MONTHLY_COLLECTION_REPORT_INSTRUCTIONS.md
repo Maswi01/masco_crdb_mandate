@@ -19,7 +19,9 @@ copied verbatim without them:
 - Only payments with status `Successful` count as collections, consistent
 	with customer-report totals. Later collections settle earlier shortfalls.
 - Cancelled mandates retain their payment history but have no collectible
-	monthly outstanding or balance. Their effective Total Amount equals Total
+	monthly outstanding or balance. Fully funded installments retain their
+	paid checkmarks; partially paid and unpaid write-offs are not marked paid.
+	Collections continue to settle installments oldest first. Their effective Total Amount equals Total
 	Paid, following the existing write-off policy. Cancelled mandates without
 	collections remain excluded. No cancellation date is inferred from
 	`updated_at`.

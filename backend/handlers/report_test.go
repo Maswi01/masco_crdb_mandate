@@ -114,12 +114,41 @@ func TestMonthlyCollectionEntriesCancelled(t *testing.T) {
 	entries := monthlyCollectionEntries(start, start.AddDate(1, 0, 0), 289000*12, 289000, 1, "monthly", true, payments)
 	require.NotEmpty(t, entries)
 	totalPaid := 0.0
-	for _, entry := range entries {
-		assert.Zero(t, entry.Expected)
+	for index, entry := range entries {
+		if index < 4 {
+			assert.Equal(t, float64(289000), entry.Expected)
+		} else {
+			assert.Zero(t, entry.Expected)
+		}
 		assert.Zero(t, entry.Outstanding)
 		totalPaid += entry.Paid
 	}
 	assert.Equal(t, float64(289000*4), totalPaid)
+}
+
+func TestMonthlyCollectionEntriesCancelledCheckmarks(t *testing.T) {
+	start := time.Date(2026, time.April, 19, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, time.June, 30, 0, 0, 0, 0, time.UTC)
+	for _, test := range []struct {
+		name     string
+		payments map[string]float64
+		checked  []bool
+	}{
+		{"full partial and unpaid", map[string]float64{"2026-04": 100, "2026-05": 25}, []bool{true, false, false}},
+		{"late payment settles earlier installment", map[string]float64{"2026-06": 100}, []bool{true, false, false}},
+		{"no payments", nil, []bool{false, false, false}},
+		{"fully settled", map[string]float64{"2026-04": 300}, []bool{true, true, true}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			entries := monthlyCollectionEntries(start, end, 300, 100, 1, "monthly", true, test.payments)
+			require.Len(t, entries, len(test.checked))
+			for index, entry := range entries {
+				assert.Equal(t, test.checked[index], entry.Expected > 0 && entry.Outstanding <= 0.5)
+				assert.Zero(t, entry.Outstanding)
+				assert.Equal(t, test.payments[entry.Month], entry.Paid)
+			}
+		})
+	}
 }
 
 func TestMonthlyCollectionEntriesFrequencies(t *testing.T) {

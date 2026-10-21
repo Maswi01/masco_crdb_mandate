@@ -333,9 +333,7 @@ func monthlyCollectionEntries(start, end time.Time, total, installment float64, 
 				break
 			}
 			expected := math.Min(installment, total-float64(offset)*installment)
-			if !cancelled {
-				expectedByMonth[due.Format("2006-01")] += expected
-			}
+			expectedByMonth[due.Format("2006-01")] += expected
 			scheduled = (due.Year()-start.Year())*12 + int(due.Month()-start.Month()) + 1
 		}
 	}
@@ -354,6 +352,12 @@ func monthlyCollectionEntries(start, end time.Time, total, installment float64, 
 		allocated := math.Min(entries[index].Expected, math.Max(0, remaining))
 		entries[index].Outstanding = entries[index].Expected - allocated
 		remaining -= allocated
+		if cancelled {
+			if allocated <= 0 || entries[index].Outstanding > 0.5 {
+				entries[index].Expected = 0
+			}
+			entries[index].Outstanding = 0
+		}
 	}
 	return entries
 }
