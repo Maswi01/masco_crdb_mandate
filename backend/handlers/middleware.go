@@ -103,6 +103,10 @@ ORDER BY permission_code
 			}
 			permissions = append(permissions, permission)
 		}
+		if err := rows.Err(); err != nil {
+			http.Error(w, "Failed to read permissions", http.StatusInternalServerError)
+			return
+		}
 
 		// Store user ID and permissions in context
 		ctx := context.WithValue(r.Context(), UserIDKey, userID)

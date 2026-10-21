@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,44 @@ import (
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/crypto/bcrypt"
 )
+
+func TestDatabaseHelpersReturnIterationErrors(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		query string
+		read  func(*sql.DB) error
+	}{
+		{"branch scope", "SELECT LOWER", func(db *sql.DB) error {
+			allBranches, branches, err := getUserBranchScope(db, 1)
+			assert.False(t, allBranches)
+			assert.Empty(t, branches)
+			return err
+		}},
+		{"sessions", "SELECT session_id", func(db *sql.DB) error {
+			sessions, err := (&SessionManager{DB: db}).GetActiveSessions(1, "current-token")
+			assert.Nil(t, sessions)
+			return err
+		}},
+		{"audit logs", "SELECT id", func(db *sql.DB) error {
+			logs, err := (&AuditLogger{DB: db}).GetUserAuditLogs(1, 10)
+			assert.Nil(t, logs)
+			return err
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if !assert.NoError(t, err) {
+				return
+			}
+			defer db.Close()
+			iterationErr := errors.New("database iteration interrupted")
+			mock.ExpectQuery(test.query).WillReturnRows(sqlmock.NewRows([]string{"value"}).
+				AddRow("unused").RowError(0, iterationErr))
+			assert.ErrorIs(t, test.read(db), iterationErr)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
 
 func TestLogin_InvalidPayload(t *testing.T) {
 	db, _, err := sqlmock.New()

@@ -78,6 +78,10 @@ func (al *AuditLogger) GetAuditLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		logs = append(logs, log)
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "Failed to read audit logs", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(logs)
 }
@@ -98,6 +102,9 @@ func (al *AuditLogger) GetUserAuditLogs(userID int, limit int) ([]models.AuditLo
 			continue
 		}
 		logs = append(logs, log)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return logs, nil
 }

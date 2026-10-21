@@ -143,6 +143,10 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 			}
 			customers = append(customers, c)
 		}
+		if err := rows.Err(); err != nil {
+			http.Error(w, "failed to read customers", http.StatusInternalServerError)
+			return
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(customers)
@@ -228,6 +232,10 @@ func (h *CustomersHandler) ListCustomers(w http.ResponseWriter, r *http.Request)
 		}
 		customers = append(customers, c)
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read customers", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -287,6 +295,10 @@ func (h *CustomersHandler) ListBranches(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		branches = append(branches, b)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read branches", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

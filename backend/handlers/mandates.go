@@ -112,6 +112,10 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 				outbound = append(outbound, e)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			http.Error(w, "failed to read outbound requests", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Callbacks (from mandates/payments, all rows)
@@ -130,10 +134,14 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		defer callbackRows.Close()
 		for callbackRows.Next() {
 			var e CallbackEntry
-			if err := rows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
+			if err := callbackRows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
 				e.Direction = "callback"
 				callbacks = append(callbacks, e)
 			}
+		}
+		if err := callbackRows.Err(); err != nil {
+			http.Error(w, "failed to read mandate callbacks", http.StatusInternalServerError)
+			return
 		}
 	}
 	rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, IFNULL(transaction_reference, 0), status, request_id, updated_at FROM payments ORDER BY updated_at DESC LIMIT 10`)
@@ -145,6 +153,10 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 				e.Direction = "callback"
 				callbacks = append(callbacks, e)
 			}
+		}
+		if err := rows2.Err(); err != nil {
+			http.Error(w, "failed to read payment callbacks", http.StatusInternalServerError)
+			return
 		}
 	}
 
@@ -1013,6 +1025,10 @@ func (h *MandatesHandler) GetCallbackLogs(w http.ResponseWriter, r *http.Request
 			logs = append(logs, entry)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read callback logs", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(CallbackLogsResponse{
@@ -1196,6 +1212,10 @@ func (h *MandatesHandler) GetOutboundRequestsLogs(w http.ResponseWriter, r *http
 		if err := rows.Scan(&entry.ID, &entry.RequestId, &entry.URL, &entry.Checksum, &entry.HTTPStatus, &entry.CRDBCode, &entry.CRDBMessage, &entry.RequestBody, &entry.RawResponse, &entry.ErrorMessage, &entry.CreatedAt); err == nil {
 			logs = append(logs, entry)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read request logs", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

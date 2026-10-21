@@ -132,6 +132,10 @@ func (h *UsersHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 			u.Permissions = []string{}
 			usersMap[u.ID] = &u
 		}
+		if err := rows.Err(); err != nil {
+			http.Error(w, "failed to read users", http.StatusInternalServerError)
+			return
+		}
 
 		// load permissions for all users in one query
 		const qPerms = `
@@ -151,6 +155,10 @@ func (h *UsersHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 				if u, ok := usersMap[userID]; ok {
 					u.Permissions = append(u.Permissions, code)
 				}
+			}
+			if err := permRows.Err(); err != nil {
+				http.Error(w, "failed to read user permissions", http.StatusInternalServerError)
+				return
 			}
 		}
 
@@ -230,6 +238,10 @@ func (h *UsersHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		usersMap[u.ID] = &u
 		userIDs = append(userIDs, u.ID)
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read users", http.StatusInternalServerError)
+		return
+	}
 
 	// load permissions only for paged users
 	if len(userIDs) > 0 {
@@ -253,6 +265,10 @@ func (h *UsersHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 				if u, ok := usersMap[userID]; ok {
 					u.Permissions = append(u.Permissions, code)
 				}
+			}
+			if err := permRows.Err(); err != nil {
+				http.Error(w, "failed to read user permissions", http.StatusInternalServerError)
+				return
 			}
 		}
 	}

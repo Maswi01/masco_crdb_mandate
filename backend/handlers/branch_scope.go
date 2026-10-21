@@ -32,6 +32,9 @@ func getUserBranchScope(db *sql.DB, userID int) (bool, []int, error) {
 			break
 		}
 	}
+	if err := roleRows.Err(); err != nil {
+		return false, nil, err
+	}
 
 	if hasAllBranches {
 		return true, nil, nil

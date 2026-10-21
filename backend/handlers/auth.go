@@ -132,6 +132,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 				roles = append(roles, role)
 			}
 		}
+		if err := roleRows.Err(); err != nil {
+			http.Error(w, "Failed to read roles", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Get all permissions from user's roles (DISTINCT)
@@ -153,6 +157,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			} else {
 				log.Printf("login perms scan error for user %d", userID)
 			}
+		}
+		if err := permRows.Err(); err != nil {
+			http.Error(w, "Failed to read permissions", http.StatusInternalServerError)
+			return
 		}
 	} else {
 		log.Printf("login perms query error for user %d: %v", userID, err)

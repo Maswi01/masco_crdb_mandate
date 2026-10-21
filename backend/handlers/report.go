@@ -139,6 +139,11 @@ func (h *ReportHandler) ListMandatesReport(w http.ResponseWriter, r *http.Reques
 		}
 		out = append(out, m)
 	}
+	if err := rows.Err(); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to read mandates"})
+		return
+	}
 
 	_ = json.NewEncoder(w).Encode(out)
 }
@@ -224,6 +229,11 @@ func (h *ReportHandler) ListPaymentsReport(w http.ResponseWriter, r *http.Reques
 			p.BranchName = nil
 		}
 		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "failed to read payments"})
+		return
 	}
 
 	_ = json.NewEncoder(w).Encode(out)

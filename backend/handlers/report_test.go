@@ -14,6 +14,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestReportListIterationErrors(t *testing.T) {
+	for _, name := range []string{"mandates", "payments"} {
+		t.Run(name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer db.Close()
+			mock.ExpectQuery("SELECT LOWER").WithArgs(1).
+				WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("director"))
+			mock.ExpectQuery("SELECT").WillReturnRows(sqlmock.NewRows([]string{"id"}).
+				AddRow(1).RowError(0, errors.New("row iteration failed")))
+			request := httptest.NewRequest(http.MethodGet, "/api/reports/"+name, nil)
+			request = request.WithContext(context.WithValue(request.Context(), UserIDKey, 1))
+			response := httptest.NewRecorder()
+			handler := &ReportHandler{DB: db}
+			if name == "mandates" {
+				handler.ListMandatesReport(response, request)
+			} else {
+				handler.ListPaymentsReport(response, request)
+			}
+			assert.Equal(t, http.StatusInternalServerError, response.Code)
+			assert.Contains(t, response.Body.String(), "failed to read "+name)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestMonthlyCollectionDisplayMonths(t *testing.T) {
 	start := time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC)
 	assert.Equal(t, 3, monthlyCollectionDisplayMonths(start, 2, map[string]float64{

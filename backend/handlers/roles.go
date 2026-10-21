@@ -54,6 +54,10 @@ func (h *RolesHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 			roles = append(roles, role)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read roles", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(roles)
@@ -83,6 +87,10 @@ func (h *RolesHandler) GetRolePermissions(w http.ResponseWriter, r *http.Request
 			permissions = append(permissions, perm)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read permissions", http.StatusInternalServerError)
+		return
+	}
 
 	result := RoleWithPermissions{Role: role, Permissions: permissions}
 
@@ -104,6 +112,10 @@ func (h *RolesHandler) ListPermissions(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&perm.ID, &perm.Name, &perm.Resource, &perm.Action, &perm.Description); err == nil {
 			permissions = append(permissions, perm)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read permissions", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -285,6 +297,10 @@ func (h *RolesHandler) GetUserRolesAndPermissions(w http.ResponseWriter, r *http
 			roles = append(roles, role)
 		}
 	}
+	if err := roleRows.Err(); err != nil {
+		http.Error(w, "failed to read user roles", http.StatusInternalServerError)
+		return
+	}
 
 	permRows, err := h.DB.Query("SELECT DISTINCT p.id, p.name, p.resource, p.action, p.description FROM permissions p INNER JOIN role_permissions rp ON p.id = rp.permission_id INNER JOIN user_roles ur ON rp.role_id = ur.role_id WHERE ur.user_id = ? ORDER BY p.resource, p.action", userID)
 	if err != nil {
@@ -299,6 +315,10 @@ func (h *RolesHandler) GetUserRolesAndPermissions(w http.ResponseWriter, r *http
 		if err := permRows.Scan(&perm.ID, &perm.Name, &perm.Resource, &perm.Action, &perm.Description); err == nil {
 			permissions = append(permissions, perm)
 		}
+	}
+	if err := permRows.Err(); err != nil {
+		http.Error(w, "failed to read user permissions", http.StatusInternalServerError)
+		return
 	}
 
 	branchRows, err := h.DB.Query(`

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -562,6 +563,11 @@ func parseIPsecConf() map[string]*IPsecTunnel {
 		}
 	}
 
+	if err := scanner.Err(); err != nil {
+		log.Printf("failed to read IPsec configuration: %v", err)
+		return make(map[string]*IPsecTunnel)
+	}
+
 	// Apply inheritance from 'also=' directives
 	// This allows connections to inherit settings from other connections
 	for childName, parentName := range alsoMap {
@@ -708,6 +714,9 @@ func enrichWithSecrets(tunnels map[string]*IPsecTunnel) {
 				break
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		log.Printf("failed to read IPsec secrets: %v", err)
 	}
 }
 
