@@ -261,6 +261,93 @@ type MonthlyCollectionCohort struct {
 	Rows        []MonthlyCollectionRow `json:"rows"`
 }
 
+func monthlyCollectionDisplayMonths(startMonth time.Time, scheduled int, payments map[string]float64) int {
+	months := scheduled
+	for label := range payments {
+		paymentMonth, err := time.Parse("2006-01", label)
+		if err != nil {
+			continue
+		}
+		count := (paymentMonth.Year()-startMonth.Year())*12 + int(paymentMonth.Month()-startMonth.Month()) + 1
+		if count > months {
+			months = count
+		}
+	}
+	return months
+}
+
+func monthlyCollectionDueDate(start time.Time, offset, frequency int, frequencyType string) time.Time {
+	if frequency < 1 {
+		frequency = 1
+	}
+	switch strings.ToLower(strings.TrimSpace(frequencyType)) {
+	case "daily":
+		return start.AddDate(0, 0, offset*frequency)
+	case "weekly":
+		return start.AddDate(0, 0, offset*frequency*7)
+	default:
+		month := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, start.Location()).AddDate(0, offset*frequency, 0)
+		day := start.Day()
+		if last := month.AddDate(0, 1, -1).Day(); day > last {
+			day = last
+		}
+		return time.Date(month.Year(), month.Month(), day, 0, 0, 0, 0, start.Location())
+	}
+}
+
+func monthlyCollectionPaymentMonth(start, payment time.Time, frequencyType string) string {
+	month := time.Date(payment.Year(), payment.Month(), 1, 0, 0, 0, 0, time.UTC)
+	if strings.EqualFold(strings.TrimSpace(frequencyType), "monthly") || strings.TrimSpace(frequencyType) == "" {
+		offset := (payment.Year()-start.Year())*12 + int(payment.Month()-start.Month())
+		boundary := monthlyCollectionDueDate(start, offset, 1, "monthly")
+		if payment.Day() < boundary.Day() {
+			month = month.AddDate(0, -1, 0)
+		}
+	}
+	startMonth := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
+	if month.Before(startMonth) {
+		month = startMonth
+	}
+	return month.Format("2006-01")
+}
+
+func monthlyCollectionEntries(start, end time.Time, total, installment float64, frequency int, frequencyType string, cancelled bool, payments map[string]float64) []MonthlyCollectionMonth {
+	startMonth := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
+	expectedByMonth := make(map[string]float64)
+	scheduled := 1
+	if installment > 0 && total > 0 {
+		count := int(math.Ceil(total / installment))
+		for offset := 0; offset < count; offset++ {
+			due := monthlyCollectionDueDate(start, offset, frequency, frequencyType)
+			if !end.IsZero() && due.After(end) {
+				break
+			}
+			expected := math.Min(installment, total-float64(offset)*installment)
+			if !cancelled {
+				expectedByMonth[due.Format("2006-01")] += expected
+			}
+			scheduled = (due.Year()-start.Year())*12 + int(due.Month()-start.Month()) + 1
+		}
+	}
+	displayMonths := monthlyCollectionDisplayMonths(startMonth, scheduled, payments)
+	entries := make([]MonthlyCollectionMonth, 0, displayMonths)
+	remaining := 0.0
+	for offset := 0; offset < displayMonths; offset++ {
+		label := startMonth.AddDate(0, offset, 0).Format("2006-01")
+		paid, hasPaid := payments[label]
+		entries = append(entries, MonthlyCollectionMonth{
+			Month: label, Expected: expectedByMonth[label], Paid: paid, HasPaid: hasPaid,
+		})
+		remaining += paid
+	}
+	for index := range entries {
+		allocated := math.Min(entries[index].Expected, math.Max(0, remaining))
+		entries[index].Outstanding = entries[index].Expected - allocated
+		remaining -= allocated
+	}
+	return entries
+}
+
 func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	userIDAny := r.Context().Value(UserIDKey)
@@ -368,7 +455,8 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			&rec.StartDate, &rec.EndDate, &rec.Frequency, &rec.FrequencyType, &rec.Status, &rec.UpdatedAt,
 			&customerName, &checkNumber, &branchName,
 		); err != nil {
-			continue
+			http.Error(w, "failed to read mandates", http.StatusInternalServerError)
+			return
 		}
 		if customerName.Valid {
 			rec.CustomerName = strings.Join(strings.Fields(customerName.String), " ")
@@ -382,6 +470,11 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		recs = append(recs, rec)
 		mandateIDs = append(mandateIDs, rec.MandateID)
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "failed to read mandates", http.StatusInternalServerError)
+		return
+	}
+	rows.Close()
 
 	// Build a quick lookup of each mandate's start date so we can bucket
 	// payments by installment cycle rather than calendar month. A payment
@@ -389,8 +482,10 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 	// [startDate + i months, startDate + (i+1) months). For a mandate that
 	// starts on the 19th, that means 19 Apr ... 18 May counts as April.
 	startByMandate := make(map[int]time.Time, len(recs))
+	frequencyTypeByMandate := make(map[int]string, len(recs))
 	for _, rec := range recs {
 		startByMandate[rec.MandateID] = rec.StartDate
+		frequencyTypeByMandate[rec.MandateID] = rec.FrequencyType
 	}
 
 	paidByMandateMonth := make(map[int]map[string]float64)
@@ -399,18 +494,23 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			SELECT mandate_id, payment_date, amount
 			FROM payments
 			WHERE payment_date IS NOT NULL
-			  AND status NOT IN ('Failed', 'Reversed', 'Cancelled')
+			  AND status = 'Successful'
 			  AND mandate_id IN (` + inClausePlaceholders(len(mandateIDs)) + `)
 		`
 		pRows, perr := h.DB.Query(payQuery, mandateIDs...)
-		if perr == nil {
+		if perr != nil {
+			http.Error(w, "failed to fetch payments", http.StatusInternalServerError)
+			return
+		}
+		{
 			defer pRows.Close()
 			for pRows.Next() {
 				var mid int
 				var payDate sql.NullTime
 				var amt sql.NullFloat64
 				if err := pRows.Scan(&mid, &payDate, &amt); err != nil {
-					continue
+					http.Error(w, "failed to read payments", http.StatusInternalServerError)
+					return
 				}
 				if !payDate.Valid {
 					continue
@@ -419,22 +519,15 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 				if !ok {
 					continue
 				}
-				// Months elapsed between start and payment date, adjusted so
-				// that a payment before the start-day of the month still
-				// belongs to the previous installment cycle.
-				diff := (payDate.Time.Year()-start.Year())*12 + int(payDate.Time.Month()-start.Month())
-				if payDate.Time.Day() < start.Day() {
-					diff--
-				}
-				if diff < 0 {
-					diff = 0
-				}
-				bucket := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, diff, 0)
-				label := bucket.Format("2006-01")
+				label := monthlyCollectionPaymentMonth(start, payDate.Time, frequencyTypeByMandate[mid])
 				if _, ok := paidByMandateMonth[mid]; !ok {
 					paidByMandateMonth[mid] = make(map[string]float64)
 				}
 				paidByMandateMonth[mid][label] += amt.Float64
+			}
+			if err := pRows.Err(); err != nil {
+				http.Error(w, "failed to read payments", http.StatusInternalServerError)
+				return
 			}
 		}
 	}
@@ -444,28 +537,7 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 		startMonth := time.Date(rec.StartDate.Year(), rec.StartDate.Month(), 1, 0, 0, 0, 0, time.UTC)
 		cohortKey := startMonth.Format("2006-01")
 
-		// Number of installments
-		n := 1
-		if rec.InstallmentAmount > 0 {
-			n = int(math.Ceil(rec.TotalAmount / rec.InstallmentAmount))
-			if n < 1 {
-				n = 1
-			}
-		}
-		// Cap n by the mandate's actual end_date so a bad installment/total
-		// ratio cannot stretch the cohort past the longest real schedule.
-		if !rec.EndDate.IsZero() && rec.EndDate.After(rec.StartDate) {
-			endMonth := time.Date(rec.EndDate.Year(), rec.EndDate.Month(), 1, 0, 0, 0, 0, time.UTC)
-			maxN := (endMonth.Year()-startMonth.Year())*12 + int(endMonth.Month()-startMonth.Month()) + 1
-			if maxN >= 1 && maxN < n {
-				n = maxN
-			}
-		}
-
-		// Cancelled mandates: drop expected installments after the cancellation
-		// month and drop the row entirely if no payments were ever received.
-		isCancelled := strings.EqualFold(rec.Status, "Cancelled")
-		cutoffIdx := n // exclusive upper bound on expected installments
+		isCancelled := strings.EqualFold(strings.TrimSpace(rec.Status), "Cancelled")
 		if isCancelled {
 			totalPaid := 0.0
 			for _, v := range paidByMandateMonth[rec.MandateID] {
@@ -474,59 +546,11 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			if totalPaid <= 0 {
 				continue
 			}
-			cancelMonth := time.Date(rec.UpdatedAt.Year(), rec.UpdatedAt.Month(), 1, 0, 0, 0, 0, time.UTC)
-			diff := (cancelMonth.Year()-startMonth.Year())*12 + int(cancelMonth.Month()-startMonth.Month())
-			cutoffIdx = diff + 1 // include the cancellation month
-			if cutoffIdx < 1 {
-				cutoffIdx = 1
-			}
-			if cutoffIdx > n {
-				cutoffIdx = n
-			}
 		}
 
-		entries := make([]MonthlyCollectionMonth, 0, n)
-		for i := 0; i < n; i++ {
-			mt := startMonth.AddDate(0, i, 0)
-			label := mt.Format("2006-01")
-			expected := rec.InstallmentAmount
-			if i == n-1 {
-				last := rec.TotalAmount - rec.InstallmentAmount*float64(n-1)
-				if last > 0 && last < rec.InstallmentAmount {
-					expected = last
-				}
-			}
-			if i >= cutoffIdx {
-				expected = 0
-			}
-			entry := MonthlyCollectionMonth{Month: label, Expected: expected}
-			if paid, ok := paidByMandateMonth[rec.MandateID][label]; ok {
-				entry.Paid = paid
-				entry.HasPaid = true
-			}
-			entries = append(entries, entry)
-		}
-
-		// Carry-over: allocate total payments across installments in order,
-		// so an overpayment in month N retires shortfalls from earlier months.
-		remaining := 0.0
-		for _, e := range entries {
-			remaining += e.Paid
-		}
-		for i := range entries {
-			alloc := entries[i].Expected
-			if alloc > remaining {
-				alloc = remaining
-			}
-			if alloc < 0 {
-				alloc = 0
-			}
-			entries[i].Outstanding = entries[i].Expected - alloc
-			if entries[i].Outstanding < 0 {
-				entries[i].Outstanding = 0
-			}
-			remaining -= alloc
-		}
+		entries := monthlyCollectionEntries(rec.StartDate, rec.EndDate, rec.TotalAmount, rec.InstallmentAmount,
+			rec.Frequency, rec.FrequencyType, isCancelled, paidByMandateMonth[rec.MandateID])
+		displayMonths := len(entries)
 
 		loanID := fmt.Sprintf("L-%d", rec.MandateID)
 		if rec.BranchName != "" {
@@ -566,8 +590,8 @@ func (h *ReportHandler) MonthlyCollectionReport(w http.ResponseWriter, r *http.R
 			coh = &MonthlyCollectionCohort{Month: cohortKey}
 			cohortMap[cohortKey] = coh
 		}
-		if n > coh.MaxMonths {
-			coh.MaxMonths = n
+		if displayMonths > coh.MaxMonths {
+			coh.MaxMonths = displayMonths
 		}
 		coh.Rows = append(coh.Rows, row)
 	}

@@ -1,5 +1,34 @@
 # Implement: Monthly-wise Collection Report
 
+## Current Report Rules
+
+The implementation in `backend/handlers/report.go` is authoritative. The
+handoff sample below predates the following corrections and should not be
+copied verbatim without them:
+
+- From/To selects cohorts by mandate start month, not payment dates. Each
+	selected cohort includes the full schedule and all dated successful payments.
+- Monthly payment columns represent start-day cycles, not calendar months:
+	for an April 19 start, May 19 through June 18 appears under May. Start days
+	of 29, 30, or 31 clamp to the last valid day in shorter months.
+- Scheduled dues respect the configured interval and monthly, weekly, or daily
+	frequency, stop at the mandate end date, and cap the final installment at
+	the remaining scheduled amount. Weekly/daily payments use calendar months.
+- Payments after the schedule ends remain visible in additional columns and
+	count toward Total Paid and Balance. These columns add no scheduled dues.
+- Only payments with status `Successful` count as collections, consistent
+	with customer-report totals. Later collections settle earlier shortfalls.
+- Cancelled mandates retain their payment history but have no collectible
+	monthly outstanding or balance. Their effective Total Amount equals Total
+	Paid, following the existing write-off policy. Cancelled mandates without
+	collections remain excluded. No cancellation date is inferred from
+	`updated_at`.
+- Database query or scan failures return an error instead of partial totals.
+
+Regression checks: `cd backend && go test ./handlers -run TestMonthlyCollection`.
+
+---
+
 This is a hand-off spec for an agent working in a **sibling repo** that is almost
 identical to this one but is missing the Monthly Collection report. Follow it
 end-to-end. The feature is a Go (chi router + `database/sql` MySQL) backend
