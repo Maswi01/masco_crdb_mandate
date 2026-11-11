@@ -6,8 +6,8 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const ExcelJS = createRequire(import.meta.url)('exceljs');
 const baseURL = process.env.REPORT_TEST_URL || 'http://localhost:5173';
 const browser = await chromium.launch({ headless: true });
-const identity = { mandate_id: 1, customer_name: 'Sample Customer', check_number: '123', account_number: '00123456789', branch_id: 2, branch_name: 'Njombe', status: 'Active' };
-const second = { ...identity, mandate_id: 2, customer_name: 'Second Customer', account_number: '00987654321', branch_id: 3, branch_name: 'Tegeta' };
+const identity = { mandate_id: 1, request_id: 'MANDATE-REQ-1', customer_name: 'Sample Customer', check_number: '123', account_number: '00123456789', branch_id: 2, branch_name: 'Njombe', status: 'Active' };
+const second = { ...identity, mandate_id: 2, request_id: 'MANDATE-REQ-2', customer_name: 'Second Customer', account_number: '00987654321', branch_id: 3, branch_name: 'Tegeta' };
 const periodRows = [
   { ...identity, opening_arrears: 50, scheduled_this_month: 100, expected: 150, received: 120, collected_arrears: 50, collected_current: 70, collected: 120, remaining: 30 },
   { ...second, opening_arrears: 0, scheduled_this_month: 100, expected: 100, received: 0, collected_arrears: 0, collected_current: 0, collected: 0, remaining: 100 },
@@ -48,6 +48,8 @@ try {
       await page.getByText('2026-06-19 to 2026-07-18', { exact: false }).waitFor();
       assert.equal(await page.getByLabel('As of', { exact: true }).inputValue(), '2026-07-18');
       if (exceptions) {
+        await page.getByRole('columnheader', { name: 'Request ID', exact: true }).waitFor();
+        await page.getByRole('cell', { name: 'MANDATE-REQ-1', exact: true }).waitFor();
         await page.getByLabel('Exception category').selectOption('repeated_partial');
         assert.equal(await page.getByRole('cell', { name: '00987654321', exact: true }).count(), 0);
         await page.getByRole('cell', { name: 'Deducted / shortfall remains', exact: true }).waitFor();
@@ -55,10 +57,10 @@ try {
         await page.getByRole('columnheader', { name: 'Applied to Previous Arrears', exact: true }).waitFor();
         const exceptionRow = page.getByRole('row').filter({ hasText: 'Sample Customer' });
         assert.equal(await exceptionRow.getByRole('cell').nth(0).innerText(), '1');
-        assert.equal(await exceptionRow.getByRole('cell').nth(8).innerText(), '334,000');
-        assert.equal(await exceptionRow.getByRole('cell').nth(9).innerText(), '310,693.14');
-        assert.equal(await exceptionRow.getByRole('cell').nth(11).innerText(), '143,693.14');
-        assert.equal(await exceptionRow.getByRole('cell').nth(12).innerText(), '23,306.86');
+        assert.equal(await exceptionRow.getByRole('cell').nth(9).innerText(), '334,000');
+        assert.equal(await exceptionRow.getByRole('cell').nth(10).innerText(), '310,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(12).innerText(), '143,693.14');
+        assert.equal(await exceptionRow.getByRole('cell').nth(13).innerText(), '23,306.86');
         await page.getByLabel('Exception category').selectOption('no_collection');
         await page.getByRole('cell', { name: '00987654321', exact: true }).waitFor();
         await page.getByLabel('Exception category').selectOption('all');
@@ -99,6 +101,11 @@ try {
       assert.equal(workbook.worksheets[0].getRow(2).getCell(1).value, 1);
       const accountColumn = workbook.worksheets[0].getRow(1).values.indexOf('Account Number');
       assert.equal(workbook.worksheets[0].getRow(2).getCell(accountColumn).value, '00123456789');
+      if (exceptions) {
+        const requestIDColumn = workbook.worksheets[0].getRow(1).values.indexOf('Request ID');
+        assert.ok(requestIDColumn > 0);
+        assert.equal(workbook.worksheets[0].getRow(2).getCell(requestIDColumn).value, 'MANDATE-REQ-1');
+      }
       if (!exceptions) {
         const installmentExpectedColumn = workbook.worksheets[0].getRow(1).values.indexOf('Expected This Month (net)');
         const arrearsExpectedColumn = workbook.worksheets[0].getRow(1).values.indexOf('Expected Including Arrears');

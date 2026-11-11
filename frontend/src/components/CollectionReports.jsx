@@ -13,7 +13,10 @@ const identityColumns = [
   { key: 'branch_name', label: 'Branch' },
   { key: 'mandate_id', label: 'Mandate' },
 ];
-const exceptionIdentityColumns = identityColumns.filter((column) => column.key !== 'check_number');
+const exceptionIdentityColumns = [
+  ...identityColumns.filter((column) => column.key !== 'check_number'),
+  { key: 'request_id', label: 'Request ID' },
+];
 const periodColumns = [
   ['opening_arrears', 'Opening Arrears'], ['scheduled_this_month', 'Expected This Month (net)'],
   ['expected', 'Expected Including Arrears'], ['received', 'Cash Received This Period'],
@@ -120,7 +123,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
   const rows = (report?.rows || []).filter((row) => {
     if (branch !== 'all' && String(row.branch_id) !== branch) return false;
     const term = search.trim().toLowerCase();
-    if (term && ![row.customer_name, row.check_number, row.account_number, row.mandate_id].some((value) => String(value || '').toLowerCase().includes(term))) return false;
+    if (term && ![row.customer_name, row.check_number, row.account_number, row.mandate_id, row.request_id].some((value) => String(value || '').toLowerCase().includes(term))) return false;
     if (!exceptions || category === 'all') return true;
     if (category === 'repeated_partial') return row.consecutive_partial >= 2;
     if (category === 'paid_late') return row.settled_late;
@@ -242,7 +245,7 @@ export function CollectionReports({ mode = 'period-collection' }) {
       </div>}
 
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Search customers" placeholder="Name, check no, account or mandate" value={search}
+        <input type="search" aria-label="Search customers" placeholder={exceptions ? 'Name, account, mandate or request ID' : 'Name, check no, account or mandate'} value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(1); }} className={`${fieldClass} w-full sm:w-80`} />
         <select aria-label="Branch" value={branch} onChange={(event) => { setBranch(event.target.value); setPage(1); }} className={`${fieldClass} max-w-full`}>
           <option value="all">All branches</option>

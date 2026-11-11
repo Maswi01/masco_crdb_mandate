@@ -30,11 +30,6 @@ func (h *PaymentsHandler) HandlePaymentCallback(requestId string, status string,
 		return sql.ErrNoRows // Mandate not active
 	}
 
-	// Check if mandate is already completed
-	if mandateStatus == "Completed" {
-		return sql.ErrNoRows // No more payments allowed
-	}
-
 	// Normalize status
 	paymentStatus := "Failed"
 	switch strings.ToLower(status) {

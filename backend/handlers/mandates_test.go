@@ -61,6 +61,23 @@ func TestCrdbUnifiedCallback_InvalidJSON(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+func TestCrdbUnifiedCallback_TerminalMandateCannotBeReactivated(t *testing.T) {
+	for _, current := range []string{"Cancelled", "Completed", "Rejected"} {
+		db, mock, err := sqlmock.New()
+		if !assert.NoError(t, err) {
+			return
+		}
+		mock.ExpectQuery("SELECT status FROM mandates WHERE request_id").WithArgs("REQ-1").
+			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(current))
+		body := []byte(`{"callbackType":"REQUEST_STATUS","requestId":"REQ-1","status":"APPROVED","data":{"reference":1,"status":"approved"}}`)
+		w := httptest.NewRecorder()
+		(&MandatesHandler{DB: db}).CrdbUnifiedCallback(w, httptest.NewRequest(http.MethodPost, "/api/crdb/callback", bytes.NewReader(body)))
+		assert.Equal(t, http.StatusBadRequest, w.Code, current)
+		assert.NoError(t, mock.ExpectationsWereMet(), current)
+		db.Close()
+	}
+}
+
 func TestCrdbUnifiedCallback_InvalidMandateData(t *testing.T) {
 	h := &MandatesHandler{}
 

@@ -287,8 +287,14 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			}
 			fmt.Printf("[CALLBACK DEBUG] mandate currentStatus=%q (sqlNoRows=%t) for requestId=%q\n", currentStatus, err == sql.ErrNoRows, cb.RequestId)
 
-			// If mandate is Active, only accept cancellation callbacks
 			callbackStatus := strings.ToLower(data.Status)
+			if currentStatus == "Cancelled" || currentStatus == "Completed" || currentStatus == "Rejected" {
+				fmt.Printf("[CALLBACK DEBUG] rejecting callback for terminal mandate requestId=%q currentStatus=%q status=%q\n", cb.RequestId, currentStatus, data.Status)
+				http.Error(w, currentStatus+" mandate cannot receive status callbacks", http.StatusBadRequest)
+				return
+			}
+
+			// If mandate is Active, only accept cancellation callbacks
 			if currentStatus == "Active" {
 				if callbackStatus != "cancelled" && callbackStatus != "canceled" {
 					fmt.Printf("[CALLBACK DEBUG] rejecting non-cancellation callback for Active mandate requestId=%q status=%q\n", cb.RequestId, data.Status)
@@ -313,7 +319,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			// Log callback with original status from CRDB
 			h.logCallback("mandate", cb.RequestId, int(data.Reference), data.Status, nil, nil, nil, cb.Data)
 
-			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ?`, status, int(data.Reference), cb.RequestId)
+			res, err := h.DB.Exec(`UPDATE mandates SET status = ?, crdb_reference = ? WHERE request_id = ? AND status NOT IN ('Cancelled', 'Completed', 'Rejected')`, status, int(data.Reference), cb.RequestId)
 			if err != nil {
 				fmt.Printf("[CALLBACK DEBUG] mandate update db error: %v\n", err)
 				http.Error(w, "Database update failed: "+err.Error(), http.StatusInternalServerError)

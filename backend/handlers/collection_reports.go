@@ -16,6 +16,7 @@ type collectionPayment struct {
 
 type collectionMandate struct {
 	MonthlyCollectionRow
+	RequestID     string
 	AccountNumber string
 	BranchID      int
 	Start         time.Time
@@ -25,6 +26,7 @@ type collectionMandate struct {
 
 type collectionIdentity struct {
 	MandateID     int    `json:"mandate_id"`
+	RequestID     string `json:"request_id"`
 	CustomerName  string `json:"customer_name"`
 	CheckNumber   string `json:"check_number"`
 	AccountNumber string `json:"account_number"`
@@ -109,7 +111,7 @@ func collectionPaidBefore(payments []collectionPayment, before time.Time) float6
 
 func collectionCustomer(mandate collectionMandate) collectionIdentity {
 	return collectionIdentity{
-		MandateID: mandate.MandateID, CustomerName: mandate.CustomerName,
+		MandateID: mandate.MandateID, RequestID: mandate.RequestID, CustomerName: mandate.CustomerName,
 		CheckNumber: mandate.CheckNumber, AccountNumber: mandate.AccountNumber,
 		BranchID: mandate.BranchID, BranchName: mandate.BranchName, Status: mandate.Status,
 	}
@@ -261,7 +263,7 @@ func (h *ReportHandler) loadCollectionMandates(userID int, month, today time.Tim
 	if err != nil {
 		return nil, fmt.Errorf("branch access: %w", err)
 	}
-	query := `SELECT m.id, m.customer_id, m.total_amount, m.installment_amount,
+	query := `SELECT m.id, m.request_id, m.customer_id, m.total_amount, m.installment_amount,
 		m.start_date, m.end_date, m.frequency, m.frequency_type, m.status,
 		TRIM(CONCAT(c.first_name, ' ', IFNULL(c.middle_name, ''), ' ', c.surname)),
 		COALESCE(c.check_number, ''), COALESCE(c.account_number, ''), COALESCE(c.branch_id, 0), COALESCE(b.branch_name, '')
@@ -290,7 +292,7 @@ func (h *ReportHandler) loadCollectionMandates(userID int, month, today time.Tim
 	indices := make(map[int]int)
 	for rows.Next() {
 		var mandate collectionMandate
-		if err := rows.Scan(&mandate.MandateID, &mandate.CustomerID, &mandate.TotalAmount,
+		if err := rows.Scan(&mandate.MandateID, &mandate.RequestID, &mandate.CustomerID, &mandate.TotalAmount,
 			&mandate.InstallmentAmount, &mandate.Start, &mandate.End, &mandate.Frequency,
 			&mandate.FrequencyType, &mandate.Status, &mandate.CustomerName, &mandate.CheckNumber,
 			&mandate.AccountNumber, &mandate.BranchID, &mandate.BranchName); err != nil {

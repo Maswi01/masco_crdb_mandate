@@ -198,9 +198,9 @@ func TestCollectionReportsBranchScopeAndReadFailures(t *testing.T) {
 				WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("staff"))
 			mock.ExpectQuery("SELECT COALESCE\\(branch_id").WithArgs(1).
 				WillReturnRows(sqlmock.NewRows([]string{"branch_id"}).AddRow("2"))
-			mandates := sqlmock.NewRows([]string{"id", "customer_id", "total_amount", "installment_amount", "start_date", "end_date",
+			mandates := sqlmock.NewRows([]string{"id", "request_id", "customer_id", "total_amount", "installment_amount", "start_date", "end_date",
 				"frequency", "frequency_type", "status", "name", "check_number", "account_number", "branch_id", "branch_name"}).
-				AddRow(1, 1, 400, 100, collectionTestDate("2026-04-05"), collectionTestDate("2026-07-31"), 1, "monthly", "Active", "Customer", "123", "00123456789", 2, "Branch")
+				AddRow(1, "MANDATE-REQ-1", 1, 400, 100, collectionTestDate("2026-04-05"), collectionTestDate("2026-07-31"), 1, "monthly", "Active", "Customer", "123", "00123456789", 2, "Branch")
 			mock.ExpectQuery("SELECT m.id[\\s\\S]+LOWER\\(TRIM\\(m.status\\)\\) = 'active'[\\s\\S]+m.start_date < \\?[\\s\\S]+c.branch_id IN \\(\\?\\)").
 				WithArgs("2026-07-01", 2).WillReturnRows(mandates)
 			paymentQuery := mock.ExpectQuery("SELECT mandate_id, payment_date, amount FROM payments").
@@ -238,6 +238,7 @@ func TestCollectionReportsBranchScopeAndReadFailures(t *testing.T) {
 				assert.Equal(t, "2026-07-18", result.PeriodEnd)
 				require.Len(t, result.Rows, 1)
 				assert.Equal(t, "00123456789", result.Rows[0].AccountNumber)
+				assert.Equal(t, "MANDATE-REQ-1", result.Rows[0].RequestID)
 				require.Len(t, result.CashReceived, 2)
 				assert.Equal(t, float64(100), result.CashReceived[0].Amount+result.CashReceived[1].Amount)
 				assert.NotEqual(t, result.CashReceived[0].Status, result.CashReceived[1].Status)
