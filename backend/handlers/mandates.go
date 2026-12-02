@@ -63,6 +63,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	// Outbound requests (from database crdb_requests_logs)
 	type OutboundEntry struct {
 		Time        time.Time `json:"time"`
+		RequestID   string    `json:"request_id"`
 		URL         string    `json:"url"`
 		Checksum    string    `json:"checksum"`
 		RequestBody string    `json:"request_body"`
@@ -77,7 +78,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	// Query outbound requests from database
 	var outbound []OutboundEntry
 	rows, err := h.DB.Query(`
-		SELECT created_at, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, curl_command
+		SELECT created_at, request_id, url, checksum, request_body, http_status, crdb_code, crdb_message, raw_response, curl_command
 		FROM crdb_requests_logs
 		ORDER BY created_at DESC
 		LIMIT 50
@@ -86,8 +87,9 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		for rows.Next() {
 			var e OutboundEntry
-			var requestBody, rawResponse, curlCmd sql.NullString
-			if err := rows.Scan(&e.Time, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse, &curlCmd); err == nil {
+			var requestBody, rawResponse, curlCmd, requestID sql.NullString
+			if err := rows.Scan(&e.Time, &requestID, &e.URL, &e.Checksum, &requestBody, &e.HTTPStatus, &e.CRDBCode, &e.CRDBMessage, &rawResponse, &curlCmd); err == nil {
+				e.RequestID = requestID.String
 				e.RequestBody = requestBody.String
 				e.RawResponse = rawResponse.String
 				e.Direction = "outbound"

@@ -14,6 +14,19 @@ const getRequestType = (req) => {
   }
 };
 
+// Account is in the body for mandate calls and the last URL segment for lookups.
+const getAccountNumber = (req) => {
+  try {
+    const body = JSON.parse(req.request_body || '');
+    if (body.DebitAccount) return String(body.DebitAccount);
+  } catch { /* fall through to URL */ }
+  if (getRequestType(req) === 'lookup') {
+    const last = (req.url || '').split('?')[0].split('/').filter(Boolean).pop();
+    return last ? decodeURIComponent(last) : '';
+  }
+  return '';
+};
+
 const prettyJson = (s) => {
   try {
     return JSON.stringify(JSON.parse(s), null, 2);
@@ -68,7 +81,7 @@ export default function CrdbRequestsLog() {
       if (from !== null && t < from) return false;
       if (to !== null && t > to) return false;
       if (q) {
-        const hay = `${req.checksum || ''} ${req.crdb_message || ''} ${req.url || ''} ${req.request_body || ''} ${req.raw_response || ''}`.toLowerCase();
+        const hay = `${req.checksum || ''} ${req.request_id || ''} ${getAccountNumber(req)} ${req.crdb_message || ''} ${req.url || ''} ${req.request_body || ''} ${req.raw_response || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -85,18 +98,18 @@ export default function CrdbRequestsLog() {
   };
 
   const exportCsv = () => {
-    const cols = ['time', 'type', 'http_status', 'crdb_code', 'crdb_message', 'checksum', 'url', 'request_body', 'raw_response'];
+    const cols = ['time', 'request_id', 'type', 'account_number', 'http_status', 'crdb_code', 'crdb_message', 'checksum', 'url', 'request_body', 'raw_response'];
     const esc = (v) => {
       let s = v == null ? '' : String(v);
       if (/^[=+\-@]/.test(s)) s = `'${s}`; // prevent spreadsheet formula injection
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const rows = [cols.join(',')].concat(allRequests.map((r) => cols.map((c) => esc(c === 'type' ? getRequestType(r) : r[c])).join(',')));
+    const rows = [cols.join(',')].concat(allRequests.map((r) => cols.map((c) => esc(c === 'type' ? getRequestType(r) : c === 'account_number' ? getAccountNumber(r) : r[c])).join(',')));
     download(rows.join('\n'), `crdb-requests-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
   };
 
   const exportJson = () => {
-    download(JSON.stringify(allRequests, null, 2), `crdb-requests-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    download(JSON.stringify(allRequests.map((r) => ({ ...r, type: getRequestType(r), account_number: getAccountNumber(r) })), null, 2), `crdb-requests-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
   };
 
   const clearFilters = () => {
