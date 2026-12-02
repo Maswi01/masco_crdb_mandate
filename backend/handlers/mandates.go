@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"masco_crdb_backend/config"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -41,7 +40,7 @@ type CreateMandateRequest struct {
 	BillDetails       string  `json:"billDetails"`
 }
 
-func logChecksumDebug(flow string, requestID string, debitLast4 string, partnerID string, hashingSalt string, checksum string) {
+func logChecksumDebug(flow string, requestID string, debitLast4 string) {
 	// Only non-sensitive diagnostics: never log salt material, partner ids or checksums
 	fmt.Printf("[CRDB CHECKSUM DEBUG] flow=%s requestId=%q debitLast4Len=%d\n", flow, requestID, len(debitLast4))
 }
@@ -115,7 +114,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	var callbacks []CallbackEntry
 	callbackRows, err := h.DB.Query(`SELECT id, 'mandate' as type, IFNULL(crdb_reference, 0), status, request_id, updated_at FROM mandates ORDER BY updated_at DESC LIMIT 10`)
 	if err == nil {
-		defer callbackRows.Close()
+		defer func() { _ = callbackRows.Close() }()
 		for callbackRows.Next() {
 			var e CallbackEntry
 			if err := callbackRows.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
@@ -130,7 +129,7 @@ func (h *MandatesHandler) RecentCrdbCalls(w http.ResponseWriter, r *http.Request
 	}
 	rows2, err2 := h.DB.Query(`SELECT id, 'payment' as type, IFNULL(transaction_reference, 0), status, request_id, updated_at FROM payments ORDER BY updated_at DESC LIMIT 10`)
 	if err2 == nil {
-		defer rows2.Close()
+		defer func() { _ = rows2.Close() }()
 		for rows2.Next() {
 			var e CallbackEntry
 			if err := rows2.Scan(&e.ID, &e.Type, &e.Reference, &e.Status, &e.RequestId, &e.UpdatedAt); err == nil {
@@ -288,7 +287,7 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 			}
 
 			// Normalize status to match database ENUM values
-			status := "Waiting Approval"
+			var status string
 			switch callbackStatus {
 			case "approved", "success", "successful":
 				status = "Active"
@@ -393,7 +392,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
 	hash := sha256.Sum256([]byte(inputForHashing))
 	checksum := hex.EncodeToString(hash[:])
-	logChecksumDebug("CreateMandate", requestID, debitLast4, cfg.PartnerID, cfg.HashingSalt, checksum)
+	logChecksumDebug("CreateMandate", requestID, debitLast4)
 
 	// Use struct with PascalCase JSON tags to match CRDB API
 	type crdbMandateRequest struct {
@@ -467,7 +466,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	rawResp, _ := io.ReadAll(resp.Body)
 	fmt.Printf("[CRDB MANDATE RESPONSE] StatusCode=%d Duration=%v\n", resp.StatusCode, elapsed)
@@ -495,7 +494,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "CRDB unreachable after retry", http.StatusBadGateway)
 			return
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		rawResp, _ = io.ReadAll(resp.Body)
 		fmt.Printf("[CRDB RETRY RESPONSE] StatusCode=%d Duration=%v\n", resp.StatusCode, retryElapsed)
 		token = newToken // Update token for logging
@@ -565,7 +564,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 			errorMsg = "CRDB rejected mandate"
 		}
 	}
-	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, token, curlCmd)
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, curlCmd)
 
 	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected mandate"
@@ -659,14 +658,6 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func loadJWTSecret(_ *sql.DB) string {
-	// If you have a global config, use that instead of DB
-	// Here, we just call LoadConfig from config.go
-	// You may want to optimize this to avoid loading config on every request
-	cfg := config.LoadConfig()
-	return cfg.JWTSecret
-}
-
 /* =========================================================
    LIQUIDATE MANDATE
 ========================================================= */
@@ -754,7 +745,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	inputForHashing := requestID + debitLast4 + cfg.PartnerID + cfg.HashingSalt
 	hash := sha256.Sum256([]byte(inputForHashing))
 	checksum := hex.EncodeToString(hash[:])
-	logChecksumDebug("LiquidateMandate", requestID, debitLast4, cfg.PartnerID, cfg.HashingSalt, checksum)
+	logChecksumDebug("LiquidateMandate", requestID, debitLast4)
 
 	type crdbMandateRequest struct {
 		PartnerId         string `json:"PartnerId"`
@@ -810,7 +801,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "CRDB unreachable", http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	rawResp, _ := io.ReadAll(resp.Body)
 
@@ -876,8 +867,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 			errorMsg = "CRDB rejected liquidation"
 		}
 	}
-	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, token, curlCmd)
-
+	h.logOutboundRequest(requestID, cfg.SimbankingEP, checksum, resp.StatusCode, crdbCode, crdbMessage, body, rawResp, errorMsg, curlCmd)
 	if resp.StatusCode != http.StatusOK {
 		msg := "CRDB rejected liquidation"
 		if crdbMessage != "" {
@@ -1057,7 +1047,7 @@ func (h *MandatesHandler) logCallback(callbackType string, requestId string, ref
 }
 
 // Log outbound CRDB request to database
-func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string, token string, curl string) {
+func (h *MandatesHandler) logOutboundRequest(requestId string, url string, checksum string, httpStatus int, crdbCode int, crdbMessage string, requestBody []byte, rawResponse []byte, errorMsg string, curl string) {
 	// Ensure JSON columns get valid, readable JSON. Try to repair common invalid JSON (trailing commas, quoted blobs),
 	// pretty-print when valid, else store as a JSON string so inserts never fail.
 	sanitizeForJSON := func(b []byte) string {
