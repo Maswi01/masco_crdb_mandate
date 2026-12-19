@@ -201,8 +201,8 @@ func main() {
 	}
 	paymentsHandler := &handlers.PaymentsHandler{DB: db}
 
-	// Start background token refresh (fetches immediately, then every 55 minutes)
-	tokenManager.StartBackgroundRefresh()
+	// Run in background so the HTTP server starts even if CRDB OAuth is unavailable.
+	go tokenManager.StartBackgroundRefresh()
 
 	mandatesHandler := &handlers.MandatesHandler{
 		DB:              db,
@@ -263,6 +263,7 @@ func main() {
 		r.With(handlers.RequireAnyPermission("mandates.create", "mandates.liquidate", "reports.read")).Get("/api/mandates", reportHandler.ListMandatesReport)
 		r.With(handlers.RequirePermission("mandates.create")).Post("/api/mandates", mandatesHandler.CreateMandate)
 		r.With(handlers.RequirePermission("mandates.liquidate")).Post("/api/mandates/liquidate", mandatesHandler.LiquidateMandate)
+		r.With(handlers.RequirePermission("mandates.restructure")).Post("/api/mandates/restructure", mandatesHandler.RestructureMandate)
 
 		// Payment routes
 		r.With(handlers.RequirePermission("reports.read")).Get("/api/payments", reportHandler.ListPaymentsReport)

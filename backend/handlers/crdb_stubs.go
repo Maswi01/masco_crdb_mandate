@@ -15,9 +15,25 @@ type crdbConfig struct {
 	PartnerID             string
 	HashingSalt           string
 	SimbankingEP          string
-	AuthToken             string
 	TimeoutSeconds        int
 	AccountBasicDetailsEP string
+	Channel               string
+	AppID                 string
+	AppVersion            string
+}
+
+// setChannelHeaders adds the partner identification headers CRDB expects on every call.
+func (c crdbConfig) setChannelHeaders(h http.Header) {
+	h.Set("Channel", c.Channel)
+	h.Set("AppId", c.AppID)
+	h.Set("AppVersion", c.AppVersion)
+}
+
+func envOrDefault(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
 }
 
 func loadCRDBConfig() crdbConfig {
@@ -33,9 +49,11 @@ func loadCRDBConfig() crdbConfig {
 		PartnerID:             normalizeCRDBValue(os.Getenv("CRDB_PARTNER_ID")),
 		HashingSalt:           normalizeCRDBValue(os.Getenv("CRDB_HASHING_SALT")),
 		SimbankingEP:          normalizeCRDBValue(os.Getenv("SIMBANKING_EP")),
-		AuthToken:             os.Getenv("CRDB_AUTH_TOKEN"),
 		TimeoutSeconds:        crdbTimeoutSec,
 		AccountBasicDetailsEP: normalizeCRDBValue(os.Getenv("CRDB_ACCOUNT_DETAILS_EP")),
+		Channel:               envOrDefault("CRDB_CHANNEL", "MASCO"),
+		AppID:                 envOrDefault("CRDB_APP_ID", "MASCO"),
+		AppVersion:            envOrDefault("CRDB_APP_VERSION", "1.0.0"),
 	}
 }
 

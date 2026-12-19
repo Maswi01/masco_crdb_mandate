@@ -9,6 +9,7 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
   const canViewCustomers = hasAnyPermission(['customers.read', 'customers.create', 'customers.update']);
   const canRequestDebit = hasPermission('mandates.create');
   const canLiquidateMandate = hasPermission('mandates.liquidate');
+  const canRestructureMandate = hasPermission('mandates.restructure');
   const canViewReports = hasPermission('reports.read');
   const canManageUsers = hasPermission('users.manage');
   const canManageRoles = hasPermission('roles.manage');
@@ -102,6 +103,17 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
             className={itemClasses('liquidate')}
           >
             <FileText className="w-4 h-4" /> Liquidate Mandate
+          </button>
+        )}
+        {canRestructureMandate && (
+          <button
+            id="nav_restructure"
+            name="nav_restructure"
+            type="button"
+            onClick={() => setCurrentPage('restructure')}
+            className={itemClasses('restructure')}
+          >
+            <CreditCard className="w-4 h-4" /> Restructure Mandate
           </button>
         )}
         {canViewReports && (
@@ -363,6 +375,20 @@ export function Sidebar({ currentPage, setCurrentPage, onLogout, sidebarOpen, se
                   className={itemClasses('liquidate')}
                 >
                   <FileText className="w-4 h-4" /> Liquidate Mandate
+                </button>
+              )}
+              {canRestructureMandate && (
+                <button
+                  id="nav_restructure_mobile"
+                  name="nav_restructure_mobile"
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('restructure');
+                    setSidebarOpen(false);
+                  }}
+                  className={itemClasses('restructure')}
+                >
+                  <CreditCard className="w-4 h-4" /> Restructure Mandate
                 </button>
               )}
               {canViewReports && (

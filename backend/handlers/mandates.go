@@ -264,7 +264,8 @@ func (h *MandatesHandler) CrdbUnifiedCallback(w http.ResponseWriter, r *http.Req
 
 			// Check current mandate status
 			var currentStatus string
-			err := h.DB.QueryRow(`SELECT status FROM mandates WHERE request_id = ?`, cb.RequestId).Scan(&currentStatus)
+			// Restructured mandates share a request_id; the newest row is the current one.
+			err := h.DB.QueryRow(`SELECT status FROM mandates WHERE request_id = ? ORDER BY id DESC LIMIT 1`, cb.RequestId).Scan(&currentStatus)
 			if err != nil && err != sql.ErrNoRows {
 				fmt.Printf("[CALLBACK DEBUG] mandate lookup db error: %v\n", err)
 				http.Error(w, "Database error", http.StatusInternalServerError)
@@ -443,9 +444,7 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
-	httpReq.Header.Set("AppVersion", "1.0.0")
-	httpReq.Header.Set("AppId", "MASCO")
-	httpReq.Header.Set("Channel", "MASCO")
+	cfg.setChannelHeaders(httpReq.Header)
 	httpReq.Close = true
 
 	// Log request details for debugging (the token is never logged)
@@ -504,10 +503,13 @@ func (h *MandatesHandler) CreateMandate(w http.ResponseWriter, r *http.Request) 
 
 	// Build curl command for frontend display (multiline for readability)
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 1.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: %s' \\\n  -H 'AppId: %s' \\\n  -H 'Channel: %s' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
+		cfg.AppVersion,
+		cfg.AppID,
+		cfg.Channel,
 		string(body),
 	)
 	appendCrdbCallLog(crdbCallLog{
@@ -791,9 +793,7 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("RequestId", requestID)
-	httpReq.Header.Set("AppVersion", "1.0.0")
-	httpReq.Header.Set("AppId", "MASCO")
-	httpReq.Header.Set("Channel", "MASCO")
+	cfg.setChannelHeaders(httpReq.Header)
 
 	// Use configurable timeout for CRDB gateway (default 120s)
 	client := newCRDBHTTPClient(cfg.TimeoutSeconds)
@@ -809,10 +809,13 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 
 	// Build curl command for frontend display (multiline for readability)
 	curlCmd := fmt.Sprintf(
-		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: 1.0.0' \\\n  -H 'AppId: MASCO' \\\n  -H 'Channel: MASCO' \\\n  -d '%s'",
+		"curl -X POST '%s' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json' \\\n  -H 'Authorization: Bearer %s' \\\n  -H 'RequestId: %s' \\\n  -H 'AppVersion: %s' \\\n  -H 'AppId: %s' \\\n  -H 'Channel: %s' \\\n  -d '%s'",
 		cfg.SimbankingEP,
 		token,
 		requestID,
+		cfg.AppVersion,
+		cfg.AppID,
+		cfg.Channel,
 		string(body),
 	)
 	appendCrdbCallLog(crdbCallLog{
@@ -889,7 +892,8 @@ func (h *MandatesHandler) LiquidateMandate(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Update the status of the existing mandate to 'Cancelled'
-	_, err = h.DB.Exec(`UPDATE mandates SET status = 'Cancelled' WHERE request_id = ?`, requestID)
+	// Only the newest row for the request_id is current; earlier restructured rows stay as history.
+	_, err = h.DB.Exec(`UPDATE mandates SET status = 'Cancelled' WHERE id = (SELECT id FROM (SELECT MAX(id) AS id FROM mandates WHERE request_id = ?) latest)`, requestID)
 	if err != nil {
 		fmt.Printf("[LIQUIDATION UPDATE ERROR] %v\n", err)
 		http.Error(w, "db update failed", http.StatusInternalServerError)
